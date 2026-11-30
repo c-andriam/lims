@@ -16,6 +16,8 @@ newSecurityManager(None, user.__of__(app.acl_users))
 site_id = os.environ.get("SITE", "senaite")
 try:
     if site_id not in app.objectIds():
+        if os.environ.get("REQUIRE_EXISTING_SITE") == "1":
+            raise RuntimeError("Site existant introuvable; aucune creation autorisee")
         from Products.CMFPlone.factory import addPloneSite
         addPloneSite(app, site_id, title="SENAITE LIMS",
                      extension_ids=("senaite.lims:default",),

@@ -155,7 +155,7 @@ L'adresse peut changer après reconnexion au Wi-Fi ; la vérifier avec
 
 ## Démarrage HTTPS sur le réseau du laboratoire
 
-Sur le serveur disposant de l'adresse 192.168.4.97, après installation
+Sur le serveur disposant de l'adresse 192.168.4.233, après installation
 initiale et configuration du profil Trimeta, lancer depuis la racine
 ou depuis `2.6.0/` :
 
@@ -174,7 +174,7 @@ ni restauration, ni migration du profil, ni suppression de volume.
 Un site neuf nécessite toujours `make first-setup` dans `2.6.0/`
 avant le démarrage normal.
 
-Adresse : https://192.168.4.97:8443/senaite/ .
+Adresse : https://192.168.4.233:8443/senaite/ .
 Changer `LIMS_HTTPS_HOST` et `LIMS_HTTPS_PORT` dans `2.6.0/.env`
 si nécessaire, ou lancer `make start HTTPS_HOST=... HTTPS_PORT=...`.
 Le port HTTP historique reste inchangé. Restreindre son accès au
@@ -196,3 +196,50 @@ démarrage échoue au lieu d'arrêter ce service. Ne pas utiliser
 `make clean` ou `make fclean` pour dépanner : ces commandes détruisent
 les volumes. Le pare-feu et la confiance des postes clients nécessitent
 une configuration administrative initiale.
+
+### Serveur historique Ubuntu (192.168.4.233)
+
+Le conteneur Docker `senaite` du projet Compose `senaite`
+(`/root/senaite/docker-compose.yml`) monte le volume
+`senaite_senaite_data` sur `/data`. Il publie déjà le port 8080.
+`make start` reconnaît ce projet, vérifie le volume, puis conserve le
+conteneur s'il tourne ou le redémarre s'il est arrêté. Seul le proxy
+HTTPS est géré dans un projet Compose indépendant
+(`lims-existing-https`), avec le réseau hôte et une écoute limitée à
+l'adresse HTTPS configurée. Le code de l'extension du nouveau dépôt
+n'est pas déployé automatiquement sur ce serveur historique.
+
+Après ajout de l'utilisateur administrateur au groupe docker, ouvrir
+une nouvelle session (ou `newgrp docker`) et vérifier `docker info`.
+Ne pas utiliser `first-setup`, `clean` ou `fclean` sur cette instance ;
+une migration du code et des données exige une procédure dédiée.
+`make down` arrête les deux services sans supprimer le conteneur
+historique. `make start` ne nécessite pas d'interruption du backend
+s'il est déjà en fonctionnement.
+
+### Activer les améliorations sur le serveur historique
+
+Le conteneur historique ne monte pas le code Trimeta du dépôt. Le démarrage
+seul ne peut donc pas afficher les améliorations. Après accord du laboratoire
+pour une interruption de service, lancer depuis la racine :
+
+```sh
+make deploy CONFIRM=yes
+```
+
+Cette opération exécute les tests purs, compile les traductions, arrête
+l'ancien conteneur, sauvegarde et vérifie **le volume actif** sans restaurer
+d'ancienne base, puis conserve le conteneur d'origine sous
+`senaite-legacy` avec redémarrage automatique désactivé. Le nouveau projet
+`lims-trimeta` utilise le même volume externe `senaite_senaite_data`
+et les montages de l'extension du dépôt. Il applique le profil 1012
+sur le site existant, contrôle les catalogues et démarre HTTPS.
+Aucune création de site neuf n'est autorisée dans cette migration.
+Après succès, utiliser `make start` au quotidien. La migration n'est
+pas relancée à chaque démarrage.
+
+En cas d'échec après le renommage, conserver les sauvegardes et inspecter
+les logs. Ne pas démarrer `senaite-legacy` en parallèle ni relancer l'ancien
+code sur la base potentiellement migrée sans procédure de retour arrière.
+Cette opération doit être validée sur le serveur; elle ne constitue pas
+une recette fonctionnelle des améliorations métier.
