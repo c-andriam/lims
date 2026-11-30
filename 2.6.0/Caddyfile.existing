@@ -1,0 +1,14 @@
+{
+    auto_https disable_redirects
+    servers {
+        protocols h1 h2
+    }
+}
+
+https://{$LIMS_HTTPS_HOST}:{$LIMS_HTTPS_PORT} {
+    bind {$LIMS_HTTPS_HOST}
+    tls internal
+    redir / /senaite/ 302
+    rewrite * /VirtualHostBase/https/{$LIMS_HTTPS_HOST}:{$LIMS_HTTPS_PORT}/VirtualHostRoot{uri}
+    reverse_proxy 127.0.0.1:8080
+}

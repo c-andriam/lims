@@ -9,6 +9,10 @@ COMPOSE := $(shell \
 
 # Fichiers explicites : podman-compose 1.0.6 ne connait pas --profile.
 COMPOSE_HTTPS = $(COMPOSE) -f compose.yml -f compose.https.yml
+# Le serveur historique appartient a un autre projet Compose. Ne jamais
+# le recreer avec le projet 260 du depot.
+COMPOSE_EXISTING_HTTPS = $(COMPOSE) -p lims-existing-https -f compose.existing-https.yml
+EXISTING = ENGINE="$(ENGINE)" sh scripts/existing-senaite.sh
 
 # Le moteur doit correspondre a Compose (machines avec Docker ET Podman).
 ENGINE := $(if $(filter podman-compose,$(firstword $(COMPOSE))),podman,$(if $(COMPOSE),docker,))
@@ -65,7 +69,7 @@ check-engine:
 
 check-compose: check-engine
 	@test -n "$(COMPOSE)" || { echo "ERREUR: Compose est requis."; exit 1; }
-	@$(ENGINE) info >/dev/null
+	@$(ENGINE) info >/dev/null || { echo "ERREUR: moteur inaccessible. Pour Docker, verifier les droits et rouvrir la session apres usermod."; exit 1; }
 	@command -v curl >/dev/null || { echo "ERREUR: curl est requis."; exit 1; }
 
 debug: ## Affiche les outils detectes
@@ -88,24 +92,30 @@ pull: ## Telecharge l'image senaite v2.6.0
 
 start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
 	@test "$(PORT)" != "$(HTTPS_PORT)" || { echo "ERREUR: ports HTTP et HTTPS identiques; modifier PORT."; exit 1; }
-	$(COMPOSE_HTTPS) up -d
+	@if $(EXISTING) detect; then \
+		$(EXISTING) start && $(COMPOSE_EXISTING_HTTPS) up -d; \
+	else \
+		$(COMPOSE_HTTPS) up -d; \
+	fi
 	@ENGINE="$(ENGINE)" HTTPS_HOST="$(HTTPS_HOST)" HTTPS_PORT="$(HTTPS_PORT)" sh scripts/wait-https.sh
 
 https-ca: check-engine ## Affiche le certificat CA public a importer sur les clients
 	@$(ENGINE) exec senaite-https cat /data/caddy/pki/authorities/local/root.crt
 
 up: ## Demarre SENAITE en arriere-plan
-	$(COMPOSE) up -d
+	@if $(EXISTING) detect; then $(EXISTING) start; else $(COMPOSE) up -d; fi
 	@ENGINE=$(ENGINE) SERVICE=$(SERVICE) PORT=$(PORT) sh scripts/require-running.sh
 	@echo "SENAITE demarre -> $(SITE_URL)"
 
 install: pull up ## Pull + up en une commande
 
 stop: check-engine ## Arrete le serveur en gardant le conteneur (restauration)
-	$(COMPOSE) stop $(SERVICE)
+	@if $(EXISTING) detect; then $(ENGINE) stop $(SERVICE); else $(COMPOSE) stop $(SERVICE); fi
 
 down: ## Arrete et supprime les containers (garde les volumes)
-	$(COMPOSE_HTTPS) down
+	@if $(EXISTING) detect; then \
+		$(COMPOSE_EXISTING_HTTPS) stop && $(ENGINE) stop $(SERVICE); \
+	else $(COMPOSE_HTTPS) down; fi
 
 restart: check-engine ## Redemarre proprement en conservant le mode HTTPS
 	+@set -e; if $(ENGINE) container inspect senaite-https >/dev/null 2>&1; then \
@@ -118,7 +128,9 @@ logs: check-engine ## Suit les logs en direct
 	$(ENGINE) logs -f $(SERVICE)
 
 ps: ## Liste les containers du projet
-	$(COMPOSE_HTTPS) ps
+	@if $(EXISTING) detect; then \
+		$(ENGINE) ps -a --filter name=senaite; \
+	else $(COMPOSE_HTTPS) ps; fi
 
 status: check-engine ## Verifie l'etat du container
 	@$(ENGINE) inspect --format='{{.State.Status}}' $(SERVICE) 2>/dev/null \
@@ -151,7 +163,8 @@ redeploy-instance: require-running ## Alias de redeploy-addon (joue 'buildout in
 	@ENGINE=$(ENGINE) SERVICE=$(SERVICE) INSTANCE_DIR=$(INSTANCE_DIR) PARTS=instance sh scripts/redeploy.sh
 	$(MAKE) restart
 
-first-setup: check-engine ## Installe et active Trimeta, sauvegarde et verification HTTP incluses
+first-setup: check-compose ## Installe et active Trimeta, sauvegarde et verification HTTP incluses
+	@if $(EXISTING) detect; then echo "ERREUR: instance historique; migration explicite requise."; exit 1; fi
 	@ENGINE="$(ENGINE)" COMPOSE="$(COMPOSE)" SERVICE="$(SERVICE)" INSTANCE_DIR="$(INSTANCE_DIR)" PORT="$(PORT)" SITE_URL="$(SITE_URL)" sh scripts/install.sh
 
 wait-ready: ## Attend que le site reponde en HTTP (READY_TIMEOUT=600 par defaut)
@@ -253,7 +266,10 @@ restore: check-engine ## Restaure (FILE=backups/x.tar.gz CONFIRM=yes)
 # Nettoyage
 # ---------------------------------------------------------------------
 
-clean: down ## Supprime containers ET volumes (perte de donnees !)
+clean: check-compose ## Supprime containers ET volumes (perte de donnees !)
+	@if $(EXISTING) detect; then \
+		echo "ERREUR: nettoyage interdit sur le serveur historique."; exit 1; \
+	fi
 	$(COMPOSE_HTTPS) down -v
 
 fclean: clean check-engine ## Nettoyage complet : containers, volumes, image locale

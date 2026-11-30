@@ -196,3 +196,23 @@ démarrage échoue au lieu d'arrêter ce service. Ne pas utiliser
 `make clean` ou `make fclean` pour dépanner : ces commandes détruisent
 les volumes. Le pare-feu et la confiance des postes clients nécessitent
 une configuration administrative initiale.
+
+### Serveur historique Ubuntu (192.168.4.233)
+
+Le conteneur Docker `senaite` du projet Compose `senaite`
+(`/root/senaite/docker-compose.yml`) monte le volume
+`senaite_senaite_data` sur `/data`. Il publie déjà le port 8080.
+`make start` reconnaît ce projet, vérifie le volume, puis conserve le
+conteneur s'il tourne ou le redémarre s'il est arrêté. Seul le proxy
+HTTPS est géré dans un projet Compose indépendant
+(`lims-existing-https`), avec le réseau hôte et une écoute limitée à
+l'adresse HTTPS configurée. Le code de l'extension du nouveau dépôt
+n'est pas déployé automatiquement sur ce serveur historique.
+
+Après ajout de l'utilisateur administrateur au groupe docker, ouvrir
+une nouvelle session (ou `newgrp docker`) et vérifier `docker info`.
+Ne pas utiliser `first-setup`, `clean` ou `fclean` sur cette instance ;
+une migration du code et des données exige une procédure dédiée.
+`make down` arrête les deux services sans supprimer le conteneur
+historique. `make start` ne nécessite pas d'interruption du backend
+s'il est déjà en fonctionnement.
