@@ -58,7 +58,7 @@ ADDON_DIR     := addons/$(ADDON)
 #   make test ARGS="-t test_sample_is_findable_by_code"
 ARGS ?=
 
-.PHONY: help debug up down restart logs ps pull shell status start https-ca check-compose \
+.PHONY: help debug up down restart logs ps pull shell status start deploy https-ca check-compose \
         clean fclean re install backup restore redeploy-addon \
         first-setup redeploy-instance test test-list test-pure check-engine fix-perms doctor require-running test-env impress-info dashboard-info sync \
         audit-listes i18n wait-ready test-setup stop test-backup
@@ -98,6 +98,12 @@ start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
 		$(COMPOSE_HTTPS) up -d; \
 	fi
 	@ENGINE="$(ENGINE)" HTTPS_HOST="$(HTTPS_HOST)" HTTPS_PORT="$(HTTPS_PORT)" sh scripts/wait-https.sh
+
+deploy: check-compose ## Installe les ameliorations Trimeta sur le serveur historique (CONFIRM=yes)
+	@test "$(ENGINE)" = docker || { echo "ERREUR: cette migration est reservee au serveur Docker historique."; exit 1; }
+	@test "$(PORT)" = 8080 || { echo "ERREUR: le serveur historique utilise le port 8080."; exit 1; }
+	@CONFIRM="$(CONFIRM)" sh scripts/deploy-trimeta.sh
+	$(MAKE) start
 
 https-ca: check-engine ## Affiche le certificat CA public a importer sur les clients
 	@$(ENGINE) exec senaite-https cat /data/caddy/pki/authorities/local/root.crt

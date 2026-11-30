@@ -5,13 +5,23 @@ set -eu
 : "${ENGINE:?Moteur requis}"
 [ "$ENGINE" = docker ] || exit 1
 project=$("$ENGINE" inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' senaite 2>/dev/null) || exit 1
-[ "$project" = senaite ] || exit 1
+case "$project" in senaite|lims-trimeta) ;; *) exit 1 ;; esac
 case "${1:-}" in
     detect) exit 0 ;;
     start)
         volume=$("$ENGINE" inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' senaite)
         if [ "$volume" != senaite_senaite_data ]; then
             echo "ERREUR: volume historique inattendu ($volume); aucun demarrage." >&2
+            exit 1
+        fi
+        if [ "$project" = senaite ]; then
+            echo "ERREUR: instance historique sans le code Trimeta du depot." >&2
+            echo "Pour installer les ameliorations: make deploy CONFIRM=yes (maintenance)." >&2
+            exit 1
+        fi
+        addon=$("$ENGINE" inspect -f '{{range .Mounts}}{{if eq .Destination "/home/senaite/senaitelims/src/senaite.trimeta.samplefields"}}{{.Source}}{{end}}{{end}}' senaite)
+        if [ "$addon" != "$(pwd)/addons/senaite.trimeta.samplefields" ]; then
+            echo "ERREUR: montage Trimeta absent ou different du depot courant ($addon)." >&2
             exit 1
         fi
         state=$("$ENGINE" inspect -f '{{.State.Status}}' senaite)

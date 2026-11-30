@@ -1,0 +1,10 @@
+# Usage exclusif avec compose.yml sur le serveur de production historique.
+# Le volume existant est externe : Compose ne le cree ni ne le supprime.
+services:
+  senaite:
+    environment:
+      REQUIRE_EXISTING_SITE: "1"
+volumes:
+  senaite-data:
+    external: true
+    name: senaite_senaite_data

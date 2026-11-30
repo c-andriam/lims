@@ -216,3 +216,30 @@ une migration du code et des données exige une procédure dédiée.
 `make down` arrête les deux services sans supprimer le conteneur
 historique. `make start` ne nécessite pas d'interruption du backend
 s'il est déjà en fonctionnement.
+
+### Activer les améliorations sur le serveur historique
+
+Le conteneur historique ne monte pas le code Trimeta du dépôt. Le démarrage
+seul ne peut donc pas afficher les améliorations. Après accord du laboratoire
+pour une interruption de service, lancer depuis la racine :
+
+```sh
+make deploy CONFIRM=yes
+```
+
+Cette opération exécute les tests purs, compile les traductions, arrête
+l'ancien conteneur, sauvegarde et vérifie **le volume actif** sans restaurer
+d'ancienne base, puis conserve le conteneur d'origine sous
+`senaite-legacy` avec redémarrage automatique désactivé. Le nouveau projet
+`lims-trimeta` utilise le même volume externe `senaite_senaite_data`
+et les montages de l'extension du dépôt. Il applique le profil 1012
+sur le site existant, contrôle les catalogues et démarre HTTPS.
+Aucune création de site neuf n'est autorisée dans cette migration.
+Après succès, utiliser `make start` au quotidien. La migration n'est
+pas relancée à chaque démarrage.
+
+En cas d'échec après le renommage, conserver les sauvegardes et inspecter
+les logs. Ne pas démarrer `senaite-legacy` en parallèle ni relancer l'ancien
+code sur la base potentiellement migrée sans procédure de retour arrière.
+Cette opération doit être validée sur le serveur; elle ne constitue pas
+une recette fonctionnelle des améliorations métier.
