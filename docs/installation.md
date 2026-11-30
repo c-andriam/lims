@@ -155,7 +155,7 @@ L'adresse peut changer après reconnexion au Wi-Fi ; la vérifier avec
 
 ## Démarrage HTTPS sur le réseau du laboratoire
 
-Sur le serveur disposant de l'adresse 192.168.4.97, après installation
+Sur le serveur disposant de l'adresse 192.168.4.233, après installation
 initiale et configuration du profil Trimeta, lancer depuis la racine
 ou depuis `2.6.0/` :
 
@@ -174,7 +174,7 @@ ni restauration, ni migration du profil, ni suppression de volume.
 Un site neuf nécessite toujours `make first-setup` dans `2.6.0/`
 avant le démarrage normal.
 
-Adresse : https://192.168.4.97:8443/senaite/ .
+Adresse : https://192.168.4.233:8443/senaite/ .
 Changer `LIMS_HTTPS_HOST` et `LIMS_HTTPS_PORT` dans `2.6.0/.env`
 si nécessaire, ou lancer `make start HTTPS_HOST=... HTTPS_PORT=...`.
 Le port HTTP historique reste inchangé. Restreindre son accès au

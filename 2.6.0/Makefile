@@ -40,7 +40,7 @@ SITE_URL      := http://$(HOST):$(PORT)/senaite
 # Adresse LAN par defaut, surchargeable via .env ou la ligne de commande.
 ENV_HTTPS_HOST := $(shell sed -n 's/^LIMS_HTTPS_HOST=//p' .env 2>/dev/null | tail -1)
 ENV_HTTPS_PORT := $(shell sed -n 's/^LIMS_HTTPS_PORT=//p' .env 2>/dev/null | tail -1)
-HTTPS_HOST ?= $(if $(ENV_HTTPS_HOST),$(ENV_HTTPS_HOST),192.168.4.97)
+HTTPS_HOST ?= $(if $(ENV_HTTPS_HOST),$(ENV_HTTPS_HOST),192.168.4.233)
 HTTPS_PORT ?= $(if $(ENV_HTTPS_PORT),$(ENV_HTTPS_PORT),8443)
 export LIMS_HTTPS_HOST := $(HTTPS_HOST)
 export LIMS_HTTPS_PORT := $(HTTPS_PORT)
