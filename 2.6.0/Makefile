@@ -7,6 +7,9 @@ COMPOSE := $(shell \
 	elif command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; \
 	fi)
 
+# Fichiers explicites : podman-compose 1.0.6 ne connait pas --profile.
+COMPOSE_HTTPS = $(COMPOSE) -f compose.yml -f compose.https.yml
+
 # Le moteur doit correspondre a Compose (machines avec Docker ET Podman).
 ENGINE := $(if $(filter podman-compose,$(firstword $(COMPOSE))),podman,$(if $(COMPOSE),docker,))
 
@@ -85,7 +88,7 @@ pull: ## Telecharge l'image senaite v2.6.0
 
 start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
 	@test "$(PORT)" != "$(HTTPS_PORT)" || { echo "ERREUR: ports HTTP et HTTPS identiques; modifier PORT."; exit 1; }
-	$(COMPOSE) --profile https up -d
+	$(COMPOSE_HTTPS) up -d
 	@ENGINE="$(ENGINE)" HTTPS_HOST="$(HTTPS_HOST)" HTTPS_PORT="$(HTTPS_PORT)" sh scripts/wait-https.sh
 
 https-ca: check-engine ## Affiche le certificat CA public a importer sur les clients
@@ -102,7 +105,7 @@ stop: check-engine ## Arrete le serveur en gardant le conteneur (restauration)
 	$(COMPOSE) stop $(SERVICE)
 
 down: ## Arrete et supprime les containers (garde les volumes)
-	$(COMPOSE) --profile https down
+	$(COMPOSE_HTTPS) down
 
 restart: check-engine ## Redemarre proprement en conservant le mode HTTPS
 	+@set -e; if $(ENGINE) container inspect senaite-https >/dev/null 2>&1; then \
@@ -115,7 +118,7 @@ logs: check-engine ## Suit les logs en direct
 	$(ENGINE) logs -f $(SERVICE)
 
 ps: ## Liste les containers du projet
-	$(COMPOSE) --profile https ps
+	$(COMPOSE_HTTPS) ps
 
 status: check-engine ## Verifie l'etat du container
 	@$(ENGINE) inspect --format='{{.State.Status}}' $(SERVICE) 2>/dev/null \
@@ -251,7 +254,7 @@ restore: check-engine ## Restaure (FILE=backups/x.tar.gz CONFIRM=yes)
 # ---------------------------------------------------------------------
 
 clean: down ## Supprime containers ET volumes (perte de donnees !)
-	$(COMPOSE) --profile https down -v
+	$(COMPOSE_HTTPS) down -v
 
 fclean: clean check-engine ## Nettoyage complet : containers, volumes, image locale
 	-$(ENGINE) rmi $(IMAGE)

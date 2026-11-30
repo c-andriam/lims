@@ -26,23 +26,5 @@ services:
       - SITE=senaite
       - PASSWORD=bebex
       - TZ=Indian/Antananarivo
-  senaite-https:
-    image: docker.io/library/caddy:2.10-alpine
-    container_name: senaite-https
-    profiles: ["https"]
-    restart: unless-stopped
-    depends_on:
-      - senaite
-    ports:
-      - "${LIMS_HTTPS_HOST:-192.168.4.97}:${LIMS_HTTPS_PORT:-8443}:${LIMS_HTTPS_PORT:-8443}"
-    environment:
-      LIMS_HTTPS_HOST: "${LIMS_HTTPS_HOST:-192.168.4.97}"
-      LIMS_HTTPS_PORT: "${LIMS_HTTPS_PORT:-8443}"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
-      - senaite-https-data:/data
-      - senaite-https-config:/config
 volumes:
   senaite-data:
-  senaite-https-data:
-  senaite-https-config:

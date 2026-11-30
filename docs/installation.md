@@ -163,6 +163,9 @@ ou depuis `2.6.0/` :
 make start
 ```
 
+Les configurations `compose.yml` et `compose.https.yml` sont combinées
+avec deux options `-f`, compatibles avec podman-compose 1.0.6 sans
+`--profile`. `make up` reste réservé au backend HTTP.
 Compose démarre SENAITE et Caddy, en conservant le volume de données
 existant. La commande attend une réponse HTTP 200 de la page de connexion
 via HTTPS (certificat vérifié) et retourne une erreur si le délai
