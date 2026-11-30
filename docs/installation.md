@@ -152,3 +152,44 @@ L'ouverture automatique n'a pas été effectuée : sudo demande un mot de
 passe et polkit refuse l'autorisation dans la session de l'agent.
 L'adresse peut changer après reconnexion au Wi-Fi ; la vérifier avec
 `ip -4 -brief address`.
+
+## Démarrage HTTPS sur le réseau du laboratoire
+
+Sur le serveur disposant de l'adresse 192.168.4.97, après installation
+initiale et configuration du profil Trimeta, lancer depuis la racine
+ou depuis `2.6.0/` :
+
+```sh
+make start
+```
+
+Compose démarre SENAITE et Caddy, en conservant le volume de données
+existant. La commande attend une réponse HTTP 200 de la page de connexion
+via HTTPS (certificat vérifié) et retourne une erreur si le délai
+`READY_TIMEOUT` (600 secondes par défaut) est dépassé. Elle ne lance
+ni restauration, ni migration du profil, ni suppression de volume.
+Un site neuf nécessite toujours `make first-setup` dans `2.6.0/`
+avant le démarrage normal.
+
+Adresse : https://192.168.4.97:8443/senaite/ .
+Changer `LIMS_HTTPS_HOST` et `LIMS_HTTPS_PORT` dans `2.6.0/.env`
+si nécessaire, ou lancer `make start HTTPS_HOST=... HTTPS_PORT=...`.
+Le port HTTP historique reste inchangé. Restreindre son accès au
+pare-feu si le laboratoire doit exclusivement utiliser HTTPS.
+
+Caddy émet un certificat avec son autorité locale, conservée dans un
+volume dédié. Pour éviter l'avertissement du navigateur, exporter
+`make -s https-ca > lims-ca.crt` puis importer ce certificat public
+dans les autorités de confiance des postes autorisés, après vérification
+de sa provenance. Ne jamais distribuer la clé privée. En production,
+utiliser une autorité interne approuvée par l'organisation.
+
+Vérifier que l'IP appartient au serveur, que 8443/TCP est libre et
+autorisé dans la zone firewalld appropriée, et que le moteur de
+conteneurs est accessible au compte qui possède le volume existant.
+Ne pas changer de compte, de moteur ou de projet Compose sans vérifier
+le volume de données. Si un autre proxy utilise déjà 8443, le
+démarrage échoue au lieu d'arrêter ce service. Ne pas utiliser
+`make clean` ou `make fclean` pour dépanner : ces commandes détruisent
+les volumes. Le pare-feu et la confiance des postes clients nécessitent
+une configuration administrative initiale.

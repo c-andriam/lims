@@ -1,0 +1,11 @@
+{
+    auto_https disable_redirects
+}
+
+https://{$LIMS_HTTPS_HOST}:{$LIMS_HTTPS_PORT} {
+    tls internal
+    redir / /senaite/ 302
+    # VirtualHostMonster de Zope: liens et redirections sur le vrai HTTPS.
+    rewrite * /VirtualHostBase/https/{$LIMS_HTTPS_HOST}:{$LIMS_HTTPS_PORT}/VirtualHostRoot{uri}
+    reverse_proxy senaite:8080
+}

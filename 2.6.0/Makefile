@@ -5,16 +5,10 @@ COMPOSE := $(shell \
 	if command -v podman-compose >/dev/null 2>&1; then echo "podman-compose"; \
 	elif docker compose version >/dev/null 2>&1; then echo "docker compose"; \
 	elif command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; \
-	else echo "echo 'ERREUR: aucun outil compose trouve (podman-compose / docker compose)' && false #"; fi)
+	fi)
 
-# Detection du moteur de conteneur, utilise pour exec / logs / rmi.
-# Avant, certaines cibles utilisaient podman et d'autres docker en dur:
-# sur une machine n'ayant que l'un des deux, la moitie des cibles
-# echouait.
-ENGINE := $(shell \
-	if command -v podman >/dev/null 2>&1; then echo "podman"; \
-	elif command -v docker >/dev/null 2>&1; then echo "docker"; \
-	else echo ""; fi)
+# Le moteur doit correspondre a Compose (machines avec Docker ET Podman).
+ENGINE := $(if $(filter podman-compose,$(firstword $(COMPOSE))),podman,$(if $(COMPOSE),docker,))
 
 # Interpreteur de l'HOTE, pour les tests qui ne passent pas par le
 # container. Les distributions recentes ne fournissent plus de commande
@@ -39,6 +33,14 @@ HOST          ?= $(if $(ENV_HOST),$(ENV_HOST),localhost)
 
 export SENAITE_PORT := $(PORT)
 SITE_URL      := http://$(HOST):$(PORT)/senaite
+
+# Adresse LAN par defaut, surchargeable via .env ou la ligne de commande.
+ENV_HTTPS_HOST := $(shell sed -n 's/^LIMS_HTTPS_HOST=//p' .env 2>/dev/null | tail -1)
+ENV_HTTPS_PORT := $(shell sed -n 's/^LIMS_HTTPS_PORT=//p' .env 2>/dev/null | tail -1)
+HTTPS_HOST ?= $(if $(ENV_HTTPS_HOST),$(ENV_HTTPS_HOST),192.168.4.97)
+HTTPS_PORT ?= $(if $(ENV_HTTPS_PORT),$(ENV_HTTPS_PORT),8443)
+export LIMS_HTTPS_HOST := $(HTTPS_HOST)
+export LIMS_HTTPS_PORT := $(HTTPS_PORT)
 IMAGE         := docker.io/senaite/senaite:v2.6.0
 INSTANCE_DIR  := /home/senaite/senaitelims
 ADDON         := senaite.trimeta.samplefields
@@ -49,7 +51,7 @@ ADDON_DIR     := addons/$(ADDON)
 #   make test ARGS="-t test_sample_is_findable_by_code"
 ARGS ?=
 
-.PHONY: help debug up down restart logs ps pull shell status \
+.PHONY: help debug up down restart logs ps pull shell status start https-ca check-compose \
         clean fclean re install backup restore redeploy-addon \
         first-setup redeploy-instance test test-list test-pure check-engine fix-perms doctor require-running test-env impress-info dashboard-info sync \
         audit-listes i18n wait-ready test-setup stop test-backup
@@ -57,6 +59,11 @@ ARGS ?=
 check-engine:
 	@if [ -z "$(ENGINE)" ]; then \
 		echo "ERREUR: ni podman ni docker n'est installe."; exit 1; fi
+
+check-compose: check-engine
+	@test -n "$(COMPOSE)" || { echo "ERREUR: Compose est requis."; exit 1; }
+	@$(ENGINE) info >/dev/null
+	@command -v curl >/dev/null || { echo "ERREUR: curl est requis."; exit 1; }
 
 debug: ## Affiche les outils detectes
 	@echo "Outil compose  : $(COMPOSE)"
@@ -76,6 +83,14 @@ help: ## Affiche cette aide
 pull: ## Telecharge l'image senaite v2.6.0
 	$(COMPOSE) pull
 
+start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
+	@test "$(PORT)" != "$(HTTPS_PORT)" || { echo "ERREUR: ports HTTP et HTTPS identiques; modifier PORT."; exit 1; }
+	$(COMPOSE) --profile https up -d
+	@ENGINE="$(ENGINE)" HTTPS_HOST="$(HTTPS_HOST)" HTTPS_PORT="$(HTTPS_PORT)" sh scripts/wait-https.sh
+
+https-ca: check-engine ## Affiche le certificat CA public a importer sur les clients
+	@$(ENGINE) exec senaite-https cat /data/caddy/pki/authorities/local/root.crt
+
 up: ## Demarre SENAITE en arriere-plan
 	$(COMPOSE) up -d
 	@ENGINE=$(ENGINE) SERVICE=$(SERVICE) PORT=$(PORT) sh scripts/require-running.sh
@@ -87,15 +102,20 @@ stop: check-engine ## Arrete le serveur en gardant le conteneur (restauration)
 	$(COMPOSE) stop $(SERVICE)
 
 down: ## Arrete et supprime les containers (garde les volumes)
-	$(COMPOSE) down
+	$(COMPOSE) --profile https down
 
-restart: down up ## Redemarre proprement
+restart: check-engine ## Redemarre proprement en conservant le mode HTTPS
+	+@set -e; if $(ENGINE) container inspect senaite-https >/dev/null 2>&1; then \
+		$(MAKE) down; $(MAKE) start; \
+	else \
+		$(MAKE) down; $(MAKE) up; \
+	fi
 
 logs: check-engine ## Suit les logs en direct
 	$(ENGINE) logs -f $(SERVICE)
 
 ps: ## Liste les containers du projet
-	$(COMPOSE) ps
+	$(COMPOSE) --profile https ps
 
 status: check-engine ## Verifie l'etat du container
 	@$(ENGINE) inspect --format='{{.State.Status}}' $(SERVICE) 2>/dev/null \
@@ -231,7 +251,7 @@ restore: check-engine ## Restaure (FILE=backups/x.tar.gz CONFIRM=yes)
 # ---------------------------------------------------------------------
 
 clean: down ## Supprime containers ET volumes (perte de donnees !)
-	$(COMPOSE) down -v
+	$(COMPOSE) --profile https down -v
 
 fclean: clean check-engine ## Nettoyage complet : containers, volumes, image locale
 	-$(ENGINE) rmi $(IMAGE)
