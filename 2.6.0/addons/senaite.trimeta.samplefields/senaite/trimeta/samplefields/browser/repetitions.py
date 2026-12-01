@@ -106,5 +106,10 @@ class RepetitionsView(BrowserView):
             logger.exception("Enregistrement des repetitions annule")
             raise
 
+    def formatted_mean(self):
+        from senaite.trimeta.samplefields.result_precision import format_measure
+        return format_measure(self.context.getResult(),
+                              self.context.bika_setup.getResultsDecimalMark())
+
     def back_url(self):
         return self.context.getRequest().absolute_url()
