@@ -73,20 +73,20 @@ SECTIONS = (
         count_field("ExtractionCount", _(u"Number of extractions")),
     ]),
 
-    ("hplc", _(u"HPLC assay"), [
+    ("hplc", _(u"HPLC analysis"), [
         date_field("HPLCDate", _(u"HPLC assay date")),
         operator_field("HPLCOperator", _(u"HPLC operator")),
         count_field("HPLCCount", _(u"Number of HPLC analyses")),
         conformity_field("HPLCBlankCheck", _(u"HPLC blank check")),
     ]),
 
-    ("desiccator", _(u"Desiccator"), [
+    ("desiccator", _(u"Moisture content analysis"), [
         date_field("MoistureDate", _(u"Moisture analysis date")),
         operator_field("MoistureOperator", _(u"Moisture operator")),
         count_field("MoistureCount", _(u"Number of moisture analyses")),
     ]),
 
-    ("awmeter", _(u"AW meter"), [
+    ("awmeter", _(u"Water activity analysis"), [
         date_field("WaterActivityDate", _(u"Water activity date")),
         operator_field("WaterActivityOperator",
                        _(u"Water activity operator")),
@@ -97,7 +97,7 @@ SECTIONS = (
     ("instruments", _(u"Instrument performance check"),
      instrument_check_fields()),
 
-    ("consumables", _(u"Consumables"), [
+    ("consumables", _(u"Consumables and reagents"), [
         text_field("EthanolLot", _(u"Ethanol lot"),
                    _(u"Remembered and suggested on later samples.")),
         text_field("AcetonitrileLot", _(u"Acetonitrile lot")),
@@ -108,7 +108,7 @@ SECTIONS = (
         text_field("LampSerialNumber", _(u"Lamp serial number")),
     ]),
 
-    ("validation", _(u"Validation and results"), [
+    ("validation", _(u"Validation and results transmission"), [
         operator_field("TechnicalValidator", _(u"Technical validator")),
         operator_field(
             "FinalValidator",
