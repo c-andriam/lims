@@ -33,7 +33,18 @@ class TestProfileInstallation(TrimetaTestCase):
         """
         setup_tool = self.portal.portal_setup
         version = setup_tool.getLastVersionForProfile(PROFILE)
-        self.assertEqual(version, ("1012",))
+        self.assertEqual(version, ("1013",))
+
+    def test_coa_languages_are_registered(self):
+        from bika.lims import api
+        from senaite.trimeta.samplefields.setuphandlers import (
+            COA_TEMPLATE, COA_EN_TEMPLATE, register_coa_template)
+        key = "senaite.impress.templates"
+        before = list(api.get_registry_record(key))
+        self.assertIn(COA_TEMPLATE, before)
+        self.assertIn(COA_EN_TEMPLATE, before)
+        register_coa_template()
+        self.assertEqual(list(api.get_registry_record(key)), before)
 
     def test_sample_has_controller_edit_action(self):
         fti = self.portal.portal_types.AnalysisRequest
