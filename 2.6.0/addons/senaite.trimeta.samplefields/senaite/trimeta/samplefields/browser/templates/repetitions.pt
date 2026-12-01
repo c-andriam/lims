@@ -11,7 +11,7 @@
     <div class="alert alert-success" role="status" tal:condition="view/saved">
       Répétitions et moyenne enregistrées.
     </div>
-    <p>Moyenne enregistrée : <strong tal:content="python:context.getResult() or 'Non calculée'" /></p>
+    <p>Moyenne enregistrée : <strong tal:content="python:view.formatted_mean() or 'Non calculée'" /></p>
     <form method="post" id="trimeta-repetitions-form">
       <tal:auth replace="structure context/@@authenticator" />
       <input type="hidden" name="revision" tal:attributes="value view/token" />
