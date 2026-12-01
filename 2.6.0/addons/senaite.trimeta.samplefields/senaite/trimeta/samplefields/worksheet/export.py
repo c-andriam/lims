@@ -27,18 +27,21 @@ def worksheet_result(analysis, fallback, decimalmark="."):
 
 
 def present_calculated_result(item):
-    """Le composant CalculatedField natif affiche Result, pas formatted_result.
+    """Affiche le resultat calcule par le composant natif ReadonlyField.
 
-    Uniquement dans le DTO final, apres les controles natifs. Ce composant
-    est desactive et ne declenche pas la file de sauvegarde des saisies.
-    Les champs manuels gardent la mesure brute pour l'edition.
+    CalculatedField ignore formatted_result et affiche Result. Ne jamais
+    remplacer Result dans le DTO: il peut etre reutilise lors d'un calcul.
+    Retirer uniquement Result de allow_edit pour un champ deja calcule
+    et non saisissable force le rendu natif en lecture seule. Les autres
+    champs editables et les valeurs brutes restent intacts.
     """
     if (item.get("calculation") and "Result" in item.get("allow_edit", ())
             and item.get("result_type") == "numeric"
-            and not item.get("choices", {}).get("Result")
+            and not (item.get("choices") or {}).get("Result")
             and item.get("Result") not in (None, "")
             and item.get("formatted_result") not in (None, "")):
-        item["Result"] = item["formatted_result"]
+        item["allow_edit"] = [name for name in item["allow_edit"]
+                              if name != "Result"]
     return item
 
 
