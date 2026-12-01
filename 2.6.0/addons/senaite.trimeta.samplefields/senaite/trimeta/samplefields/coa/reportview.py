@@ -42,6 +42,7 @@ from zope.i18n.interfaces import IUserPreferredLanguages
 from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark, coa_date_format
 from zope.i18nmessageid import MessageFactory
 from senaite.trimeta.samplefields.coa.validation import validation_details
+from senaite.trimeta.samplefields.coa.publication import publication_details, public_person_name
 from senaite.trimeta.samplefields.coa.precision import format_coa_number
 from senaite.trimeta.samplefields.compat import to_text
 from senaite.trimeta.samplefields.worksheet.export import worksheet_result
@@ -210,15 +211,32 @@ class CoaValidationMixin(object):
             logger.exception("Nom du validateur indisponible pour %s", actor)
             return actor
 
-    def get_coa_validation(self, model):
+    def get_coa_traceability(self, model):
+        """Un seul historique lu pour toutes les dates et acteurs du COA."""
+        state, history = "", []
         try:
             sample = model.instance
             state = api.get_review_status(sample)
-            return validation_details(state, api.get_review_history(sample),
-                                      self.validation_actor_name)
+            history = api.get_review_history(sample)
         except Exception:
-            logger.exception("Historique de validation du COA inaccessible")
-            return validation_details("", [], self.validation_actor_name)
+            logger.exception("Historique du COA inaccessible")
+        return {
+            "validation": validation_details(state, history,
+                                             self.validation_actor_name),
+            "publication": publication_details(state, history,
+                                               self.validation_actor_name),
+        }
+
+    def get_coa_validation(self, model):
+        return self.get_coa_traceability(model)["validation"]
+
+    def get_coa_publication(self, model):
+        return self.get_coa_traceability(model)["publication"]
+
+    def coa_generator_name(self):
+        user = self.current_user or {}
+        return public_person_name(user.get("fullname"), user.get("username"),
+                                  user.get("userid"))
 
 
 @implementer(IReportView)
