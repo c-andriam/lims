@@ -60,6 +60,17 @@ class TestExtenderDeclaration(unittest.TestCase):
     def get_fields(self):
         return {f.getName(): f for f in ReceptionFieldsExtender.fields}
 
+    def test_reception_labels_keep_the_same_fields(self):
+        fields = self.get_fields()
+        weight = fields["TechSampleWeight"]
+        receptionist = fields["Receptionist"]
+        self.assertEqual(weight.widget.label, u"Technical Sample Weight (g)")
+        self.assertEqual(receptionist.widget.label, u"Sample received by")
+        self.assertEqual(weight.precision, 2)
+        self.assertTrue(weight.required)
+        self.assertTrue(receptionist.required)
+        self.assertEqual(receptionist.allowed_types, ("LabContact",))
+
     def test_all_reception_fields_declared(self):
         fields = self.get_fields()
         for name, _required in RECEPTION_FIELDS:
