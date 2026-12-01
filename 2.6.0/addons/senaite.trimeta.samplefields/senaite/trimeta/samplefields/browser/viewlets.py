@@ -42,7 +42,7 @@ QA_SCRIPT_TAG = (
     '</script>'
     '<script type="text/javascript" '
     'id="trimeta-qa-sections-script" '
-    'src="{portal_url}/{resources}/quality_sections.js?v=2"></script>'
+    'src="{portal_url}/{resources}/quality_sections.js?v=3"></script>'
 )
 
 # Pages de modification, selon le rendu (Archetypes ou vue SENAITE).
@@ -140,7 +140,7 @@ class QualitySectionsViewlet(TrimetaViewletBase):
         return json.dumps(sections)
 
     def render(self):
-        if not self.is_edit_page():
+        if not IAnalysisRequest.providedBy(self.context) or not self.is_edit_page():
             return ""
         return QA_SCRIPT_TAG.format(
             portal_url=self.get_portal_url(),
