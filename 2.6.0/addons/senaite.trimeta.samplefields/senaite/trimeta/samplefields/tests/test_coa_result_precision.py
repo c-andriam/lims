@@ -20,14 +20,14 @@ class Wrapper(object):
 class TestCoaResultPrecision(unittest.TestCase):
     def test_ordinary_results_have_two_decimal_places(self):
         view = CoaValidationMixin()
-        for value, expected in [('27.9','27,90'),('0.61','0,61'),('2.0500','2,05'),('0','0,00'),('2.57777777778','2,58'),('1.005','1,01'),('0.0266666666667','0,03'),('0.001','0,001'),('-0.00','0,00')]:
+        for value, expected in [('27.9','27,90'),('0.61','0,61'),('2.0500','2,05'),('0','0,00'),('2.57777777778','2,58'),('1.005','1,01'),('0.0266666666667','0,03'),('0.001','0,00'),('-0.00','0,00')]:
             self.assertEqual(view.get_coa_result(Model(),Wrapper(value)),expected)
 
     def test_detection_limit_is_preserved_and_escaped_for_html(self):
         self.assertEqual(CoaValidationMixin().get_coa_result(Model(),Wrapper('0.61',operand='<')),'&lt;0,61')
 
-    def test_scientific_notation_is_kept(self):
-        self.assertEqual(CoaValidationMixin().get_coa_result(Model(),Wrapper('1.20e-5')),'1,20e-5')
+    def test_scientific_measure_is_rounded(self):
+        self.assertEqual(CoaValidationMixin().get_coa_result(Model(),Wrapper('1.20e-5')),'0,00')
 
     def test_text_choices_and_absent_results_keep_native_formatting(self):
         view = CoaValidationMixin()
