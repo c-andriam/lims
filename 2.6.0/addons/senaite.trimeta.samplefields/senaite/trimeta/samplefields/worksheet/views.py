@@ -18,7 +18,7 @@ from senaite.trimeta.samplefields.indexers import get_field_value
 from senaite.trimeta.samplefields.worksheet.export import fill_export_values
 from senaite.trimeta.samplefields.worksheet.export import format_due_date
 from senaite.trimeta.samplefields.worksheet.export import slot_title
-from senaite.trimeta.samplefields.worksheet.export import worksheet_result
+from senaite.trimeta.samplefields.worksheet.export import worksheet_result, present_calculated_result
 
 logger = logging.getLogger("senaite.trimeta.samplefields")
 
@@ -73,7 +73,7 @@ class SampleCodeSlotHeaderMixin(object):
         except Exception:
             logger.exception("Echeance de l'analyse %s illisible",
                              item.get("uid"))
-        return item
+        return present_calculated_result(item)
 
 
 class TrimetaAnalysesView(SampleCodeSlotHeaderMixin, AnalysesView):
