@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Terminologie COA, independante de la langue de l'interface."""
+import re
 from senaite.trimeta.samplefields.compat import to_text
 
 TERMS = {
@@ -55,3 +56,17 @@ def coa_term(value, language):
 
 def coa_decimal_mark(language, default="."):
     return {"fr": ",", "en": "."}.get(language, default)
+
+
+_DAY_FIRST = re.compile(r"^(\d{2})/(\d{2})/(\d{4})(.*)$")
+
+
+def coa_date(value, language):
+    """English: ISO day order from the already localized timestamp."""
+    text = to_text(value)
+    if language == "en":
+        match = _DAY_FIRST.match(text)
+        if match:
+            day, month, year, rest = match.groups()
+            return u"{}-{}-{}{}".format(year, month, day, rest)
+    return text
