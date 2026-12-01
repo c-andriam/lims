@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """C05: vue native conservee, seul le gabarit de presentation change."""
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
+from zope.i18n import translate
 from senaite.core.browser.viewlets.sampleheader import SampleHeaderViewlet
 from senaite.trimeta.samplefields.qualitydata.extender import get_section_map
 from senaite.trimeta.samplefields.qualitydata.presentation import partition_quality_fields
@@ -11,7 +12,8 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
 
     def get_configuration(self):
         config = super(TrimetaSampleHeaderViewlet, self).get_configuration()
-        sections = get_section_map()
+        sections = [(sid, translate(title, context=self.request), names)
+                    for sid, title, names in get_section_map()]
         selected = set(config.get("prominent_fields") or ())
         selected.update(config.get("standard_fields") or ())
         fields = self.fields
