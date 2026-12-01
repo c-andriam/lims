@@ -1,0 +1,110 @@
+# -*- coding: utf-8 -*-
+"""C11 : tests du point d'extension des trois tables echantillon."""
+import unittest
+from senaite.trimeta.samplefields.browser.sample_results import (
+    SampleResultPrecisionMixin, TrimetaLabAnalysesTable,
+    TrimetaFieldAnalysesTable, TrimetaQCAnalysesTable)
+from senaite.trimeta.samplefields.tests.test_worksheet_precision import Analysis
+
+
+class NativeTable(object):
+    def _folder_item_result(self, brain, item):
+        self.native_calls += 1
+        item.update(self.native_item)
+
+    def get_object(self, brain):
+        self.read_calls += 1
+        if self.analysis is None:
+            raise AssertionError("Unexpected analysis read")
+        return self.analysis
+
+
+class Table(SampleResultPrecisionMixin, NativeTable):
+    pass
+
+
+class TestSampleResultPrecision(unittest.TestCase):
+    def table(self, analysis, native_item, mark=","):
+        table = Table()
+        table.analysis = analysis
+        table.native_item = native_item
+        table.native_calls = table.read_calls = 0
+        table.dmk = mark
+        return table
+
+    def test_actual_regression_and_raw_value_unchanged(self):
+        for value in ("1.1", "0.3", "0.09", "0.0266666666667",
+                      "2.57777777778", "2.0500", "0", "-0.003",
+                      "1.234567890123456789", "1.200e-12"):
+            for mark in (".", ","):
+                analysis = Analysis(value)
+                native = {"Result": value, "formatted_result": "0",
+                          "after": {"Result": "<i>warning</i>"},
+                          "allow_edit": ["Result"], "Unit": "%"}
+                view = self.table(analysis, native, mark)
+                item = {}
+                view._folder_item_result(object(), item)
+                expected = value.replace(".", mark)
+                self.assertEqual(item["formatted_result"], expected)
+                self.assertEqual(item["Result"], value)
+                self.assertEqual(analysis.getResult(), value)
+                self.assertEqual(item["after"], native["after"])
+                self.assertEqual(item["allow_edit"], native["allow_edit"])
+                self.assertEqual(item["Unit"], "%")
+                self.assertEqual(view.native_calls, 1)
+                self.assertEqual(view.read_calls, 1)
+
+    def test_permission_denied_and_missing_results_are_not_read(self):
+        for item in ({"Result": "", "before": {"Result": "hidden"}},
+                     {"Result": ""}, {"Result": None},
+                     {"Result": "", "formatted_result": ""},
+                     {"Result": "0.3"}):
+            view = self.table(None, item)
+            row = {}
+            view._folder_item_result(object(), row)
+            self.assertEqual(row, item)
+            self.assertEqual(view.read_calls, 0)
+            self.assertEqual(view.native_calls, 1)
+
+    def test_detection_limits_and_scientific_notation(self):
+        for raw, operand, expected in (
+            ("0.01", "<", "<0,01"), ("0.01", ">=", ">=0,01"),
+            ("<=0.001", "<", "<=0,001"), ("1.20e-12", "", "1,20e-12")):
+            view = self.table(Analysis(raw, operand=operand),
+                              {"Result": raw, "formatted_result": "native"})
+            row = {}
+            view._folder_item_result(object(), row)
+            self.assertEqual(row["formatted_result"], expected)
+            self.assertEqual(row["Result"], raw)
+
+    def test_qualitative_values_and_choices_keep_native_display(self):
+        analyses = [Analysis("1", "select"), Analysis("2", "multiselect"),
+                    Analysis("Positive", "string"), Analysis("ND"),
+                    Analysis("NaN"), Analysis("inf")]
+        choice = Analysis("1")
+        choice.getResultOptions = lambda: [{"ResultValue": "1", "ResultText": "Conforme"}]
+        analyses.append(choice)
+        for analysis in analyses:
+            native = {"Result": analysis.getResult(), "formatted_result": "Native label"}
+            row = {}
+            self.table(analysis, native)._folder_item_result(object(), row)
+            self.assertEqual(row, native)
+
+    def test_unexpected_error_keeps_native_display(self):
+        analysis = Analysis("0.3")
+        def broken():
+            raise ValueError("test")
+        analysis.getResultType = broken
+        native = {"Result": "0.3", "formatted_result": "native"}
+        row = {}
+        self.table(analysis, native)._folder_item_result(object(), row)
+        self.assertEqual(row, native)
+
+    def test_all_three_tables_use_the_mixin(self):
+        for cls in (TrimetaLabAnalysesTable, TrimetaFieldAnalysesTable,
+                    TrimetaQCAnalysesTable):
+            self.assertTrue(issubclass(cls, SampleResultPrecisionMixin))
+
+
+def test_suite():
+    return unittest.defaultTestLoader.loadTestsFromTestCase(TestSampleResultPrecision)
