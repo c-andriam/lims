@@ -152,9 +152,19 @@ class TestCoaTemplateFields(unittest.TestCase):
 
     def setUp(self):
         self.fields = our_field_names()
-        path = os.path.join(ROOT, "coa", "templates", "reports",
-                            "COA-Trimeta.pt")
+        path = os.path.join(ROOT, "coa", "templates", "coa_body.pt")
         self.template = io.open(path, encoding="utf-8").read()
+
+    def test_both_languages_delegate_to_shared_template(self):
+        for filename, language in (("COA-Trimeta.pt", "fr"),
+                                   ("COA-Trimeta-EN.pt", "en")):
+            path = os.path.join(ROOT, "coa", "templates", "reports", filename)
+            with io.open(path, encoding="utf-8") as source:
+                self.assertIn("view.render_trimeta_coa(context, '{}', **options)".format(language), source.read())
+        with io.open(os.path.join(ROOT, "coa", "reportview.py"), encoding="utf-8") as source:
+            code = source.read()
+        self.assertIn('ViewPageTemplateFile("templates/coa_body.pt")', code)
+        self.assertIn('return self.COA_BODY_TEMPLATE(context, **options)', code)
 
     def collect(self):
         """Noms lus sur le SuperModel dans le gabarit.
