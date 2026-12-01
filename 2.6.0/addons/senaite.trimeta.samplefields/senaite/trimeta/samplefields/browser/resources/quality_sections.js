@@ -30,22 +30,24 @@
 
   // Retourne l'element conteneur du champ et le type de rendu detecte.
   function findFieldNode(fieldName) {
+    // La fiche principale est structuree cote serveur, jamais en JS.
+    var root = document.querySelector("#senaite-sampleheader-form");
     var row = document.querySelector('tr[fieldName="' + fieldName + '-0"]')
       || document.querySelector('tr[fieldName="' + fieldName + '"]');
-    if (row) {
+    if (row && (!root || !root.contains(row))) {
       return { node: row, layout: "table" };
     }
     var block = document.getElementById(
       "archetypes-fieldname-" + fieldName
     );
-    if (block) {
+    if (block && (!root || !root.contains(block))) {
       return { node: block, layout: "block" };
     }
     // Le ReferenceWidget natif porte directement le nom du champ.
     // Son libelle est un frere precedent : le titre de section doit
     // preceder aussi ce libelle, pas seulement la zone de recherche.
     var reference = document.getElementById(fieldName);
-    if (reference && reference.classList.contains("ArchetypesReferenceWidget")) {
+    if (reference && (!root || !root.contains(reference)) && reference.classList.contains("ArchetypesReferenceWidget")) {
       var label = reference.previousElementSibling;
       if (label && label.tagName === "LABEL" && label.htmlFor === fieldName) {
         return { node: label, layout: "block" };
@@ -63,14 +65,14 @@
     style.id = STYLE_ID;
     style.textContent =
       "." + PREFIX + "label {" +
-      "  background: #f7f7f7;" +
-      "  border-top: 2px solid #ddd;" +
-      "  padding: 4px 8px;" +
-      "  font-size: 11px;" +
+      "  background: #edf1eb;" +
+      "  border-top: 2px solid #899b80;" +
+      "  padding: 10px 12px;" +
+      "  font-size: 14px;" +
       "  font-weight: 600;" +
       "  text-transform: uppercase;" +
       "  letter-spacing: 0.03em;" +
-      "  color: #888;" +
+      "  color: #344b39;" +
       "  margin: 1.25em 0 0.5em;" +
       "}";
     document.head.appendChild(style);
@@ -90,9 +92,11 @@
       var separator;
       if (found.layout === "table") {
         separator = document.createElement("tr");
-        separator.innerHTML =
-          '<td colspan="10" class="' + PREFIX + 'label">' +
-          section.title + "</td>";
+        var cell = document.createElement("td");
+        cell.colSpan = Math.max(1, found.node.cells.length);
+        cell.className = PREFIX + "label";
+        cell.textContent = section.title;
+        separator.appendChild(cell);
       } else {
         separator = document.createElement("div");
         separator.className = PREFIX + "label";
@@ -118,7 +122,7 @@
         done += 1;
       }
     }
-    return done > 0;
+    return done === sections.length;
   }
 
   // Le formulaire d'ajout se construit en AJAX: on retente quelques
