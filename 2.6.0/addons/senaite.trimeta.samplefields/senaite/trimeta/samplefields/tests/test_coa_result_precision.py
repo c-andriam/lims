@@ -46,5 +46,33 @@ class TestCoaResultPrecision(unittest.TestCase):
         self.assertEqual(view.get_coa_result(model, Wrapper('0')), '0,00')
 
 
+    def test_language_specific_numbers_and_pending_values(self):
+        model = Model()
+        model.is_provisional = lambda: True
+        view = CoaValidationMixin()
+        view._coa_language = 'en'
+        self.assertEqual(view.get_coa_result(model, Wrapper('2.57777777778')), '2.58')
+        self.assertEqual(view.get_coa_result(model, Wrapper('0.61', operand='<')), '&lt;0.61')
+        self.assertEqual(view.get_coa_result(model, Wrapper('')), 'Pending')
+        view._coa_language = 'fr'
+        self.assertEqual(view.get_coa_result(model, Wrapper('2.57777777778')), '2,58')
+
+    def test_language_is_restored_even_when_rendering_fails(self):
+        original = object()
+        view = CoaValidationMixin()
+        view.request = original
+
+        def render(context, **options):
+            self.assertEqual(view.request.getPreferredLanguages(), ['en'])
+            self.assertEqual(view._coa_language, 'en')
+            raise RuntimeError('render error')
+
+        view.COA_BODY_TEMPLATE = render
+        with self.assertRaises(RuntimeError):
+            view.render_trimeta_coa(None, 'en')
+        self.assertIs(view.request, original)
+        self.assertIsNone(view._coa_language)
+
+
 def test_suite():
     return unittest.defaultTestLoader.loadTestsFromTestCase(TestCoaResultPrecision)
