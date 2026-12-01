@@ -159,4 +159,12 @@
       handler=".v1012.upgrade"
       profile="senaite.trimeta.samplefields:default"
       />
+  <genericsetup:upgradeStep
+      title="Trimeta 1012 -> 1013 : COA francais et anglais"
+      description="Active les deux gabarits de rapport dans le selecteur Impress."
+      source="1012"
+      destination="1013"
+      handler=".v1013.upgrade"
+      profile="senaite.trimeta.samplefields:default"
+      />
 </configure>
