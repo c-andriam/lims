@@ -36,6 +36,7 @@ SAVEPOINT_EVERY = 100
 # TemplateFinder -- prefixe par le "name" donne a notre <plone:static>
 # dans coa/configure.zcml.
 COA_TEMPLATE = u"senaite.trimeta.samplefields:COA-Trimeta.pt"
+COA_EN_TEMPLATE = u"senaite.trimeta.samplefields:COA-Trimeta-EN.pt"
 
 # Cle du registre Plone ou senaite.impress stocke la liste des gabarits
 # *actifs*, proposes dans le selecteur de l'ecran de publication.
@@ -163,14 +164,11 @@ def register_coa_template():
             "gabarit COA Trimeta non enregistre.",
             IMPRESS_TEMPLATES_RECORD)
         return
-    if COA_TEMPLATE in templates:
-        logger.info("Gabarit %s deja dans %s", COA_TEMPLATE,
-                    IMPRESS_TEMPLATES_RECORD)
-        return
-    templates.append(COA_TEMPLATE)
-    ploneapi.portal.set_registry_record(IMPRESS_TEMPLATES_RECORD, templates)
-    logger.info("Gabarit %s ajoute a %s", COA_TEMPLATE,
-                IMPRESS_TEMPLATES_RECORD)
+    updated = templates + [name for name in (COA_TEMPLATE, COA_EN_TEMPLATE)
+                           if name not in templates]
+    if updated != templates:
+        ploneapi.portal.set_registry_record(IMPRESS_TEMPLATES_RECORD, updated)
+        logger.info("Gabarits COA FR/EN enregistres")
 
 
 def set_coa_as_default_template():
@@ -190,7 +188,7 @@ def set_coa_as_default_template():
 def unregister_coa_template():
     """Retire le gabarit COA Trimeta de la liste des gabarits actifs."""
     if api.get_registry_record(IMPRESS_DEFAULT_RECORD,
-                               default=None) == COA_TEMPLATE:
+                               default=None) in (COA_TEMPLATE, COA_EN_TEMPLATE):
         ploneapi.portal.set_registry_record(IMPRESS_DEFAULT_RECORD,
                                             IMPRESS_FACTORY_DEFAULT)
     try:
@@ -198,12 +196,10 @@ def unregister_coa_template():
             IMPRESS_TEMPLATES_RECORD, default=[]) or [])
     except Exception:
         return
-    if COA_TEMPLATE not in templates:
-        return
-    templates.remove(COA_TEMPLATE)
-    ploneapi.portal.set_registry_record(IMPRESS_TEMPLATES_RECORD, templates)
-    logger.info("Gabarit %s retire de %s", COA_TEMPLATE,
-                IMPRESS_TEMPLATES_RECORD)
+    updated = [name for name in templates
+               if name not in (COA_TEMPLATE, COA_EN_TEMPLATE)]
+    if updated != templates:
+        ploneapi.portal.set_registry_record(IMPRESS_TEMPLATES_RECORD, updated)
 
 
 def post_uninstall(portal_setup):
