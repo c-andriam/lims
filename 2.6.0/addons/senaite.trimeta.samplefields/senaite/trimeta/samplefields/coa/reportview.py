@@ -28,6 +28,8 @@ qu'en fait la classe de base (le portail), dont dependent les gabarits.
 """
 
 import logging
+from DateTime import DateTime
+from DateTime.interfaces import IDateTime
 from xml.sax.saxutils import escape
 from bika.lims import api
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
@@ -37,7 +39,7 @@ from senaite.impress.interfaces import IMultiReportView
 from senaite.impress.interfaces import IReportView
 from zope.interface import implementer
 from zope.i18n.interfaces import IUserPreferredLanguages
-from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark, coa_date
+from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark, coa_date_format
 from zope.i18nmessageid import MessageFactory
 from senaite.trimeta.samplefields.coa.validation import validation_details
 from senaite.trimeta.samplefields.coa.precision import format_coa_number
@@ -112,8 +114,20 @@ class CoaValidationMixin(object):
         return coa_term(value, self._coa_language)
 
     def to_localized_time(self, date, **options):
-        value = super(CoaValidationMixin, self).to_localized_time(date, **options)
-        return coa_date(value, self._coa_language) if self._coa_language else value
+        if not self._coa_language:
+            return super(CoaValidationMixin, self).to_localized_time(date, **options)
+        if date is None:
+            return u""
+        # Same conversion as native Plone localization, without parsing
+        # an ambiguous day/month display or changing its timezone.
+        try:
+            timestamp = date if IDateTime.providedBy(date) else DateTime(date)
+            return to_text(timestamp.strftime(coa_date_format(
+                self._coa_language, options.get("long_format", True),
+                options.get("time_only", False))))
+        except Exception:
+            logger.exception("COA date formatting failed")
+            return super(CoaValidationMixin, self).to_localized_time(date, **options)
 
     def coa_measure(self, value):
         if value is None or value == '':
