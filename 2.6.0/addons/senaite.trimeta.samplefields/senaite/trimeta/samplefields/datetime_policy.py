@@ -2,9 +2,18 @@
 """C07: formatage de presentation, sans mutation ni interpretation AM/PM."""
 from datetime import date, datetime
 
-import pytz
-
 LAB_ZONE = "Indian/Antananarivo"
+
+
+def get_zone(name):
+    # Python 3 du harnais autonome : pas de dependance supplementaire.
+    # Python 2 de SENAITE : pytz est deja une dependance native.
+    try:
+        from zoneinfo import ZoneInfo
+    except ImportError:
+        import pytz
+        return pytz.timezone(name)
+    return ZoneInfo(name)
 
 
 def date_format(language, long_format=True, time_only=False):
@@ -22,7 +31,7 @@ def local_wall_time(value):
     Un horodatage naive historique ne permet pas de deduire un decalage.
     Ne jamais le deplacer arbitrairement de trois ou douze heures.
     """
-    zone = pytz.timezone(LAB_ZONE)
+    zone = get_zone(LAB_ZONE)
     if isinstance(value, datetime):
         if value.tzinfo is not None and value.utcoffset() is not None:
             return value.astimezone(zone)
