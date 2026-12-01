@@ -51,6 +51,10 @@ COA_HEADER_TEMPLATE = ViewPageTemplateFile("templates/coa_header.pt")
 COA_INFO_TEMPLATE = ViewPageTemplateFile("templates/coa_info.pt")
 COA_FOOTER_TEMPLATE = ViewPageTemplateFile("templates/coa_footer.pt")
 COA_DISCREETER_TEMPLATE = ViewPageTemplateFile("templates/coa_discreeter.pt")
+COA_ALERTS_TEMPLATE = ViewPageTemplateFile("templates/coa_alerts.pt")
+COA_INTERPRETATIONS_TEMPLATE = ViewPageTemplateFile("templates/coa_interpretations.pt")
+COA_REMARKS_TEMPLATE = ViewPageTemplateFile("templates/coa_remarks.pt")
+COA_ATTACHMENTS_TEMPLATE = ViewPageTemplateFile("templates/coa_attachments.pt")
 logger = logging.getLogger("senaite.trimeta.samplefields")
 _coa = MessageFactory("senaite.trimeta.coa")
 
@@ -83,6 +87,10 @@ class CoaValidationMixin(object):
     COA_INFO_TEMPLATE = COA_INFO_TEMPLATE
     COA_FOOTER_TEMPLATE = COA_FOOTER_TEMPLATE
     COA_DISCREETER_TEMPLATE = COA_DISCREETER_TEMPLATE
+    COA_ALERTS_TEMPLATE = COA_ALERTS_TEMPLATE
+    COA_INTERPRETATIONS_TEMPLATE = COA_INTERPRETATIONS_TEMPLATE
+    COA_REMARKS_TEMPLATE = COA_REMARKS_TEMPLATE
+    COA_ATTACHMENTS_TEMPLATE = COA_ATTACHMENTS_TEMPLATE
     _coa_language = None
 
     def render_trimeta_coa(self, context, language, **options):
@@ -127,6 +135,26 @@ class CoaValidationMixin(object):
         if self._coa_language:
             return self.COA_FOOTER_TEMPLATE(context, **options)
         return super(CoaValidationMixin, self).render_footer(context, **options)
+
+    def render_alerts(self, context, **options):
+        if self._coa_language:
+            return self.COA_ALERTS_TEMPLATE(context, **options)
+        return super(CoaValidationMixin, self).render_alerts(context, **options)
+
+    def render_interpretations(self, context, **options):
+        if self._coa_language:
+            return self.COA_INTERPRETATIONS_TEMPLATE(context, **options)
+        return super(CoaValidationMixin, self).render_interpretations(context, **options)
+
+    def render_remarks(self, context, **options):
+        if self._coa_language:
+            return self.COA_REMARKS_TEMPLATE(context, **options)
+        return super(CoaValidationMixin, self).render_remarks(context, **options)
+
+    def render_attachments(self, context, **options):
+        if self._coa_language:
+            return self.COA_ATTACHMENTS_TEMPLATE(context, **options)
+        return super(CoaValidationMixin, self).render_attachments(context, **options)
 
     def render_discreeter(self, context, **options):
         if self._coa_language:
