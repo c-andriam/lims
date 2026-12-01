@@ -164,6 +164,11 @@
     .report div.row.section-discreeter {
       page-break-inside: auto;
     }
+      @page {
+      @bottom-right {
+        content: "Page " counter(page) " <tal:t replace="python:view.coa_text(u'of', u'sur')"/> " counter(pages);
+      }
+    }
   </style>
 
   <!-- Heroicons v2.2.0 / 24 outline (MIT, Tailwind Labs). See docs/heroicons-license.txt.
@@ -202,12 +207,12 @@
         </div>
 
         <h1><!-- Heroicons 24/outline/document-text.svg, v2.2.0 -->
-          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMTkuNSAxNC4yNXYtMi42MjVhMy4zNzUgMy4zNzUgMCAwIDAtMy4zNzUtMy4zNzVoLTEuNUExLjEyNSAxLjEyNSAwIDAgMSAxMy41IDcuMTI1di0xLjVhMy4zNzUgMy4zNzUgMCAwIDAtMy4zNzUtMy4zNzVIOC4yNW0wIDEyLjc1aDcuNW0tNy41IDNIMTJNMTAuNSAyLjI1SDUuNjI1Yy0uNjIxIDAtMS4xMjUuNTA0LTEuMTI1IDEuMTI1djE3LjI1YzAgLjYyMS41MDQgMS4xMjUgMS4xMjUgMS4xMjVoMTIuNzVjLjYyMSAwIDEuMTI1LS41MDQgMS4xMjUtMS4xMjVWMTEuMjVhOSA5IDAgMCAwLTktOVoiLz4gPC9zdmc+" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span i18n:translate="">Summary</span></h1>
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMTkuNSAxNC4yNXYtMi42MjVhMy4zNzUgMy4zNzUgMCAwIDAtMy4zNzUtMy4zNzVoLTEuNUExLjEyNSAxLjEyNSAwIDAgMSAxMy41IDcuMTI1di0xLjVhMy4zNzUgMy4zNzUgMCAwIDAtMy4zNzUtMy4zNzVIOC4yNW0wIDEyLjc1aDcuNW0tNy41IDNIMTJNMTAuNSAyLjI1SDUuNjI1Yy0uNjIxIDAtMS4xMjUuNTA0LTEuMTI1IDEuMTI1djE3LjI1YzAgLjYyMS41MDQgMS4xMjUgMS4xMjUgMS4xMjVoMTIuNzVjLjYyMSAwIDEuMTI1LS41MDQgMS4xMjUtMS4xMjVWMTEuMjVhOSA5IDAgMCAwLTktOVoiLz4gPC9zdmc+" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span tal:content="python:view.coa_text(u'Summary', u'Synthèse')">Summary</span></h1>
         <div class="trimeta-coa-provisional" tal:condition="model/is_provisional"><span tal:content="python:view.coa_text(u'Provisional report — not final', u'Rapport provisoire — non définitif')"></span></div>
 
         <table class="table table-sm table-condensed">
           <tr>
-            <td class="label" style="width:39%;background-color:#edf1eb !important;" i18n:translate="">Sample ID</td>
+            <td class="label" style="width:39%;background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Sample ID', u'Identifiant de l\'échantillon')">Sample ID</td>
             <td>
               <a tal:content="model/getId"
                  tal:attributes="href model/absolute_url;">
@@ -222,53 +227,53 @@
                  de l'ARReport n'existe pas encore au rendu (senaite.impress
                  produit le PDF AVANT de creer l'ARReport). Le Numero de
                  fiche d'analyse sert de repli si le code manque. -->
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Report reference</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Report reference', u'Référence du rapport')">Report reference</td>
             <td tal:content="python:model.SampleCode or model.AnalysisSheetNumber or ''"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Sample Type</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Sample type', u'Type d\'échantillon')">Sample Type</td>
             <td tal:define="value model/SampleType/title|nothing" tal:content="python:view.coa_term(value)"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Specification</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Specification', u'Spécification')">Specification</td>
             <td tal:content="model/Specification/contextual_title|string:—"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Date Received</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Date received', u'Date de réception')">Date Received</td>
             <td tal:content="python:view.to_localized_time(model.DateReceived) if model.DateReceived else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Beginning of analysis</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Analysis start', u'Début d\'analyse')">Beginning of analysis</td>
             <td tal:content="python:view.to_localized_time(model.AnalysisStart) if model.AnalysisStart else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">End of analysis</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Analysis end', u'Fin d\'analyse')">End of analysis</td>
             <td tal:content="python:view.to_localized_time(model.AnalysisEnd) if model.AnalysisEnd else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Date Validated</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Date validated', u'Date de validation')">Date Validated</td>
             <td>
               <span tal:condition="validation/date" tal:content="python:view.to_localized_time(validation['date'])"></span>
               <span tal:condition="python:not validation['date'] and validation['verified']"
-                    tal:content="view/not_recorded_label" i18n:translate=""></span>
+                    tal:content="python:view.coa_text(u'Not recorded', u'Non renseigné')"></span>
             </td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Validated by</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Validated by', u'Validé par')">Validated by</td>
             <td>
               <span tal:condition="validation/fullname" tal:content="validation/fullname"></span>
               <span tal:condition="python:not validation['fullname'] and validation['verified']"
-                    tal:content="view/not_recorded_label" i18n:translate=""></span>
+                    tal:content="python:view.coa_text(u'Not recorded', u'Non renseigné')"></span>
             </td>
           </tr>
           <tr tal:condition="model/FinalValidator|nothing">
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Designated signatory</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Designated signatory', u'Signataire désigné')">Designated signatory</td>
             <td tal:content="model/FinalValidator/Fullname|nothing"></td>
           </tr>
           <tr>
             <td class="label" style="background-color:#edf1eb !important;">
-              <span tal:condition="model/is_provisional" i18n:translate="">Date generated</span>
-              <span tal:condition="not:model/is_provisional" i18n:translate="">Date Published</span>
+              <span tal:condition="model/is_provisional" tal:content="python:view.coa_text(u'Date generated', u'Date de génération')">Date generated</span>
+              <span tal:condition="not:model/is_provisional" tal:content="python:view.coa_text(u'Date published', u'Date de publication')">Date Published</span>
             </td>
             <td tal:content="python:view.to_localized_time(view.timestamp)"></td>
           </tr>
@@ -277,13 +282,13 @@
                  mail"). Nom complet, sinon identifiant: un compte sans
                  nom complet laissait la cellule vide. -->
             <td class="label" style="background-color:#edf1eb !important;">
-              <span tal:condition="model/is_provisional" i18n:translate="">Generated by</span>
-              <span tal:condition="not:model/is_provisional" i18n:translate="">Published by</span>
+              <span tal:condition="model/is_provisional" tal:content="python:view.coa_text(u'Generated by', u'Généré par')">Generated by</span>
+              <span tal:condition="not:model/is_provisional" tal:content="python:view.coa_text(u'Published by', u'Publié par')">Published by</span>
             </td>
             <td tal:content="python:reporter.get('fullname') or reporter.get('username')"></td>
           </tr>
           <tr>
-            <td class="label" style="background-color:#edf1eb !important;"><span i18n:translate="">Sample weight</span> (g)</td>
+            <td class="label" style="background-color:#edf1eb !important;"><span tal:content="python:view.coa_text(u'Sample weight', u'Poids de l\'échantillon')">Sample weight</span> (g)</td>
             <td tal:define="value model/ReceptionWeight|nothing" tal:content="python:view.coa_measure(value)"></td>
           </tr>
         </table>
@@ -301,22 +306,22 @@
     <div class="row section-sample-information no-gutters trimeta-coa-body">
       <div class="w-100">
         <h2><!-- Heroicons 24/outline/beaker.svg, v2.2.0 -->
-          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNOS43NSAzLjEwNHY1LjcxNGEyLjI1IDIuMjUgMCAwIDEtLjY1OSAxLjU5MUw1IDE0LjVNOS43NSAzLjEwNGMtLjI1MS4wMjMtLjUwMS4wNS0uNzUuMDgybS43NS0uMDgyYTI0LjMwMSAyNC4zMDEgMCAwIDEgNC41IDBtMCAwdjUuNzE0YzAgLjU5Ny4yMzcgMS4xNy42NTkgMS41OTFMMTkuOCAxNS4zTTE0LjI1IDMuMTA0Yy4yNTEuMDIzLjUwMS4wNS43NS4wODJNMTkuOCAxNS4zbC0xLjU3LjM5M0E5LjA2NSA5LjA2NSAwIDAgMSAxMiAxNWE5LjA2NSA5LjA2NSAwIDAgMC02LjIzLS42OTNMNSAxNC41bTE0LjguOCAxLjQwMiAxLjQwMmMxLjIzMiAxLjIzMi42NSAzLjMxOC0xLjA2NyAzLjYxMUE0OC4zMDkgNDguMzA5IDAgMCAxIDEyIDIxYy0yLjc3MyAwLTUuNDkxLS4yMzUtOC4xMzUtLjY4Ny0xLjcxOC0uMjkzLTIuMy0yLjM3OS0xLjA2Ny0zLjYxTDUgMTQuNSIvPiA8L3N2Zz4=" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span i18n:translate="">Sample information</span></h2>
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNOS43NSAzLjEwNHY1LjcxNGEyLjI1IDIuMjUgMCAwIDEtLjY1OSAxLjU5MUw1IDE0LjVNOS43NSAzLjEwNGMtLjI1MS4wMjMtLjUwMS4wNS0uNzUuMDgybS43NS0uMDgyYTI0LjMwMSAyNC4zMDEgMCAwIDEgNC41IDBtMCAwdjUuNzE0YzAgLjU5Ny4yMzcgMS4xNy42NTkgMS41OTFMMTkuOCAxNS4zTTE0LjI1IDMuMTA0Yy4yNTEuMDIzLjUwMS4wNS43NS4wODJNMTkuOCAxNS4zbC0xLjU3LjM5M0E5LjA2NSA5LjA2NSAwIDAgMSAxMiAxNWE5LjA2NSA5LjA2NSAwIDAgMC02LjIzLS42OTNMNSAxNC41bTE0LjguOCAxLjQwMiAxLjQwMmMxLjIzMiAxLjIzMi42NSAzLjMxOC0xLjA2NyAzLjYxMUE0OC4zMDkgNDguMzA5IDAgMCAxIDEyIDIxYy0yLjc3MyAwLTUuNDkxLS4yMzUtOC4xMzUtLjY4Ny0xLjcxOC0uMjkzLTIuMy0yLjM3OS0xLjA2Ny0zLjYxTDUgMTQuNSIvPiA8L3N2Zz4=" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span tal:content="python:view.coa_text(u'Sample information', u'Informations sur l\'échantillon')">Sample information</span></h2>
         <table class="table table-sm table-condensed">
           <tr>
-            <td class="label" style="width:39%;background-color:#edf1eb !important;"><span i18n:translate="">Reception temperature</span> (°C)</td>
+            <td class="label" style="width:39%;background-color:#edf1eb !important;"><span tal:content="python:view.coa_text(u'Temperature at receipt', u'Température à la réception')">Reception temperature</span> (°C)</td>
             <td tal:define="value model/ReceptionTemperature|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Designation</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Description', u'Désignation')">Designation</td>
             <td tal:define="value model/Designation|nothing" tal:content="python:view.coa_term(value) if value else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Lot</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Lot', u'Lot')">Lot</td>
             <td tal:define="value model/ClientSampleID|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Client</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Client', u'Client')">Client</td>
             <td>
               <a tal:condition="client"
                  tal:attributes="href client/absolute_url"
@@ -333,18 +338,18 @@
          tal:condition="python:texture or color or aroma">
       <div class="w-100">
         <h2><!-- Heroicons 24/outline/clipboard-document-list.svg, v2.2.0 -->
-          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNOSAxMmgzLjc1TTkgMTVoMy43NU05IDE4aDMuNzVtMyAuNzVIMThhMi4yNSAyLjI1IDAgMCAwIDIuMjUtMi4yNVY2LjEwOGMwLTEuMTM1LS44NDUtMi4wOTgtMS45NzYtMi4xOTJhNDguNDI0IDQ4LjQyNCAwIDAgMC0xLjEyMy0uMDhtLTUuODAxIDBjLS4wNjUuMjEtLjEuNDMzLS4xLjY2NCAwIC40MTQuMzM2Ljc1Ljc1Ljc1aDQuNWEuNzUuNzUgMCAwIDAgLjc1LS43NSAyLjI1IDIuMjUgMCAwIDAtLjEtLjY2NG0tNS44IDBBMi4yNTEgMi4yNTEgMCAwIDEgMTMuNSAyLjI1SDE1YzEuMDEyIDAgMS44NjcuNjY4IDIuMTUgMS41ODZtLTUuOCAwYy0uMzc2LjAyMy0uNzUuMDUtMS4xMjQuMDhDOS4wOTUgNC4wMSA4LjI1IDQuOTczIDguMjUgNi4xMDhWOC4yNW0wIDBINC44NzVjLS42MjEgMC0xLjEyNS41MDQtMS4xMjUgMS4xMjV2MTEuMjVjMCAuNjIxLjUwNCAxLjEyNSAxLjEyNSAxLjEyNWg5Ljc1Yy42MjEgMCAxLjEyNS0uNTA0IDEuMTI1LTEuMTI1VjkuMzc1YzAtLjYyMS0uNTA0LTEuMTI1LTEuMTI1LTEuMTI1SDguMjVaTTYuNzUgMTJoLjAwOHYuMDA4SDYuNzVWMTJabTAgM2guMDA4di4wMDhINi43NVYxNVptMCAzaC4wMDh2LjAwOEg2Ljc1VjE4WiIvPiA8L3N2Zz4=" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span i18n:translate="">Organoleptic analysis</span></h2>
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNOSAxMmgzLjc1TTkgMTVoMy43NU05IDE4aDMuNzVtMyAuNzVIMThhMi4yNSAyLjI1IDAgMCAwIDIuMjUtMi4yNVY2LjEwOGMwLTEuMTM1LS44NDUtMi4wOTgtMS45NzYtMi4xOTJhNDguNDI0IDQ4LjQyNCAwIDAgMC0xLjEyMy0uMDhtLTUuODAxIDBjLS4wNjUuMjEtLjEuNDMzLS4xLjY2NCAwIC40MTQuMzM2Ljc1Ljc1Ljc1aDQuNWEuNzUuNzUgMCAwIDAgLjc1LS43NSAyLjI1IDIuMjUgMCAwIDAtLjEtLjY2NG0tNS44IDBBMi4yNTEgMi4yNTEgMCAwIDEgMTMuNSAyLjI1SDE1YzEuMDEyIDAgMS44NjcuNjY4IDIuMTUgMS41ODZtLTUuOCAwYy0uMzc2LjAyMy0uNzUuMDUtMS4xMjQuMDhDOS4wOTUgNC4wMSA4LjI1IDQuOTczIDguMjUgNi4xMDhWOC4yNW0wIDBINC44NzVjLS42MjEgMC0xLjEyNS41MDQtMS4xMjUgMS4xMjV2MTEuMjVjMCAuNjIxLjUwNCAxLjEyNSAxLjEyNSAxLjEyNWg5Ljc1Yy42MjEgMCAxLjEyNS0uNTA0IDEuMTI1LTEuMTI1VjkuMzc1YzAtLjYyMS0uNTA0LTEuMTI1LTEuMTI1LTEuMTI1SDguMjVaTTYuNzUgMTJoLjAwOHYuMDA4SDYuNzVWMTJabTAgM2guMDA4di4wMDhINi43NVYxNVptMCAzaC4wMDh2LjAwOEg2Ljc1VjE4WiIvPiA8L3N2Zz4=" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span tal:content="python:view.coa_text(u'Sensory analysis', u'Analyse organoleptique')">Organoleptic analysis</span></h2>
         <table class="table table-sm table-condensed">
           <tr tal:condition="texture">
-            <td class="label" style="width:39%;background-color:#edf1eb !important;" i18n:translate="">Texture</td>
+            <td class="label" style="width:39%;background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Texture', u'Texture')">Texture</td>
             <td tal:define="value model/Texture|nothing" tal:content="python:view.coa_term(value) if value else u'—'"></td>
           </tr>
           <tr tal:condition="color">
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Color</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Colour', u'Couleur')">Color</td>
             <td tal:define="value model/Color|nothing" tal:content="python:view.coa_term(value) if value else u'—'"></td>
           </tr>
           <tr tal:condition="aroma">
-            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Aroma</td>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Aroma', u'Arôme')">Aroma</td>
             <td tal:define="value model/Aroma|nothing" tal:content="python:view.coa_term(value) if value else u'—'"></td>
           </tr>
         </table>
@@ -371,7 +376,7 @@
     <div class="row section-signatures no-gutters trimeta-coa-body">
       <div class="w-100">
         <h1><!-- Heroicons 24/outline/users.svg, v2.2.0 -->
-          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMTUgMTkuMTI4YTkuMzggOS4zOCAwIDAgMCAyLjYyNS4zNzIgOS4zMzcgOS4zMzcgMCAwIDAgNC4xMjEtLjk1MiA0LjEyNSA0LjEyNSAwIDAgMC03LjUzMy0yLjQ5M00xNSAxOS4xMjh2LS4wMDNjMC0xLjExMy0uMjg1LTIuMTYtLjc4Ni0zLjA3TTE1IDE5LjEyOHYuMTA2QTEyLjMxOCAxMi4zMTggMCAwIDEgOC42MjQgMjFjLTIuMzMxIDAtNC41MTItLjY0NS02LjM3NC0xLjc2NmwtLjAwMS0uMTA5YTYuMzc1IDYuMzc1IDAgMCAxIDExLjk2NC0zLjA3TTEyIDYuMzc1YTMuMzc1IDMuMzc1IDAgMSAxLTYuNzUgMCAzLjM3NSAzLjM3NSAwIDAgMSA2Ljc1IDBabTguMjUgMi4yNWEyLjYyNSAyLjYyNSAwIDEgMS01LjI1IDAgMi42MjUgMi42MjUgMCAwIDEgNS4yNSAwWiIvPiA8L3N2Zz4=" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span i18n:translate="">Responsibles</span></h1>
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMTUgMTkuMTI4YTkuMzggOS4zOCAwIDAgMCAyLjYyNS4zNzIgOS4zMzcgOS4zMzcgMCAwIDAgNC4xMjEtLjk1MiA0LjEyNSA0LjEyNSAwIDAgMC03LjUzMy0yLjQ5M00xNSAxOS4xMjh2LS4wMDNjMC0xLjExMy0uMjg1LTIuMTYtLjc4Ni0zLjA3TTE1IDE5LjEyOHYuMTA2QTEyLjMxOCAxMi4zMTggMCAwIDEgOC42MjQgMjFjLTIuMzMxIDAtNC41MTItLjY0NS02LjM3NC0xLjc2NmwtLjAwMS0uMTA5YTYuMzc1IDYuMzc1IDAgMCAxIDExLjk2NC0zLjA3TTEyIDYuMzc1YTMuMzc1IDMuMzc1IDAgMSAxLTYuNzUgMCAzLjM3NSAzLjM3NSAwIDAgMSA2Ljc1IDBabTguMjUgMi4yNWEyLjYyNSAyLjYyNSAwIDEgMS01LjI1IDAgMi42MjUgMi42MjUgMCAwIDEgNS4yNSAwWiIvPiA8L3N2Zz4=" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span tal:content="python:view.coa_text(u'Responsible personnel', u'Responsables')">Responsibles</span></h1>
         <table class="table table-sm table-condensed">
           <tbody>
             <tr tal:repeat="manager managers">
@@ -389,8 +394,8 @@
             </tr>
             <tr tal:define="reporter python:view.current_user" tal:condition="reporter">
               <td class="label" style="background-color:#edf1eb !important;">
-                <span tal:condition="model/is_provisional" i18n:translate="">Generated by</span>
-                <span tal:condition="not:model/is_provisional" i18n:translate="">Published by</span>
+                <span tal:condition="model/is_provisional" tal:content="python:view.coa_text(u'Generated by', u'Généré par')">Generated by</span>
+                <span tal:condition="not:model/is_provisional" tal:content="python:view.coa_text(u'Published by', u'Publié par')">Published by</span>
               </td>
               <td tal:content="python:reporter.get('fullname') or reporter.get('username')"></td>
             </tr>
