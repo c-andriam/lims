@@ -56,7 +56,7 @@
                 <div tal:define="value laboratory/title|nothing" tal:replace="python:view.coa_term(value)"/>
               </div>
               <div class="lab-supervisor" tal:condition="laboratory/Supervisor">
-                <span i18n:translate="">Supervisor</span>:
+                <span tal:content="python:view.coa_text(u'Laboratory supervisor', u'Responsable du laboratoire')"/>:
                 <div tal:replace="laboratory/Supervisor/Fullname|nothing"/>
               </div>
               <div class="lab-address">
