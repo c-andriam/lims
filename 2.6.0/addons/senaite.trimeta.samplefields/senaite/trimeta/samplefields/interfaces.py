@@ -2,11 +2,14 @@
 """Interfaces de l'add-on."""
 
 from bika.lims.interfaces import IBikaLIMS
+from senaite.core.interfaces import ISenaiteCore
 
 
-class ISenaiteTrimetaLayer(IBikaLIMS):
+class ISenaiteTrimetaLayer(ISenaiteCore, IBikaLIMS):
     """Couche navigateur posee par profiles/default/browserlayer.xml.
 
-    Elle etend IBikaLIMS: une vue enregistree pour cette couche passe
-    devant la vue du meme nom enregistree par senaite.core pour IBikaLIMS.
+    Specialise les deux couches natives presentes dans SENAITE 2.6.0.
+    La resolution des vues/viewlets Trimeta ne depend ainsi pas de
+    l'ordre d'enregistrement de deux couches soeurs. Le nom de la
+    couche et ses permissions ZCML restent inchanges.
     """
