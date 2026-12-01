@@ -7,7 +7,8 @@
 
     <div class="row section-results no-gutters trimeta-coa-body">
       <div class="w-100">
-        <h1><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#344b39" aria-hidden="true" class="trimeta-coa-icon" width="20" height="20" focusable="false"> <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/> </svg>Résultats pour <span tal:replace="model/getId"/></h1>
+        <h1><!-- Heroicons 24/outline/chart-bar.svg, v2.2.0 -->
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMyAxMy4xMjVDMyAxMi41MDQgMy41MDQgMTIgNC4xMjUgMTJoMi4yNWMuNjIxIDAgMS4xMjUuNTA0IDEuMTI1IDEuMTI1djYuNzVDNy41IDIwLjQ5NiA2Ljk5NiAyMSA2LjM3NSAyMWgtMi4yNUExLjEyNSAxLjEyNSAwIDAgMSAzIDE5Ljg3NXYtNi43NVpNOS43NSA4LjYyNWMwLS42MjEuNTA0LTEuMTI1IDEuMTI1LTEuMTI1aDIuMjVjLjYyMSAwIDEuMTI1LjUwNCAxLjEyNSAxLjEyNXYxMS4yNWMwIC42MjEtLjUwNCAxLjEyNS0xLjEyNSAxLjEyNWgtMi4yNWExLjEyNSAxLjEyNSAwIDAgMS0xLjEyNS0xLjEyNVY4LjYyNVpNMTYuNSA0LjEyNWMwLS42MjEuNTA0LTEuMTI1IDEuMTI1LTEuMTI1aDIuMjVDMjAuNDk2IDMgMjEgMy41MDQgMjEgNC4xMjV2MTUuNzVjMCAuNjIxLS41MDQgMS4xMjUtMS4xMjUgMS4xMjVoLTIuMjVhMS4xMjUgMS4xMjUgMCAwIDEtMS4xMjUtMS4xMjVWNC4xMjVaIi8+IDwvc3ZnPg==" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" />Résultats pour <span tal:replace="model/getId"/></h1>
 
         <!-- Point of Capture -->
         <tal:poc define="analyses_by_poc python:view.get_analyses_by_poc(model);"
@@ -33,20 +34,20 @@
               </colgroup>
               <thead>
                 <tr>
-                  <th class="analysis">
+                  <th class="analysis" style="background-color:#edf1eb !important;color:#243b2c !important;">
                     <span class="trimeta-coa-category" tal:content="category/Title">Category</span>
                     <div class="trimeta-coa-sample-id" tal:content="model/getId"></div>
                   </th>
-                  <th class="text-right result">
+                  <th class="text-right result" style="background-color:#edf1eb !important;color:#243b2c !important;">
                     <span i18n:translate="">Result</span>
                   </th>
-                  <th class="text-left unit">
+                  <th class="text-left unit" style="background-color:#edf1eb !important;color:#243b2c !important;">
                     <span i18n:translate="">Unit</span>
                   </th>
-                  <th class="specs">
+                  <th class="specs" style="background-color:#edf1eb !important;color:#243b2c !important;">
                     <span i18n:translate="">Range</span>
                   </th>
-                  <th class="outofrange">
+                  <th class="outofrange" style="background-color:#edf1eb !important;color:#243b2c !important;">
                     <span>Écart</span>
                   </th>
                 </tr>
