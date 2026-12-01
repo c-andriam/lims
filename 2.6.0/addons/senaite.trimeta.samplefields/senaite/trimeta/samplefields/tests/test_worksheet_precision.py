@@ -63,7 +63,13 @@ class TestWorksheetPrecision(unittest.TestCase):
         row = {"calculation": "uid", "allow_edit": ["Result"],
                "result_type": "numeric", "Result": "0.0266666666667",
                "formatted_result": "0.03"}
-        self.assertEqual(present_calculated_result(dict(row))["Result"], "0.03")
+        row["allow_edit"].append("Remarks")
+        rendered = present_calculated_result(dict(row))
+        self.assertEqual(rendered["Result"], "0.0266666666667")
+        self.assertEqual(rendered["formatted_result"], "0.03")
+        self.assertEqual(rendered["allow_edit"], ["Remarks"])
+        self.assertEqual(row["allow_edit"], ["Result", "Remarks"])
+        self.assertEqual(present_calculated_result(rendered), rendered)
         for change in ({"calculation": ""}, {"allow_edit": []},
                        {"choices": {"Result": ["choice"]}},
                        {"Result": ""}, {"result_type": "string"},
