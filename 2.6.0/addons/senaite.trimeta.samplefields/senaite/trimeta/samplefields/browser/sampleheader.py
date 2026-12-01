@@ -1,0 +1,30 @@
+# -*- coding: utf-8 -*-
+"""C05: vue native conservee, seul le gabarit de presentation change."""
+from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
+from senaite.core.browser.viewlets.sampleheader import SampleHeaderViewlet
+from senaite.trimeta.samplefields.qualitydata.extender import get_section_map
+from senaite.trimeta.samplefields.qualitydata.presentation import partition_quality_fields
+
+
+class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
+    template = ViewPageTemplateFile("templates/sampleheader.pt")
+
+    def get_configuration(self):
+        config = super(TrimetaSampleHeaderViewlet, self).get_configuration()
+        sections = get_section_map()
+        selected = set(config.get("prominent_fields") or ())
+        selected.update(config.get("standard_fields") or ())
+        fields = self.fields
+        available = []
+        for _sid, _title, names in sections:
+            for name in names:
+                field = fields.get(name)
+                if name not in selected or field is None:
+                    continue
+                # Ne pas faire apparaitre de donnees ni de labels
+                # pour un champ que l'utilisateur ne peut pas lire.
+                if not field.checkPermission("view", self.context):
+                    continue
+                if self.get_field_mode(field) in ("view", "edit"):
+                    available.append(name)
+        return partition_quality_fields(config, sections, available)
