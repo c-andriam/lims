@@ -84,6 +84,16 @@
       layer="bika.lims.interfaces.IBikaLIMS"
       />
 
+  <!-- C05: specialise le viewlet natif dans la couche Trimeta. -->
+  <browser:viewlet
+      for="bika.lims.interfaces.IAnalysisRequest"
+      name="senaite.core.sampleheader"
+      manager="senaite.core.browser.viewlets.interfaces.ISampleHeader"
+      class=".sampleheader.TrimetaSampleHeaderViewlet"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      permission="zope2.View"
+      />
+
   <!-- Formulaires de modification: sous-sections Assurance Qualite -->
   <browser:viewlet
       name="senaite.trimeta.samplefields.quality_sections"
