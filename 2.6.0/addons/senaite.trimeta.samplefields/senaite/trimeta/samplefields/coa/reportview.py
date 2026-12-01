@@ -29,7 +29,6 @@ qu'en fait la classe de base (le portail), dont dependent les gabarits.
 
 import logging
 from DateTime import DateTime
-from DateTime.interfaces import IDateTime
 from xml.sax.saxutils import escape
 from bika.lims import api
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
@@ -39,7 +38,8 @@ from senaite.impress.interfaces import IMultiReportView
 from senaite.impress.interfaces import IReportView
 from zope.interface import implementer
 from zope.i18n.interfaces import IUserPreferredLanguages
-from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark, coa_date_format
+from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark
+from senaite.trimeta.samplefields.datetime_policy import format_lab_datetime
 from zope.i18nmessageid import MessageFactory
 from senaite.trimeta.samplefields.coa.validation import validation_details
 from senaite.trimeta.samplefields.coa.publication import publication_details, public_person_name
@@ -119,13 +119,10 @@ class CoaValidationMixin(object):
             return super(CoaValidationMixin, self).to_localized_time(date, **options)
         if date is None:
             return u""
-        # Same conversion as native Plone localization, without parsing
-        # an ambiguous day/month display or changing its timezone.
         try:
-            timestamp = date if IDateTime.providedBy(date) else DateTime(date)
-            return to_text(timestamp.strftime(coa_date_format(
-                self._coa_language, options.get("long_format", True),
-                options.get("time_only", False))))
+            return format_lab_datetime(date, self._coa_language,
+                                       options.get("long_format", True),
+                                       options.get("time_only", False))
         except Exception:
             logger.exception("COA date formatting failed")
             return super(CoaValidationMixin, self).to_localized_time(date, **options)
