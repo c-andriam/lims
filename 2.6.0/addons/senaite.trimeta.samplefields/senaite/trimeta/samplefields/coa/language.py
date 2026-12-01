@@ -57,9 +57,4 @@ def coa_decimal_mark(language, default="."):
     return {"fr": ",", "en": "."}.get(language, default)
 
 
-def coa_date_format(language, long_format=True, time_only=False):
-    """Date non ambigue et heure sur 24 heures pour chaque langue."""
-    if time_only:
-        return "%H:%M"
-    pattern = "%Y-%m-%d" if language == "en" else "%d/%m/%Y"
-    return pattern + " %H:%M" if long_format else pattern
+from senaite.trimeta.samplefields.datetime_policy import date_format as coa_date_format
