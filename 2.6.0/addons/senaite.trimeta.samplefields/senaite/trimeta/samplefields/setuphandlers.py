@@ -22,6 +22,7 @@ from plone import api as ploneapi
 from senaite.core.api import catalog as capi
 
 from senaite.trimeta.samplefields.catalog import CATALOGS
+from senaite.core.catalog import SAMPLE_CATALOG
 
 logger = logging.getLogger("senaite.trimeta.samplefields")
 
@@ -98,6 +99,7 @@ def post_install(portal_setup):
         # Seuls les catalogues reellement modifies sont reconstruits.
         for catalog_id, indexes in added.items():
             reindex_catalog(catalog_id, indexes)
+    reindex_sample_search()
     register_coa_template()
     apply_defaults(portal)
     logger.info("senaite.trimeta.samplefields: post_install termine")
@@ -279,6 +281,19 @@ def setup_catalogs(portal):
         if touched:
             created[catalog_id] = new_indexes
     return created
+
+def reindex_sample_search():
+    """Reconstruit uniquement l'index textuel natif (C06).
+
+    Les codes/valeurs historiques ne sont pas modifies. Ne pas declarer
+    un nouvel index ni effacer le catalogue. En cas d'echec, laisser
+    GenericSetup annuler la transaction plutot que valider le profil.
+    """
+    index = "listing_searchable_text"
+    if not capi.reindex_index(SAMPLE_CATALOG, index):
+        raise RuntimeError("Sample catalog search index unavailable")
+    logger.info("C06: index textuel des echantillons reconstruit")
+
 
 def reindex_catalog(catalog_id, indexes):
     """Reindexe tous les objets d'un catalogue pour les index donnes.
