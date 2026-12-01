@@ -16,7 +16,7 @@ logger = logging.getLogger("senaite.trimeta.samplefields")
 
 
 class SampleResultPrecisionMixin(object):
-    """Ne touche jamais a Result, aux donnees ni aux droits natifs."""
+    """Ne touche jamais a Result ni aux donnees persistantes."""
 
     def folderitem(self, obj, item, index):
         item = super(SampleResultPrecisionMixin, self).folderitem(obj, item, index)
