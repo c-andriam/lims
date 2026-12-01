@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Resultats du COA sans arrondi supplementaire et avec repli natif."""
+"""Resultats COA a deux decimales, cas particuliers et repli natif."""
 import unittest
 from senaite.trimeta.samplefields.coa.reportview import CoaValidationMixin
 from senaite.trimeta.samplefields.tests.test_worksheet_precision import Analysis
@@ -18,9 +18,9 @@ class Wrapper(object):
 
 
 class TestCoaResultPrecision(unittest.TestCase):
-    def test_decimal_digits_and_recorded_trailing_zeros_are_kept(self):
+    def test_ordinary_results_have_two_decimal_places(self):
         view = CoaValidationMixin()
-        for value, expected in [('27.9','27,9'),('0.61','0,61'),('2.0500','2,0500'),('0','0')]:
+        for value, expected in [('27.9','27,90'),('0.61','0,61'),('2.0500','2,05'),('0','0,00'),('2.57777777778','2,58'),('1.005','1,01'),('0.0266666666667','0,03'),('0.001','0,001'),('-0.00','0,00')]:
             self.assertEqual(view.get_coa_result(Model(),Wrapper(value)),expected)
 
     def test_detection_limit_is_preserved_and_escaped_for_html(self):
