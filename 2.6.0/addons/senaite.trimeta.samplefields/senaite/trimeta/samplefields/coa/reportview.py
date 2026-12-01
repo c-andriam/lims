@@ -44,6 +44,7 @@ from zope.i18nmessageid import MessageFactory
 from senaite.trimeta.samplefields.coa.validation import validation_details
 from senaite.trimeta.samplefields.coa.publication import publication_details, public_person_name
 from senaite.trimeta.samplefields.coa.precision import format_coa_number
+from senaite.trimeta.samplefields.coa.laboratory import laboratory_identity, footer_lines
 from senaite.trimeta.samplefields.compat import to_text
 from senaite.trimeta.samplefields.worksheet.export import worksheet_result
 
@@ -136,6 +137,20 @@ class CoaValidationMixin(object):
         if self._coa_language:
             return self.COA_HEADER_TEMPLATE(context, **options)
         return super(CoaValidationMixin, self).render_header(context, **options)
+
+    def coa_laboratory_identity(self):
+        # L'objet natif Laboratory constitue la source de verite.
+        lab = self.laboratory.instance
+        return laboratory_identity(
+            name=lab.getName(), postal=lab.getPostalAddress(),
+            physical=lab.getPhysicalAddress(), phone=lab.getPhone(),
+            fax=lab.getFax(), email=lab.getEmailAddress(),
+            website=lab.getLabURL())
+
+    def coa_laboratory_footer_lines(self):
+        return footer_lines(self.coa_laboratory_identity(),
+                            self.coa_text(u"Phone", u"Téléphone"),
+                            self.coa_text(u"Fax", u"Fax"))
 
     def render_info(self, context, **options):
         if self._coa_language:
