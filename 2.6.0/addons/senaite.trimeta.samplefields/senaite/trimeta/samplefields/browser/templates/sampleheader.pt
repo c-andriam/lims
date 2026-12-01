@@ -175,7 +175,7 @@
           <div class="trimeta-qa-section" tal:repeat="section quality_sections">
             <h3 class="trimeta-qa-title">
               <span class="trimeta-qa-number" tal:content="repeat/section/number"/>
-              <span tal:content="python:section[1]" i18n:translate="" i18n:domain="senaite.trimeta.samplefields"/>
+              <span tal:content="python:section[1]"/>
             </h3>
             <div class="table-responsive">
               <table class="sampleheader-table table table-sm table-bordered trimeta-qa-table">
