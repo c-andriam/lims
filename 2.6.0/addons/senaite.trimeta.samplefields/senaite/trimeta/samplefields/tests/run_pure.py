@@ -155,6 +155,11 @@ def install_stubs():
                             senaiteMessageFactory=lambda msgid: msgid)
     make_module("bika.lims.interfaces", IAnalysisRequest=Interface, IAnalysis=Interface)
     make_module("bika.lims.browser")
+    make_module("bika.lims.browser.analysisrequest")
+    make_module("bika.lims.browser.analysisrequest.tables",
+                LabAnalysesTable=type("LabAnalysesTable", (object,), {}),
+                FieldAnalysesTable=type("FieldAnalysesTable", (object,), {}),
+                QCAnalysesTable=type("QCAnalysesTable", (object,), {}))
     make_module("bika.lims.browser.fields", UIDReferenceField=StubField)
     make_module("bika.lims.browser.widgets", DateTimeWidget=StubWidget)
 
@@ -211,7 +216,7 @@ def install_package_shims():
     make_module("senaite.trimeta.samplefields.tests.utils",
                 SampleFactory=object)
 
-    for sub in ("listings", "qualitydata", "dashboard", "coa", "worksheet"):
+    for sub in ("listings", "qualitydata", "dashboard", "coa", "worksheet", "browser"):
         module = make_module(
             "senaite.trimeta.samplefields.{}".format(sub))
         module.__path__ = [os.path.join(ROOT, sub)]
@@ -277,6 +282,7 @@ PURE_CASES = [
     ("test_coa_validation.py", None),
     ("test_coa_precision_pure.py", None),
     ("test_coa_language.py", None),
+    ("test_sample_result_precision.py", None),
 ]
 
 
