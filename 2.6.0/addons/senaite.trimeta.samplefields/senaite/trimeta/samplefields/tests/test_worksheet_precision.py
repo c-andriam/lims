@@ -19,9 +19,14 @@ class Analysis(object):
 
 
 class TestWorksheetPrecision(unittest.TestCase):
-    def test_recorded_values_are_not_rounded(self):
-        for value in ("27.9", "0.61", "2.05", "2.0500", "0", "-0.003", "1.234567890123456789"):
-            self.assertEqual(worksheet_result(Analysis(value), 'rounded'), value)
+    def test_display_rounds_without_changing_stored_values(self):
+        for value, expected in (("27.9", "27.90"), ("0.61", "0.61"),
+                                ("2.05", "2.05"), ("2.0500", "2.05"),
+                                ("0", "0.00"), ("-0.003", "0.00"),
+                                ("1.234567890123456789", "1.23")):
+            analysis = Analysis(value)
+            self.assertEqual(worksheet_result(analysis, "native"), expected)
+            self.assertEqual(analysis.getResult(), value)
 
     def test_scientific_notation_is_not_converted_to_a_float(self):
         self.assertEqual(stored_numeric_result('1.200e-12'), '1.200e-12')
