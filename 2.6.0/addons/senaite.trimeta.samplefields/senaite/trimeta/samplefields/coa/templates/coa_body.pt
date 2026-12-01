@@ -190,8 +190,10 @@
 
   <!-- REPORT SUMMARY (version Trimeta, cf. note en tete de fichier) -->
   <tal:t define="client model/Client;
-                 validation python:view.get_coa_validation(model);
-                 reporter python:view.current_user;">
+                 traceability python:view.get_coa_traceability(model);
+                 validation traceability/validation;
+                 publication traceability/publication;
+                 generator python:view.coa_generator_name();">
     <div class="row section-summary no-gutters trimeta-coa-body">
       <div class="w-100">
 
@@ -208,6 +210,7 @@
 
         <h1><!-- Heroicons 24/outline/document-text.svg, v2.2.0 -->
           <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMTkuNSAxNC4yNXYtMi42MjVhMy4zNzUgMy4zNzUgMCAwIDAtMy4zNzUtMy4zNzVoLTEuNUExLjEyNSAxLjEyNSAwIDAgMSAxMy41IDcuMTI1di0xLjVhMy4zNzUgMy4zNzUgMCAwIDAtMy4zNzUtMy4zNzVIOC4yNW0wIDEyLjc1aDcuNW0tNy41IDNIMTJNMTAuNSAyLjI1SDUuNjI1Yy0uNjIxIDAtMS4xMjUuNTA0LTEuMTI1IDEuMTI1djE3LjI1YzAgLjYyMS41MDQgMS4xMjUgMS4xMjUgMS4xMjVoMTIuNzVjLjYyMSAwIDEuMTI1LS41MDQgMS4xMjUtMS4xMjVWMTEuMjVhOSA5IDAgMCAwLTktOVoiLz4gPC9zdmc+" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span tal:content="python:view.coa_text(u'Summary', u'Synthèse')">Summary</span></h1>
+        <div class="trimeta-coa-provisional" tal:condition="python:publication['status'] == 'unpublished' and not model.is_provisional()"><span tal:content="python:view.coa_text(u'Sample not published at generation', u'Échantillon non publié à la génération')"></span></div>
         <div class="trimeta-coa-provisional" tal:condition="model/is_provisional"><span tal:content="python:view.coa_text(u'Provisional report — not final', u'Rapport provisoire — non définitif')"></span></div>
 
         <table class="table table-sm table-condensed">
@@ -270,22 +273,30 @@
             <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Designated signatory', u'Signataire désigné')">Designated signatory</td>
             <td tal:content="model/FinalValidator/Fullname|nothing"></td>
           </tr>
+          <!-- La publication concerne l'echantillon, non la remise de ce PDF.
+               Un PDF archive avant publication ne doit pas annoncer une date future. -->
           <tr>
-            <td class="label" style="background-color:#edf1eb !important;">
-              <span tal:condition="model/is_provisional" tal:content="python:view.coa_text(u'Date generated', u'Date de génération')">Date generated</span>
-              <span tal:condition="not:model/is_provisional" tal:content="python:view.coa_text(u'Date published', u'Date de publication')">Date Published</span>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Last sample publication', u'Dernière publication de l\'échantillon')"></td>
+            <td>
+              <span tal:condition="publication/date" tal:content="python:view.to_localized_time(publication['date'])"></span>
+              <span tal:condition="python:publication['status'] == 'unpublished'" tal:content="python:view.coa_text(u'Not published at generation', u'Non publié à la génération')"></span>
+              <span tal:condition="python:publication['status'] != 'unpublished' and not publication['date']" tal:content="python:view.coa_text(u'Not recorded', u'Non renseigné')"></span>
             </td>
+          </tr>
+          <tr>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Sample published by', u'Échantillon publié par')"></td>
+            <td>
+              <span tal:condition="publication/fullname" tal:content="publication/fullname"></span>
+              <span tal:condition="python:not publication['fullname']" tal:content="python:u'—' if publication['status'] == 'unpublished' else view.coa_text(u'Not recorded', u'Non renseigné')"></span>
+            </td>
+          </tr>
+          <tr>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Date generated', u'Date de génération')"></td>
             <td tal:content="python:view.to_localized_time(view.timestamp)"></td>
           </tr>
-          <tr tal:condition="reporter">
-            <!-- Nom seul, sans l'adresse e-mail ("supprimer l'adresse
-                 mail"). Nom complet, sinon identifiant: un compte sans
-                 nom complet laissait la cellule vide. -->
-            <td class="label" style="background-color:#edf1eb !important;">
-              <span tal:condition="model/is_provisional" tal:content="python:view.coa_text(u'Generated by', u'Généré par')">Generated by</span>
-              <span tal:condition="not:model/is_provisional" tal:content="python:view.coa_text(u'Published by', u'Publié par')">Published by</span>
-            </td>
-            <td tal:content="python:reporter.get('fullname') or reporter.get('username')"></td>
+          <tr>
+            <td class="label" style="background-color:#edf1eb !important;" tal:content="python:view.coa_text(u'Generated by', u'Généré par')"></td>
+            <td tal:content="python:generator or view.coa_text(u'Not recorded', u'Non renseigné')"></td>
           </tr>
           <tr>
             <td class="label" style="background-color:#edf1eb !important;"><span tal:content="python:view.coa_text(u'Sample weight', u'Poids de l\'échantillon')">Sample weight</span> (g)</td>
@@ -392,13 +403,7 @@
                      tal:attributes="src string:${manager/absolute_url}/Signature" />
               </td>
             </tr>
-            <tr tal:define="reporter python:view.current_user" tal:condition="reporter">
-              <td class="label" style="background-color:#edf1eb !important;">
-                <span tal:condition="model/is_provisional" tal:content="python:view.coa_text(u'Generated by', u'Généré par')">Generated by</span>
-                <span tal:condition="not:model/is_provisional" tal:content="python:view.coa_text(u'Published by', u'Publié par')">Published by</span>
-              </td>
-              <td tal:content="python:reporter.get('fullname') or reporter.get('username')"></td>
-            </tr>
+
           </tbody>
         </table>
       </div>
