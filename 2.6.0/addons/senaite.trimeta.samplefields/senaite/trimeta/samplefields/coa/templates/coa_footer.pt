@@ -9,36 +9,16 @@
     </div>
   </tal:render>
 
-  <!-- DEFAULT FOOTER -->
+  <!-- DEFAULT FOOTER: only populated native laboratory coordinates. -->
   <tal:render condition="python:not footer"
-              define="laboratory python:view.laboratory;">
-    <div class="row section-footer no-gutters">
-      <!-- Footer Line -->
+              define="lines python:view.coa_laboratory_footer_lines()">
+    <div class="row section-footer no-gutters" tal:condition="lines">
       <div id="footer-line"></div>
       <table class="w-100">
-        <tr>
-          <td>
-            <div>
-              <strong tal:define="value laboratory/Name|nothing" tal:content="python:view.coa_term(value)">Lab Name</strong>
-              • <span tal:content="laboratory/PhysicalAddress/address|nothing">Lab Street and Number</span>
-              • <span tal:content="laboratory/PhysicalAddress/zip|nothing">Lab ZIP</span>
-              <span tal:content="laboratory/PhysicalAddress/city|nothing">Lab City</span>
-              • <span tal:content="laboratory/PhysicalAddress/country|nothing">Lab Country</span>
-            </div>
-            <div>
-              <span tal:content="python:view.coa_text(u'Phone', u'Téléphone')"/>:
-              <span tal:content="laboratory/Phone|nothing">Lab Phone Number</span>
-              • <span tal:content="python:view.coa_text(u'Fax', u'Fax')"/>:
-              <span tal:content="laboratory/Fax|nothing">Lab Fax Number</span>
-              • <a href="#" tal:attributes="href string:mailto:${laboratory/EmailAddress|nothing}">
-                <span tal:content="laboratory/EmailAddress|nothing">Lab Email</span>
-              </a>
-              • <a href="#" tal:attributes="href laboratory/LabURL|nothing">
-                <span tal:content="laboratory/LabURL|nothing">Lab URL</span>
-              </a>
-            </div>
-          </td>
-        </tr>
+        <tr><td>
+          <div tal:repeat="line lines" tal:content="line"
+               style="white-space:normal;word-wrap:break-word;"></div>
+        </td></tr>
       </table>
     </div>
   </tal:render>
