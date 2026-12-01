@@ -132,8 +132,7 @@ class CoaValidationMixin(object):
     def coa_measure(self, value):
         if value is None or value == '':
             return u'—'
-        text = to_text(value)
-        return text.replace('.', ',') if self._coa_language == 'fr' else text.replace(',', '.')
+        return format_coa_number(value, coa_decimal_mark(self._coa_language))
 
     def render_header(self, context, **options):
         if self._coa_language:
@@ -194,7 +193,7 @@ class CoaValidationMixin(object):
             mark = coa_decimal_mark(self._coa_language, model.decimal_mark)
             value = worksheet_result(analysis.instance, None, mark)
             if value is not None:
-                return escape(format_coa_number(value, mark))
+                return escape(value)
         except Exception:
             logger.exception("Precision du resultat COA indisponible")
         return model.get_formatted_result(analysis)
