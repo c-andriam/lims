@@ -86,6 +86,7 @@ class DashboardView(ListingView):
     def __init__(self, context, request):
         super(DashboardView, self).__init__(context, request)
 
+        self.dmk = api.get_setup().getResultsDecimalMark()
         self.catalog = SAMPLE_CATALOG
         self.contentFilter = {
             "isRootAncestor": True,      # pas les partitions
@@ -270,7 +271,7 @@ class DashboardView(ListingView):
                 per_sample = self._results.get(item.get("_trimeta_id"), {})
                 for column_id, kws in column_keywords.items():
                     item[column_id] = format_measure(pick_result(per_sample, kws),
-                                                     self.context.bika_setup.getResultsDecimalMark())
+                                                     self.dmk)
 
             self.warn_about_empty_columns(keywords)
         except Exception:
@@ -295,7 +296,7 @@ class DashboardView(ListingView):
             for key, attr in cols.get_metadata_map().items():
                 value = (sorting.current_validation_date(obj)
                          if key == "DateVerified" else getattr(obj, attr, ""))
-                item[key] = (format_measure(value, self.context.bika_setup.getResultsDecimalMark())
+                item[key] = (format_measure(value, self.dmk)
                              if key == 'ReceptionWeight' else self.format_value(value))
         except Exception:
             logger.exception("Ligne %s incomplete", index)
