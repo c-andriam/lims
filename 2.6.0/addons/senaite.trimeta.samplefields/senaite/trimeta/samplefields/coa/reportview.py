@@ -36,6 +36,8 @@ from senaite.impress.analysisrequest.reportview import SingleReportView
 from senaite.impress.interfaces import IMultiReportView
 from senaite.impress.interfaces import IReportView
 from zope.interface import implementer
+from zope.i18n.interfaces import IUserPreferredLanguages
+from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark
 from zope.i18nmessageid import MessageFactory
 from senaite.trimeta.samplefields.coa.validation import validation_details
 from senaite.trimeta.samplefields.coa.precision import format_coa_number
@@ -44,8 +46,29 @@ from senaite.trimeta.samplefields.worksheet.export import worksheet_result
 
 HEADER_TEMPLATE = ViewPageTemplateFile("templates/header.pt")
 COA_RESULTS_TEMPLATE = ViewPageTemplateFile("templates/results.pt")
+COA_BODY_TEMPLATE = ViewPageTemplateFile("templates/coa_body.pt")
+COA_INFO_TEMPLATE = ViewPageTemplateFile("templates/coa_info.pt")
+COA_FOOTER_TEMPLATE = ViewPageTemplateFile("templates/coa_footer.pt")
+COA_DISCREETER_TEMPLATE = ViewPageTemplateFile("templates/coa_discreeter.pt")
 logger = logging.getLogger("senaite.trimeta.samplefields")
 _coa = MessageFactory("senaite.trimeta.coa")
+
+
+@implementer(IUserPreferredLanguages)
+class ReportLanguageRequest(object):
+    """Translation context local to a report, never changes the HTTP request."""
+    def __init__(self, request, language):
+        self._request = request
+        self._language = language
+
+    def getPreferredLanguages(self):
+        return [self._language]
+
+    def __getattr__(self, name):
+        return getattr(self._request, name)
+
+    def __getitem__(self, name):
+        return self._request[name]
 
 
 class CoaValidationMixin(object):
@@ -54,6 +77,50 @@ class CoaValidationMixin(object):
     not_recorded_label = _coa(u"Not recorded")
 
     COA_RESULTS_TEMPLATE = COA_RESULTS_TEMPLATE
+    COA_BODY_TEMPLATE = COA_BODY_TEMPLATE
+    COA_INFO_TEMPLATE = COA_INFO_TEMPLATE
+    COA_FOOTER_TEMPLATE = COA_FOOTER_TEMPLATE
+    COA_DISCREETER_TEMPLATE = COA_DISCREETER_TEMPLATE
+    _coa_language = None
+
+    def render_trimeta_coa(self, context, language, **options):
+        if language not in ('fr', 'en'):
+            raise ValueError('Unsupported COA language')
+        original_request, original_language = self.request, self._coa_language
+        self.request = ReportLanguageRequest(original_request, language)
+        self._coa_language = language
+        try:
+            return self.COA_BODY_TEMPLATE(context, **options)
+        finally:
+            self.request = original_request
+            self._coa_language = original_language
+
+    def coa_text(self, english, french):
+        return english if self._coa_language == 'en' else french
+
+    def coa_term(self, value):
+        return coa_term(value, self._coa_language)
+
+    def coa_measure(self, value):
+        if value is None or value == '':
+            return u'—'
+        text = to_text(value)
+        return text.replace('.', ',') if self._coa_language == 'fr' else text.replace(',', '.')
+
+    def render_info(self, context, **options):
+        if self._coa_language:
+            return self.COA_INFO_TEMPLATE(context, **options)
+        return super(CoaValidationMixin, self).render_info(context, **options)
+
+    def render_footer(self, context, **options):
+        if self._coa_language:
+            return self.COA_FOOTER_TEMPLATE(context, **options)
+        return super(CoaValidationMixin, self).render_footer(context, **options)
+
+    def render_discreeter(self, context, **options):
+        if self._coa_language:
+            return self.COA_DISCREETER_TEMPLATE(context, **options)
+        return super(CoaValidationMixin, self).render_discreeter(context, **options)
 
     @property
     def current_user(self):
@@ -70,10 +137,11 @@ class CoaValidationMixin(object):
             # Ne jamais inventer un resultat nul pour une mesure non saisie.
             raw = analysis.instance.getResult()
             if not to_text(raw).strip() and getattr(model, 'is_provisional', lambda: False)():
-                return u"En attente"
-            value = worksheet_result(analysis.instance, None, model.decimal_mark)
+                return self.coa_text(u"Pending", u"En attente")
+            mark = coa_decimal_mark(self._coa_language, model.decimal_mark)
+            value = worksheet_result(analysis.instance, None, mark)
             if value is not None:
-                return escape(format_coa_number(value, model.decimal_mark))
+                return escape(format_coa_number(value, mark))
         except Exception:
             logger.exception("Precision du resultat COA indisponible")
         return model.get_formatted_result(analysis)
