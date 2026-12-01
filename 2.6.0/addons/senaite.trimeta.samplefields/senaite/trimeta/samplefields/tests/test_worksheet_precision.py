@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Precision de travail sans arrondi supplementaire ni changement de donnees."""
+"""Precision de presentation commune, sans changement de donnees."""
 import unittest
-from senaite.trimeta.samplefields.worksheet.export import stored_numeric_result, worksheet_result
+from senaite.trimeta.samplefields.worksheet.export import stored_numeric_result, worksheet_result, present_calculated_result
 
 
 class Analysis(object):
@@ -57,6 +57,19 @@ class TestWorksheetPrecision(unittest.TestCase):
         analysis = Analysis('1')
         analysis.getResultOptions = lambda: [{'ResultValue': '1', 'ResultText': 'Conforme'}]
         self.assertEqual(worksheet_result(analysis, 'Conforme'), 'Conforme')
+
+
+    def test_calculated_readonly_input_uses_formatted_result(self):
+        row = {"calculation": "uid", "allow_edit": ["Result"],
+               "result_type": "numeric", "Result": "0.0266666666667",
+               "formatted_result": "0.03"}
+        self.assertEqual(present_calculated_result(dict(row))["Result"], "0.03")
+        for change in ({"calculation": ""}, {"allow_edit": []},
+                       {"choices": {"Result": ["choice"]}},
+                       {"Result": ""}, {"result_type": "string"},
+                       {"formatted_result": ""}):
+            item = dict(row, **change)
+            self.assertEqual(present_calculated_result(dict(item)), item)
 
 
 def test_suite():
