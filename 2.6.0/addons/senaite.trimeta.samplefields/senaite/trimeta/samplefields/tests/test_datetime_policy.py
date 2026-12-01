@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 import unittest
 from datetime import date, datetime
-import pytz
 from senaite.trimeta.samplefields.datetime_policy import (
-    format_lab_datetime, LAB_ZONE)
+    format_lab_datetime, LAB_ZONE, get_zone)
 
 
 class ZopeDateDouble(object):
@@ -36,10 +35,10 @@ class TestDatetimePolicy(unittest.TestCase):
                 self.assertEqual(format_lab_datetime(dt, "en"), en)
 
     def test_timezone_and_day_rollover(self):
-        utc = pytz.UTC.localize(datetime(2026, 12, 1, 21, 23))
+        utc = datetime(2026, 12, 1, 21, 23, tzinfo=get_zone('UTC'))
         self.assertEqual(format_lab_datetime(utc, "fr"), "02/12/2026 00:23")
         self.assertEqual(format_lab_datetime(utc, "en"), "2026-12-02 12:23 AM")
-        lab = utc.astimezone(pytz.timezone(LAB_ZONE))
+        lab = utc.astimezone(get_zone(LAB_ZONE))
         self.assertEqual(format_lab_datetime(lab, "en"), "2026-12-02 12:23 AM")
         self.assertEqual(utc.hour, 21)
 
