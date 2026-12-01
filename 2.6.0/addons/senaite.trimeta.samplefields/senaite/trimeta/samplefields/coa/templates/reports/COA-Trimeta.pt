@@ -167,7 +167,8 @@
   </style>
 
   <!-- Heroicons v2.2.0 / 24 outline (MIT, Tailwind Labs). See docs/heroicons-license.txt.
-       Inline SVG: no CDN, font, or external request required. -->
+       SVG image data URI: WeasyPrint 0.42.3 supports img, not inline SVG.
+       No CDN, font or external request required. -->
 
   <!-- REPORT HEADER
 
@@ -200,12 +201,13 @@
           </div>
         </div>
 
-        <h1><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#344b39" aria-hidden="true" class="trimeta-coa-icon" width="20" height="20" focusable="false"> <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/> </svg><span i18n:translate="">Summary</span></h1>
+        <h1><!-- Heroicons 24/outline/document-text.svg, v2.2.0 -->
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMTkuNSAxNC4yNXYtMi42MjVhMy4zNzUgMy4zNzUgMCAwIDAtMy4zNzUtMy4zNzVoLTEuNUExLjEyNSAxLjEyNSAwIDAgMSAxMy41IDcuMTI1di0xLjVhMy4zNzUgMy4zNzUgMCAwIDAtMy4zNzUtMy4zNzVIOC4yNW0wIDEyLjc1aDcuNW0tNy41IDNIMTJNMTAuNSAyLjI1SDUuNjI1Yy0uNjIxIDAtMS4xMjUuNTA0LTEuMTI1IDEuMTI1djE3LjI1YzAgLjYyMS41MDQgMS4xMjUgMS4xMjUgMS4xMjVoMTIuNzVjLjYyMSAwIDEuMTI1LS41MDQgMS4xMjUtMS4xMjVWMTEuMjVhOSA5IDAgMCAwLTktOVoiLz4gPC9zdmc+" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span i18n:translate="">Summary</span></h1>
         <div class="trimeta-coa-provisional" tal:condition="model/is_provisional">Rapport provisoire — non définitif</div>
 
         <table class="table table-sm table-condensed">
           <tr>
-            <td class="label" style="width:39%" i18n:translate="">Sample ID</td>
+            <td class="label" style="width:39%;background-color:#edf1eb !important;" i18n:translate="">Sample ID</td>
             <td>
               <a tal:content="model/getId"
                  tal:attributes="href model/absolute_url;">
@@ -220,31 +222,31 @@
                  de l'ARReport n'existe pas encore au rendu (senaite.impress
                  produit le PDF AVANT de creer l'ARReport). Le Numero de
                  fiche d'analyse sert de repli si le code manque. -->
-            <td class="label" i18n:translate="">Report reference</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Report reference</td>
             <td tal:content="python:model.SampleCode or model.AnalysisSheetNumber or ''"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Sample Type</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Sample Type</td>
             <td tal:content="model/SampleType/title|nothing"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Specification</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Specification</td>
             <td tal:content="model/Specification/contextual_title|string:—"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Date Received</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Date Received</td>
             <td tal:content="python:view.to_localized_time(model.DateReceived) if model.DateReceived else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Beginning of analysis</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Beginning of analysis</td>
             <td tal:content="python:view.to_localized_time(model.AnalysisStart) if model.AnalysisStart else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">End of analysis</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">End of analysis</td>
             <td tal:content="python:view.to_localized_time(model.AnalysisEnd) if model.AnalysisEnd else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Date Validated</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Date Validated</td>
             <td>
               <span tal:condition="validation/date" tal:content="python:view.to_localized_time(validation['date'])"></span>
               <span tal:condition="python:not validation['date'] and validation['verified']"
@@ -252,7 +254,7 @@
             </td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Validated by</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Validated by</td>
             <td>
               <span tal:condition="validation/fullname" tal:content="validation/fullname"></span>
               <span tal:condition="python:not validation['fullname'] and validation['verified']"
@@ -260,11 +262,11 @@
             </td>
           </tr>
           <tr tal:condition="model/FinalValidator|nothing">
-            <td class="label" i18n:translate="">Designated signatory</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Designated signatory</td>
             <td tal:content="model/FinalValidator/Fullname|nothing"></td>
           </tr>
           <tr>
-            <td class="label">
+            <td class="label" style="background-color:#edf1eb !important;">
               <span tal:condition="model/is_provisional" i18n:translate="">Date generated</span>
               <span tal:condition="not:model/is_provisional" i18n:translate="">Date Published</span>
             </td>
@@ -274,14 +276,14 @@
             <!-- Nom seul, sans l'adresse e-mail ("supprimer l'adresse
                  mail"). Nom complet, sinon identifiant: un compte sans
                  nom complet laissait la cellule vide. -->
-            <td class="label">
+            <td class="label" style="background-color:#edf1eb !important;">
               <span tal:condition="model/is_provisional" i18n:translate="">Generated by</span>
               <span tal:condition="not:model/is_provisional" i18n:translate="">Published by</span>
             </td>
             <td tal:content="python:reporter.get('fullname') or reporter.get('username')"></td>
           </tr>
           <tr>
-            <td class="label"><span i18n:translate="">Sample weight</span> (g)</td>
+            <td class="label" style="background-color:#edf1eb !important;"><span i18n:translate="">Sample weight</span> (g)</td>
             <td tal:define="value model/ReceptionWeight|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
         </table>
@@ -298,22 +300,23 @@
          laissant la premiere page presque vide. -->
     <div class="row section-sample-information no-gutters trimeta-coa-body">
       <div class="w-100">
-        <h2><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#344b39" aria-hidden="true" class="trimeta-coa-icon" width="20" height="20" focusable="false"> <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/> </svg><span i18n:translate="">Sample information</span></h2>
+        <h2><!-- Heroicons 24/outline/beaker.svg, v2.2.0 -->
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNOS43NSAzLjEwNHY1LjcxNGEyLjI1IDIuMjUgMCAwIDEtLjY1OSAxLjU5MUw1IDE0LjVNOS43NSAzLjEwNGMtLjI1MS4wMjMtLjUwMS4wNS0uNzUuMDgybS43NS0uMDgyYTI0LjMwMSAyNC4zMDEgMCAwIDEgNC41IDBtMCAwdjUuNzE0YzAgLjU5Ny4yMzcgMS4xNy42NTkgMS41OTFMMTkuOCAxNS4zTTE0LjI1IDMuMTA0Yy4yNTEuMDIzLjUwMS4wNS43NS4wODJNMTkuOCAxNS4zbC0xLjU3LjM5M0E5LjA2NSA5LjA2NSAwIDAgMSAxMiAxNWE5LjA2NSA5LjA2NSAwIDAgMC02LjIzLS42OTNMNSAxNC41bTE0LjguOCAxLjQwMiAxLjQwMmMxLjIzMiAxLjIzMi42NSAzLjMxOC0xLjA2NyAzLjYxMUE0OC4zMDkgNDguMzA5IDAgMCAxIDEyIDIxYy0yLjc3MyAwLTUuNDkxLS4yMzUtOC4xMzUtLjY4Ny0xLjcxOC0uMjkzLTIuMy0yLjM3OS0xLjA2Ny0zLjYxTDUgMTQuNSIvPiA8L3N2Zz4=" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span i18n:translate="">Sample information</span></h2>
         <table class="table table-sm table-condensed">
           <tr>
-            <td class="label" style="width:39%"><span i18n:translate="">Reception temperature</span> (°C)</td>
+            <td class="label" style="width:39%;background-color:#edf1eb !important;"><span i18n:translate="">Reception temperature</span> (°C)</td>
             <td tal:define="value model/ReceptionTemperature|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Designation</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Designation</td>
             <td tal:define="value model/Designation|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Lot</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Lot</td>
             <td tal:define="value model/ClientSampleID|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Client</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Client</td>
             <td>
               <a tal:condition="client"
                  tal:attributes="href client/absolute_url"
@@ -329,18 +332,19 @@
          tal:define="texture model/Texture|nothing; color model/Color|nothing; aroma model/Aroma|nothing"
          tal:condition="python:texture or color or aroma">
       <div class="w-100">
-        <h2><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#344b39" aria-hidden="true" class="trimeta-coa-icon" width="20" height="20" focusable="false"> <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z"/> </svg><span i18n:translate="">Organoleptic analysis</span></h2>
+        <h2><!-- Heroicons 24/outline/clipboard-document-list.svg, v2.2.0 -->
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNOSAxMmgzLjc1TTkgMTVoMy43NU05IDE4aDMuNzVtMyAuNzVIMThhMi4yNSAyLjI1IDAgMCAwIDIuMjUtMi4yNVY2LjEwOGMwLTEuMTM1LS44NDUtMi4wOTgtMS45NzYtMi4xOTJhNDguNDI0IDQ4LjQyNCAwIDAgMC0xLjEyMy0uMDhtLTUuODAxIDBjLS4wNjUuMjEtLjEuNDMzLS4xLjY2NCAwIC40MTQuMzM2Ljc1Ljc1Ljc1aDQuNWEuNzUuNzUgMCAwIDAgLjc1LS43NSAyLjI1IDIuMjUgMCAwIDAtLjEtLjY2NG0tNS44IDBBMi4yNTEgMi4yNTEgMCAwIDEgMTMuNSAyLjI1SDE1YzEuMDEyIDAgMS44NjcuNjY4IDIuMTUgMS41ODZtLTUuOCAwYy0uMzc2LjAyMy0uNzUuMDUtMS4xMjQuMDhDOS4wOTUgNC4wMSA4LjI1IDQuOTczIDguMjUgNi4xMDhWOC4yNW0wIDBINC44NzVjLS42MjEgMC0xLjEyNS41MDQtMS4xMjUgMS4xMjV2MTEuMjVjMCAuNjIxLjUwNCAxLjEyNSAxLjEyNSAxLjEyNWg5Ljc1Yy42MjEgMCAxLjEyNS0uNTA0IDEuMTI1LTEuMTI1VjkuMzc1YzAtLjYyMS0uNTA0LTEuMTI1LTEuMTI1LTEuMTI1SDguMjVaTTYuNzUgMTJoLjAwOHYuMDA4SDYuNzVWMTJabTAgM2guMDA4di4wMDhINi43NVYxNVptMCAzaC4wMDh2LjAwOEg2Ljc1VjE4WiIvPiA8L3N2Zz4=" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span i18n:translate="">Organoleptic analysis</span></h2>
         <table class="table table-sm table-condensed">
           <tr tal:condition="texture">
-            <td class="label" style="width:39%" i18n:translate="">Texture</td>
+            <td class="label" style="width:39%;background-color:#edf1eb !important;" i18n:translate="">Texture</td>
             <td tal:define="value model/Texture|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr tal:condition="color">
-            <td class="label" i18n:translate="">Color</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Color</td>
             <td tal:define="value model/Color|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr tal:condition="aroma">
-            <td class="label" i18n:translate="">Aroma</td>
+            <td class="label" i18n:translate="" style="background-color:#edf1eb !important;">Aroma</td>
             <td tal:define="value model/Aroma|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
         </table>
@@ -366,11 +370,12 @@
                  managers python:view.uniquify_items(reduce(lambda a1, a2: a1+a2, map(lambda m: m.managers, collection)))">
     <div class="row section-signatures no-gutters trimeta-coa-body">
       <div class="w-100">
-        <h1><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#344b39" aria-hidden="true" class="trimeta-coa-icon" width="20" height="20" focusable="false"> <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"/> </svg><span i18n:translate="">Responsibles</span></h1>
+        <h1><!-- Heroicons 24/outline/users.svg, v2.2.0 -->
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMTUgMTkuMTI4YTkuMzggOS4zOCAwIDAgMCAyLjYyNS4zNzIgOS4zMzcgOS4zMzcgMCAwIDAgNC4xMjEtLjk1MiA0LjEyNSA0LjEyNSAwIDAgMC03LjUzMy0yLjQ5M00xNSAxOS4xMjh2LS4wMDNjMC0xLjExMy0uMjg1LTIuMTYtLjc4Ni0zLjA3TTE1IDE5LjEyOHYuMTA2QTEyLjMxOCAxMi4zMTggMCAwIDEgOC42MjQgMjFjLTIuMzMxIDAtNC41MTItLjY0NS02LjM3NC0xLjc2NmwtLjAwMS0uMTA5YTYuMzc1IDYuMzc1IDAgMCAxIDExLjk2NC0zLjA3TTEyIDYuMzc1YTMuMzc1IDMuMzc1IDAgMSAxLTYuNzUgMCAzLjM3NSAzLjM3NSAwIDAgMSA2Ljc1IDBabTguMjUgMi4yNWEyLjYyNSAyLjYyNSAwIDEgMS01LjI1IDAgMi42MjUgMi42MjUgMCAwIDEgNS4yNSAwWiIvPiA8L3N2Zz4=" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span i18n:translate="">Responsibles</span></h1>
         <table class="table table-sm table-condensed">
           <tbody>
             <tr tal:repeat="manager managers">
-              <td class="label" style="width:39%">
+              <td class="label" style="width:39%;background-color:#edf1eb !important;">
                 <span tal:content="manager/Salutation"></span>
                 <span tal:condition="manager/Salutation"> </span>
                 <span tal:content="manager/Fullname"></span>
@@ -383,7 +388,7 @@
               </td>
             </tr>
             <tr tal:define="reporter python:view.current_user" tal:condition="reporter">
-              <td class="label">
+              <td class="label" style="background-color:#edf1eb !important;">
                 <span tal:condition="model/is_provisional" i18n:translate="">Generated by</span>
                 <span tal:condition="not:model/is_provisional" i18n:translate="">Published by</span>
               </td>
