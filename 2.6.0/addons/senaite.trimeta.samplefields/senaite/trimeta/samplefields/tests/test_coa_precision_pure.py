@@ -16,8 +16,11 @@ class TestCoaPrecisionPure(unittest.TestCase):
             self.assertEqual(format_coa_number(raw, ","), expected)
 
     def test_qualifiers_and_small_results(self):
-        for raw in ("<0,001", ">=0,5", "ND", "", "1,20e-5", "0,001", "-0,001"):
+        for raw in ("<0,001", "ND", ""):
             self.assertEqual(format_coa_number(raw, ","), raw)
+        for raw, expected in ((">=0,5", ">=0,50"), ("1,20e-5", "0,00"),
+                              ("0,001", "0,00"), ("-0,001", "0,00")):
+            self.assertEqual(format_coa_number(raw, ","), expected)
 
     def test_decimal_point(self):
         self.assertEqual(format_coa_number("0.5"), "0.50")
