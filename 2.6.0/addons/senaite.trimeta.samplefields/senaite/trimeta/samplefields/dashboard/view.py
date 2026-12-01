@@ -60,6 +60,8 @@ from senaite.trimeta.samplefields.dashboard import columns as cols
 from senaite.trimeta.samplefields.dashboard import filters as flt
 from senaite.trimeta.samplefields.dashboard import sorting
 from senaite.trimeta.samplefields.result_precision import format_measure
+from senaite.trimeta.samplefields.datetime_policy import format_lab_datetime
+from senaite.trimeta.samplefields.patches.datetime_display_patch import request_language
 from senaite.trimeta.samplefields.dashboard.results import fetch_results
 from senaite.trimeta.samplefields.dashboard.results import pick_result
 from senaite.trimeta.samplefields.dashboard.results import sample_ids_in_range
@@ -313,6 +315,9 @@ class DashboardView(ListingView):
             return ""
         if isinstance(value, DateTime):
             try:
+                language = request_language(self.request)
+                if language:
+                    return format_lab_datetime(value, language)
                 return self.to_str_date(value)
             except Exception:
                 return to_text(value.strftime("%Y-%m-%d"))
