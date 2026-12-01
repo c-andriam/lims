@@ -19,6 +19,9 @@ msgstr "Code interne unique attribué à l'échantillon."
 msgid "Item Code"
 msgstr "Code article"
 
+msgid "Sample received by"
+msgstr "Personne ayant réceptionné"
+
 msgid "Select the lab contact who received the sample."
 msgstr "Sélectionner le contact du laboratoire ayant réceptionné l'échantillon."
 
@@ -35,7 +38,7 @@ msgid "Quantity Under Analysis (g)"
 msgstr "Quantité mise sous analyse (g)"
 
 msgid "Technical Sample Weight (g)"
-msgstr "Poids de l'échantillon technique (g)"
+msgstr "Poids de l'Échantillontech (g)"
 
 msgid "Reception Temperature (deg C)"
 msgstr "Température à la réception (°C)"
