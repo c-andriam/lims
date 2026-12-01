@@ -280,6 +280,7 @@ PURE_CASES = [
     ("test_repetitions.py", None),
     ("test_worksheet_precision.py", None),
     ("test_coa_validation.py", None),
+    ("test_coa_publication.py", None),
     ("test_coa_precision_pure.py", None),
     ("test_coa_language.py", None),
     ("test_sample_result_precision.py", None),
