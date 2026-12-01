@@ -167,4 +167,12 @@
       handler=".v1013.upgrade"
       profile="senaite.trimeta.samplefields:default"
       />
+  <genericsetup:upgradeStep
+      title="Trimeta 1013 -> 1014 : recherche code echantillon et provenance"
+      description="Reconstruit l'index de recherche natif des echantillons, sans modifier les donnees."
+      source="1013"
+      destination="1014"
+      handler=".v1014.upgrade"
+      profile="senaite.trimeta.samplefields:default"
+      />
 </configure>
