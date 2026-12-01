@@ -33,7 +33,7 @@ class TestProfileInstallation(TrimetaTestCase):
         """
         setup_tool = self.portal.portal_setup
         version = setup_tool.getLastVersionForProfile(PROFILE)
-        self.assertEqual(version, ("1013",))
+        self.assertEqual(version, ("1014",))
 
     def test_coa_languages_are_registered(self):
         from bika.lims import api
