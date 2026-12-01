@@ -29,7 +29,10 @@ jobs:
       - name: Python syntax
         run: python3 -m compileall -q addons/senaite.trimeta.samplefields
       - name: JavaScript syntax
-        run: find addons/senaite.trimeta.samplefields -name '*.js' -type f -exec node --check {} +
+        run: |
+          while IFS= read -r -d '' path; do
+            node --check "$path"
+          done < <(find addons/senaite.trimeta.samplefields -name '*.js' -type f -print0)
       - name: XML and ZCML syntax
         run: |
           python3 - <<'PY'
