@@ -59,6 +59,7 @@ from senaite.trimeta.samplefields.compat import to_text
 from senaite.trimeta.samplefields.dashboard import columns as cols
 from senaite.trimeta.samplefields.dashboard import filters as flt
 from senaite.trimeta.samplefields.dashboard import sorting
+from senaite.trimeta.samplefields.result_precision import format_measure
 from senaite.trimeta.samplefields.dashboard.results import fetch_results
 from senaite.trimeta.samplefields.dashboard.results import pick_result
 from senaite.trimeta.samplefields.dashboard.results import sample_ids_in_range
@@ -268,7 +269,8 @@ class DashboardView(ListingView):
             for item in items:
                 per_sample = self._results.get(item.get("_trimeta_id"), {})
                 for column_id, kws in column_keywords.items():
-                    item[column_id] = pick_result(per_sample, kws)
+                    item[column_id] = format_measure(pick_result(per_sample, kws),
+                                                     self.context.bika_setup.getResultsDecimalMark())
 
             self.warn_about_empty_columns(keywords)
         except Exception:
@@ -293,7 +295,8 @@ class DashboardView(ListingView):
             for key, attr in cols.get_metadata_map().items():
                 value = (sorting.current_validation_date(obj)
                          if key == "DateVerified" else getattr(obj, attr, ""))
-                item[key] = self.format_value(value)
+                item[key] = (format_measure(value, self.context.bika_setup.getResultsDecimalMark())
+                             if key == 'ReceptionWeight' else self.format_value(value))
         except Exception:
             logger.exception("Ligne %s incomplete", index)
         return item
