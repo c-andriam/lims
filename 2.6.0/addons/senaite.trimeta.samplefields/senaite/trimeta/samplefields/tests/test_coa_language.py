@@ -29,10 +29,11 @@ class TestCoaLanguage(unittest.TestCase):
         self.assertEqual(coa_decimal_mark("en", ","), ".")
         self.assertEqual(coa_decimal_mark("fr", "."), ",")
         self.assertEqual(coa_decimal_mark(None, ","), ",")
-        self.assertEqual(coa_date_format("en"), "%Y-%m-%d %H:%M")
+        self.assertEqual(coa_date_format("en"), "%Y-%m-%d %I:%M %p")
         self.assertEqual(coa_date_format("fr"), "%d/%m/%Y %H:%M")
         self.assertEqual(coa_date_format("en", False), "%Y-%m-%d")
         self.assertEqual(coa_date_format("fr", time_only=True), "%H:%M")
+        self.assertEqual(coa_date_format("en", time_only=True), "%I:%M %p")
 
 
 def test_suite():
