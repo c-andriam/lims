@@ -57,9 +57,9 @@
                      tal:content="identity/name"></div>
                 <div class="lab-title font-weight-bold" tal:condition="not:identity/name"
                      tal:content="python:view.coa_text(u'Laboratory identity not configured', u'Identité du laboratoire non renseignée')"></div>
-                <div class="lab-supervisor" tal:condition="laboratory/Supervisor">
+                <div class="lab-supervisor" tal:define="supervisor laboratory/Supervisor/Fullname|nothing" tal:condition="supervisor">
                   <span tal:content="python:view.coa_text(u'Laboratory supervisor', u'Responsable du laboratoire')"/>:
-                  <div tal:replace="laboratory/Supervisor/Fullname|nothing"/>
+                  <div tal:replace="supervisor"/>
                 </div>
                 <div class="lab-address" tal:condition="identity/header_address">
                   <div tal:repeat="line identity/header_address" tal:content="line"></div>
