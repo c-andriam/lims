@@ -10,6 +10,12 @@ from senaite.trimeta.samplefields.qualitydata.presentation import partition_qual
 class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
     template = ViewPageTemplateFile("templates/sampleheader.pt")
 
+    def get_field_label(self, field, mode="view"):
+        label = super(TrimetaSampleHeaderViewlet, self).get_field_label(field, mode=mode)
+        if field.getName() in ("TechSampleWeight", "Receptionist"):
+            return translate(label, context=self.request)
+        return label
+
     def get_configuration(self):
         config = super(TrimetaSampleHeaderViewlet, self).get_configuration()
         sections = [(sid, translate(title, context=self.request), names)
