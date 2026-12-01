@@ -39,13 +39,13 @@
                     <div class="trimeta-coa-sample-id" tal:content="model/getId"></div>
                   </th>
                   <th class="text-right result" style="background-color:#edf1eb !important;color:#243b2c !important;">
-                    <span i18n:translate="">Result</span>
+                    <span tal:content="python:view.coa_text(u'Result', u'Résultat')"/>
                   </th>
                   <th class="text-left unit" style="background-color:#edf1eb !important;color:#243b2c !important;">
-                    <span i18n:translate="">Unit</span>
+                    <span tal:content="python:view.coa_text(u'Unit', u'Unité')"/>
                   </th>
                   <th class="specs" style="background-color:#edf1eb !important;color:#243b2c !important;">
-                    <span i18n:translate="">Range</span>
+                    <span tal:content="python:view.coa_text(u'Range', u'Intervalle')"/>
                   </th>
                   <th class="outofrange" style="background-color:#edf1eb !important;color:#243b2c !important;">
                     <span tal:content="python:view.coa_text(u'Deviation', u'Écart')"/>
