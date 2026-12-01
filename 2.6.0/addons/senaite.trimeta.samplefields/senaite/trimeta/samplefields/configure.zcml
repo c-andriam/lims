@@ -151,6 +151,16 @@
       factory=".indexers.getWaterActivityOperator"
       />
 
+  <!-- C06 : extension nommee du texte de recherche natif des samples.
+       La forme a deux arguments est prise en charge par core 2.6.0,
+       y compris en reindexation hors requete navigateur. -->
+  <adapter
+      name="trimeta_sample_search"
+      for="bika.lims.interfaces.IAnalysisRequest senaite.core.interfaces.ISampleCatalog"
+      provides="bika.lims.interfaces.IListingSearchableTextProvider"
+      factory=".sample_search.SampleSearchTextProvider"
+      />
+
   <!-- Colonnes Code echantillon / Lot dans les listings -->
   <include package=".listings" />
 
