@@ -38,5 +38,13 @@ class TestCoaResultPrecision(unittest.TestCase):
         self.assertEqual(view.get_coa_result(Model(),wrapper),'NATIVE')
 
 
+    def test_pending_provisional_measure_is_not_a_zero(self):
+        model = Model()
+        model.is_provisional = lambda: True
+        view = CoaValidationMixin()
+        self.assertEqual(view.get_coa_result(model, Wrapper('')), 'En attente')
+        self.assertEqual(view.get_coa_result(model, Wrapper('0')), '0,00')
+
+
 def test_suite():
     return unittest.defaultTestLoader.loadTestsFromTestCase(TestCoaResultPrecision)
