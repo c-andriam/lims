@@ -119,4 +119,28 @@
       layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
       />
 
+  <!-- C11 : memes noms, interfaces et permissions que senaite.core 2.6.0.
+       Seule la couche Trimeta change; les vues natives restent intactes. -->
+  <browser:page
+      for="bika.lims.interfaces.IAnalysisRequest"
+      name="table_lab_analyses"
+      class=".sample_results.TrimetaLabAnalysesTable"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+  <browser:page
+      for="bika.lims.interfaces.IAnalysisRequest"
+      name="table_field_analyses"
+      class=".sample_results.TrimetaFieldAnalysesTable"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+  <browser:page
+      for="bika.lims.interfaces.IAnalysisRequest"
+      name="table_qc_analyses"
+      class=".sample_results.TrimetaQCAnalysesTable"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
 </configure>
