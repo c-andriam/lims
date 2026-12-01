@@ -289,7 +289,7 @@ class ReceptionFieldsExtender(object):
             mode="rw",
             widget=ReferenceWidget(
                 visible=ADD_VISIBLE,
-                label=_(u"Received By"),
+                label=_(u"Sample received by"),
                 description=_(u"Select the lab contact who received "
                                u"the sample."),
                 render_own_label=True,
