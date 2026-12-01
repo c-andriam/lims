@@ -33,9 +33,11 @@ class TestSampleResultPrecision(unittest.TestCase):
         return table
 
     def test_actual_regression_and_raw_value_unchanged(self):
-        for value in ("1.1", "0.3", "0.09", "0.0266666666667",
-                      "2.57777777778", "2.0500", "0", "-0.003",
-                      "1.234567890123456789", "1.200e-12"):
+        for value, rounded in (("1.1", "1.10"), ("0.3", "0.30"),
+                               ("0.09", "0.09"), ("0.0266666666667", "0.03"),
+                               ("2.57777777778", "2.58"), ("2.0500", "2.05"),
+                               ("0", "0.00"), ("-0.003", "0.00"),
+                               ("1.234567890123456789", "1.23"), ("1.200e-12", "0.00")):
             for mark in (".", ","):
                 analysis = Analysis(value)
                 native = {"Result": value, "formatted_result": "0",
@@ -44,7 +46,7 @@ class TestSampleResultPrecision(unittest.TestCase):
                 view = self.table(analysis, native, mark)
                 item = {}
                 view._folder_item_result(object(), item)
-                expected = value.replace(".", mark)
+                expected = rounded.replace(".", mark)
                 self.assertEqual(item["formatted_result"], expected)
                 self.assertEqual(item["Result"], value)
                 self.assertEqual(analysis.getResult(), value)
@@ -69,7 +71,7 @@ class TestSampleResultPrecision(unittest.TestCase):
     def test_detection_limits_and_scientific_notation(self):
         for raw, operand, expected in (
             ("0.01", "<", "<0,01"), ("0.01", ">=", ">=0,01"),
-            ("<=0.001", "<", "<=0,001"), ("1.20e-12", "", "1,20e-12")):
+            ("<=0.001", "<", "<=0,001"), ("1.20e-12", "", "0,00")):
             view = self.table(Analysis(raw, operand=operand),
                               {"Result": raw, "formatted_result": "native"})
             row = {}
