@@ -26,9 +26,9 @@
               • <span tal:content="laboratory/PhysicalAddress/country|nothing">Lab Country</span>
             </div>
             <div>
-              <span i18n:translate="">Phone</span>:
+              <span tal:content="python:view.coa_text(u'Phone', u'Téléphone')"/>:
               <span tal:content="laboratory/Phone|nothing">Lab Phone Number</span>
-              • <span i18n:translate="">Fax</span>:
+              • <span tal:content="python:view.coa_text(u'Fax', u'Fax')"/>:
               <span tal:content="laboratory/Fax|nothing">Lab Fax Number</span>
               • <a href="#" tal:attributes="href string:mailto:${laboratory/EmailAddress|nothing}">
                 <span tal:content="laboratory/EmailAddress|nothing">Lab Email</span>
