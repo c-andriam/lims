@@ -38,6 +38,7 @@ from senaite.impress.interfaces import IReportView
 from zope.interface import implementer
 from zope.i18nmessageid import MessageFactory
 from senaite.trimeta.samplefields.coa.validation import validation_details
+from senaite.trimeta.samplefields.coa.precision import format_coa_number
 from senaite.trimeta.samplefields.compat import to_text
 from senaite.trimeta.samplefields.worksheet.export import worksheet_result
 
@@ -68,7 +69,7 @@ class CoaValidationMixin(object):
         try:
             value = worksheet_result(analysis.instance, None, model.decimal_mark)
             if value is not None:
-                return escape(to_text(value))
+                return escape(format_coa_number(value, model.decimal_mark))
         except Exception:
             logger.exception("Precision du resultat COA indisponible")
         return model.get_formatted_result(analysis)
