@@ -1,10 +1,7 @@
 # -*- coding: utf-8 -*-
 """Logique pure de la Work Sheet, testable sans Zope."""
-import re
 from senaite.trimeta.samplefields.compat import to_text
-
-NUMERIC_RESULT = re.compile(
-    r"^([<>]=?)?\s*([+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?)$")
+from senaite.trimeta.samplefields.result_precision import NUMERIC_RESULT, format_measure
 
 
 def stored_numeric_result(value, operand="", decimalmark="."):
@@ -26,7 +23,7 @@ def worksheet_result(analysis, fallback, decimalmark="."):
         return fallback
     value = stored_numeric_result(analysis.getResult(),
                                   analysis.getDetectionLimitOperand(), decimalmark)
-    return fallback if value is None else value
+    return fallback if value is None else format_measure(value, decimalmark)
 
 
 def format_due_date(due_date, localize):
