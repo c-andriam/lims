@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import unittest
-from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark, coa_date
+from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark, coa_date_format
 
 
 class TestCoaLanguage(unittest.TestCase):
@@ -29,9 +29,10 @@ class TestCoaLanguage(unittest.TestCase):
         self.assertEqual(coa_decimal_mark("en", ","), ".")
         self.assertEqual(coa_decimal_mark("fr", "."), ",")
         self.assertEqual(coa_decimal_mark(None, ","), ",")
-        self.assertEqual(coa_date("01/12/2026 16:52", "en"), "2026-12-01 16:52")
-        self.assertEqual(coa_date("01/12/2026 16:52", "fr"), "01/12/2026 16:52")
-        self.assertEqual(coa_date("", "en"), "")
+        self.assertEqual(coa_date_format("en"), "%Y-%m-%d %H:%M")
+        self.assertEqual(coa_date_format("fr"), "%d/%m/%Y %H:%M")
+        self.assertEqual(coa_date_format("en", False), "%Y-%m-%d")
+        self.assertEqual(coa_date_format("fr", time_only=True), "%H:%M")
 
 
 def test_suite():
