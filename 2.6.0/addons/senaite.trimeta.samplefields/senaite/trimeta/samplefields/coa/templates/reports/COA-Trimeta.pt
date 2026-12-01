@@ -42,38 +42,101 @@
   <!-- REPORT CSS -->
   <tal:t replace="structure python:view.render_css(context, **options)" />
 
-  <!-- MISE EN PAGE DU COA
-
-       La feuille de style ci-dessus pose "div.row { page-break-inside:
-       avoid }" pour TOUTES les sections. Nos tableaux sont longs: une
-       section qui ne tenait pas dans la place restante basculait entiere
-       a la page suivante, laissant un grand blanc au milieu du rapport.
-
-       Regle posee APRES, et plus specifique, donc prioritaire: nos
-       sections peuvent se couper et remplissent la page. Les titres
-       restent solidaires de ce qui les suit (page-break-after: avoid de
-       la feuille de style), et une ligne de tableau n'est jamais coupee
-       en deux. Seules les sections du COA sont concernees. -->
+  <!-- Styles propres au corps du COA. Aucun changement de l'en-tete natif. -->
   <style type="text/css">
-   .report div.row.section-summary,
-   .report div.row.section-sample-information,
-   .report div.row.section-organoleptic,
-   .report div.row.section-results,
-   .report div.row.section-resultsinterpretation,
-   .report div.row.section-remarks,
-   .report div.row.section-signatures,
-   .report div.row.section-discreeter {
-     page-break-inside: auto;
-   }
-   /* Une ligne de tableau n'est jamais coupee en deux */
-   .report div.row tr {
-     page-break-inside: avoid;
-   }
-   /* Un titre ne reste jamais seul en bas de page */
-   .report div.row h1,
-   .report div.row h2 {
-     page-break-after: avoid;
-   }
+    .report .trimeta-coa-body {
+      color: #24312b;
+      page-break-inside: auto !important;
+      margin-top: 12px;
+    }
+    .report .trimeta-coa-body h1,
+    .report .trimeta-coa-body h2 {
+      font-size: 16px;
+      line-height: 1.25;
+      font-weight: 600;
+      color: #344b39;
+      border-bottom: 1px solid #899b80;
+      padding: 4px 0 6px;
+      margin: 0 0 8px;
+      page-break-after: avoid;
+    }
+    .report .trimeta-coa-body table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 11px;
+      margin-bottom: 8px;
+      page-break-inside: auto;
+    }
+    .report .trimeta-coa-body table td,
+    .report .trimeta-coa-body table th {
+      border: 1px solid #d6ddd4;
+      padding: 5px 7px;
+      vertical-align: top;
+      white-space: normal;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    .report .trimeta-coa-body table td.label {
+      width: 39%;
+      font-weight: 600;
+      background-color: #edf1eb;
+      color: #24312b;
+    }
+    .report .trimeta-coa-body table thead {
+      display: table-header-group;
+    }
+    .report .trimeta-coa-body table tfoot {
+      display: table-row-group;
+    }
+    .report .trimeta-coa-body table thead th {
+      background-color: #52694d;
+      color: #fff;
+      font-weight: 600;
+      border-color: #52694d;
+    }
+    .report .trimeta-coa-body table tbody tr:nth-child(even) td:not(.label) {
+      background-color: #f5f7f4;
+    }
+    .report .trimeta-coa-body table tr {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .report .trimeta-coa-body .result {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .report .trimeta-coa-body .trimeta-coa-identity {
+      font-size: 10px;
+      color: #52694d;
+      margin-bottom: 4px;
+    }
+    .report .trimeta-coa-body .trimeta-coa-provisional {
+      font-size: 11px;
+      font-weight: 600;
+      color: #704814;
+      border: 1px solid #b79b72;
+      padding: 6px;
+      margin: 6px 0;
+      page-break-after: avoid;
+    }
+    .report .trimeta-coa-body .trimeta-coa-signature {
+      max-width: 100%;
+      max-height: 75px;
+      width: auto;
+      height: auto;
+    }
+    /* Les blocs courts restent ensemble si le moteur PDF le permet.
+       Les tableaux longs et les remarques continuent sur plusieurs pages. */
+    .report .trimeta-coa-body.section-sample-information,
+    .report .trimeta-coa-body.section-organoleptic {
+      page-break-inside: avoid !important;
+    }
+    .report div.row.section-resultsinterpretation,
+    .report div.row.section-remarks,
+    .report div.row.section-discreeter {
+      page-break-inside: auto;
+    }
   </style>
 
   <!-- REPORT HEADER
@@ -93,7 +156,7 @@
   <tal:t define="client model/Client;
                  validation python:view.get_coa_validation(model);
                  reporter python:view.current_user;">
-    <div class="row section-summary no-gutters">
+    <div class="row section-summary no-gutters trimeta-coa-body">
       <div class="w-100">
 
         <!-- Barcode -->
@@ -108,10 +171,11 @@
         </div>
 
         <h1 i18n:translate="">Summary</h1>
+        <div class="trimeta-coa-provisional" tal:condition="model/is_provisional">Rapport provisoire — non définitif</div>
 
         <table class="table table-sm table-condensed">
           <tr>
-            <td style="width:20%" class="label" i18n:translate="">Sample ID</td>
+            <td class="label" style="width:39%" i18n:translate="">Sample ID</td>
             <td>
               <a tal:content="model/getId"
                  tal:attributes="href model/absolute_url;">
@@ -135,19 +199,19 @@
           </tr>
           <tr>
             <td class="label" i18n:translate="">Specification</td>
-            <td tal:content="model/Specification/contextual_title|nothing"></td>
+            <td tal:content="model/Specification/contextual_title|string:—"></td>
           </tr>
           <tr>
             <td class="label" i18n:translate="">Date Received</td>
-            <td tal:content="python:view.to_localized_time(model.DateReceived)"></td>
+            <td tal:content="python:view.to_localized_time(model.DateReceived) if model.DateReceived else u'—'"></td>
           </tr>
           <tr>
             <td class="label" i18n:translate="">Beginning of analysis</td>
-            <td tal:content="python:view.to_localized_time(model.AnalysisStart)"></td>
+            <td tal:content="python:view.to_localized_time(model.AnalysisStart) if model.AnalysisStart else u'—'"></td>
           </tr>
           <tr>
             <td class="label" i18n:translate="">End of analysis</td>
-            <td tal:content="python:view.to_localized_time(model.AnalysisEnd)"></td>
+            <td tal:content="python:view.to_localized_time(model.AnalysisEnd) if model.AnalysisEnd else u'—'"></td>
           </tr>
           <tr>
             <td class="label" i18n:translate="">Date Validated</td>
@@ -187,8 +251,8 @@
             <td tal:content="python:reporter.get('fullname') or reporter.get('username')"></td>
           </tr>
           <tr>
-            <td class="label" i18n:translate="">Sample weight</td>
-            <td tal:content="model/ReceptionWeight|nothing"></td>
+            <td class="label"><span i18n:translate="">Sample weight</span> (g)</td>
+            <td tal:define="value model/ReceptionWeight|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
         </table>
 
@@ -202,21 +266,21 @@
          avoid }". Un bloc unique portant les trois tableaux ne tenait plus
          dans la place restante et basculait entier a la page suivante, en
          laissant la premiere page presque vide. -->
-    <div class="row section-sample-information no-gutters">
+    <div class="row section-sample-information no-gutters trimeta-coa-body">
       <div class="w-100">
         <h2 i18n:translate="">Sample information</h2>
         <table class="table table-sm table-condensed">
           <tr>
-            <td style="width:20%" class="label" i18n:translate="">Reception temperature</td>
-            <td tal:content="model/ReceptionTemperature|nothing"></td>
+            <td class="label" style="width:39%"><span i18n:translate="">Reception temperature</span> (°C)</td>
+            <td tal:define="value model/ReceptionTemperature|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr>
             <td class="label" i18n:translate="">Designation</td>
-            <td tal:content="model/Designation|nothing"></td>
+            <td tal:define="value model/Designation|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr>
             <td class="label" i18n:translate="">Lot</td>
-            <td tal:content="model/ClientSampleID|nothing"></td>
+            <td tal:define="value model/ClientSampleID|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
           <tr>
             <td class="label" i18n:translate="">Client</td>
@@ -231,21 +295,23 @@
     </div>
 
     <!-- ORGANOLEPTIC ANALYSIS -->
-    <div class="row section-organoleptic no-gutters">
+    <div class="row section-organoleptic no-gutters trimeta-coa-body"
+         tal:define="texture model/Texture|nothing; color model/Color|nothing; aroma model/Aroma|nothing"
+         tal:condition="python:texture or color or aroma">
       <div class="w-100">
         <h2 i18n:translate="">Organoleptic analysis</h2>
         <table class="table table-sm table-condensed">
-          <tr>
-            <td style="width:20%" class="label" i18n:translate="">Texture</td>
-            <td tal:content="model/Texture|nothing"></td>
+          <tr tal:condition="texture">
+            <td class="label" style="width:39%" i18n:translate="">Texture</td>
+            <td tal:define="value model/Texture|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
-          <tr>
+          <tr tal:condition="color">
             <td class="label" i18n:translate="">Color</td>
-            <td tal:content="model/Color|nothing"></td>
+            <td tal:define="value model/Color|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
-          <tr>
+          <tr tal:condition="aroma">
             <td class="label" i18n:translate="">Aroma</td>
-            <td tal:content="model/Aroma|nothing"></td>
+            <td tal:define="value model/Aroma|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>
           </tr>
         </table>
       </div>
@@ -268,40 +334,32 @@
        l'adresse e-mail de "Published by") -->
   <tal:t define="collection view/collection;
                  managers python:view.uniquify_items(reduce(lambda a1, a2: a1+a2, map(lambda m: m.managers, collection)))">
-    <div class="row section-signatures no-gutters">
+    <div class="row section-signatures no-gutters trimeta-coa-body">
       <div class="w-100">
         <h1 i18n:translate="">Responsibles</h1>
         <table class="table table-sm table-condensed">
-          <tr>
-            <tal:manager repeat="manager managers">
-              <td style="border:none">
-                <div>
-                  <img tal:condition="manager/Signature"
-                       tal:attributes="src string:${manager/absolute_url}/Signature" style="height:75px"/>
-                </div>
-                <div class="font-weight-bold">
-                  <span tal:content="manager/Salutation"></span>
-                  <span tal:condition="manager/Salutation">&nbsp;</span>
-                  <span tal:content="manager/Fullname"></span>
-                </div>
-                <div>
-                  <span tal:content="manager/JobTitle"></span>
-                </div>
-                <div>
-                  <span tal:content="manager/DefaultDepartment/title|nothing"></span>
-                </div>
+          <tbody>
+            <tr tal:repeat="manager managers">
+              <td class="label" style="width:39%">
+                <span tal:content="manager/Salutation"></span>
+                <span tal:condition="manager/Salutation"> </span>
+                <span tal:content="manager/Fullname"></span>
               </td>
-            </tal:manager>
-            <tal:reporter define="reporter python:view.current_user" condition="reporter">
-              <td style="border:none">
-                <div class="label">
-                  <span tal:condition="model/is_provisional" i18n:translate="">Generated by</span>
-                  <span tal:condition="not:model/is_provisional" i18n:translate="">Published by</span>
-                </div>
-                <div tal:content="python:reporter.get('fullname') or reporter.get('username')"></div>
+              <td>
+                <div tal:content="manager/JobTitle"></div>
+                <div tal:content="manager/DefaultDepartment/title|nothing"></div>
+                <img class="trimeta-coa-signature" tal:condition="manager/Signature"
+                     tal:attributes="src string:${manager/absolute_url}/Signature" />
               </td>
-            </tal:reporter>
-          </tr>
+            </tr>
+            <tr tal:define="reporter python:view.current_user" tal:condition="reporter">
+              <td class="label">
+                <span tal:condition="model/is_provisional" i18n:translate="">Generated by</span>
+                <span tal:condition="not:model/is_provisional" i18n:translate="">Published by</span>
+              </td>
+              <td tal:content="python:reporter.get('fullname') or reporter.get('username')"></td>
+            </tr>
+          </tbody>
         </table>
       </div>
     </div>
