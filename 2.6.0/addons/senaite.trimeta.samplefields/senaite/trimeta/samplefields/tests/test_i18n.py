@@ -66,6 +66,20 @@ class TestParsePo(unittest.TestCase):
         self.assertEqual(to_text(catalog.gettext(u"Save")), u"Enregistrer")
 
 
+class TestReceptionLabels(unittest.TestCase):
+    def test_french_labels_compile_and_translate(self):
+        path = os.path.join(i18n.LOCALES_DIR, "fr", "LC_MESSAGES",
+                            "senaite.trimeta.samplefields.po")
+        with io.open(path, encoding="utf-8") as source:
+            messages = i18n.parse_po(source.read())
+        catalog = gettext.GNUTranslations(io.BytesIO(i18n.build_mo(messages)))
+        for msgid, expected in (
+                (u"Technical Sample Weight (g)", u"Poids de l'Échantillontech (g)"),
+                (u"Sample received by", u"Personne ayant réceptionné")):
+            self.assertEqual(messages[msgid], expected)
+            self.assertEqual(to_text(catalog.gettext(msgid)), expected)
+
+
 class TestShippedCatalogs(unittest.TestCase):
     """Chaque .mo livre doit correspondre a son .po.
 
@@ -126,6 +140,6 @@ class TestShippedCatalogs(unittest.TestCase):
 def test_suite():
     suite = unittest.TestSuite()
     loader = unittest.TestLoader()
-    for case in (TestPrioritizeCatalogs, TestParsePo, TestShippedCatalogs):
+    for case in (TestPrioritizeCatalogs, TestParsePo, TestReceptionLabels, TestShippedCatalogs):
         suite.addTest(loader.loadTestsFromTestCase(case))
     return suite
