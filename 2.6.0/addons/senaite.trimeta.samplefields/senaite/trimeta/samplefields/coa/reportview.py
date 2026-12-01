@@ -47,6 +47,7 @@ from senaite.trimeta.samplefields.worksheet.export import worksheet_result
 HEADER_TEMPLATE = ViewPageTemplateFile("templates/header.pt")
 COA_RESULTS_TEMPLATE = ViewPageTemplateFile("templates/results.pt")
 COA_BODY_TEMPLATE = ViewPageTemplateFile("templates/coa_body.pt")
+COA_HEADER_TEMPLATE = ViewPageTemplateFile("templates/coa_header.pt")
 COA_INFO_TEMPLATE = ViewPageTemplateFile("templates/coa_info.pt")
 COA_FOOTER_TEMPLATE = ViewPageTemplateFile("templates/coa_footer.pt")
 COA_DISCREETER_TEMPLATE = ViewPageTemplateFile("templates/coa_discreeter.pt")
@@ -78,6 +79,7 @@ class CoaValidationMixin(object):
 
     COA_RESULTS_TEMPLATE = COA_RESULTS_TEMPLATE
     COA_BODY_TEMPLATE = COA_BODY_TEMPLATE
+    COA_HEADER_TEMPLATE = COA_HEADER_TEMPLATE
     COA_INFO_TEMPLATE = COA_INFO_TEMPLATE
     COA_FOOTER_TEMPLATE = COA_FOOTER_TEMPLATE
     COA_DISCREETER_TEMPLATE = COA_DISCREETER_TEMPLATE
@@ -106,6 +108,11 @@ class CoaValidationMixin(object):
             return u'—'
         text = to_text(value)
         return text.replace('.', ',') if self._coa_language == 'fr' else text.replace(',', '.')
+
+    def render_header(self, context, **options):
+        if self._coa_language:
+            return self.COA_HEADER_TEMPLATE(context, **options)
+        return super(CoaValidationMixin, self).render_header(context, **options)
 
     def render_info(self, context, **options):
         if self._coa_language:
