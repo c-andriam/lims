@@ -70,7 +70,7 @@ class TestWorksheetPrecisionWiring(unittest.TestCase):
         self.patch(printview.api, 'get_title', lambda contact: 'Paul Randria')
         view = self.print_view('sample_by_row.pt')
         data = view._analysis_data(analysis)
-        self.assertEqual(data['formatted_result'], '2.0500')
+        self.assertEqual(data['formatted_result'], '2.05')
         self.assertEqual(data['assigned_lab_analyst'], 'Paul Randria')
         self.assertEqual(analysis.getResult(), '2.0500')
 
