@@ -26,6 +26,22 @@ def worksheet_result(analysis, fallback, decimalmark="."):
     return fallback if value is None else format_measure(value, decimalmark)
 
 
+def present_calculated_result(item):
+    """Le composant CalculatedField natif affiche Result, pas formatted_result.
+
+    Uniquement dans le DTO final, apres les controles natifs. Ce composant
+    est desactive et ne declenche pas la file de sauvegarde des saisies.
+    Les champs manuels gardent la mesure brute pour l'edition.
+    """
+    if (item.get("calculation") and "Result" in item.get("allow_edit", ())
+            and item.get("result_type") == "numeric"
+            and not item.get("choices", {}).get("Result")
+            and item.get("Result") not in (None, "")
+            and item.get("formatted_result") not in (None, "")):
+        item["Result"] = item["formatted_result"]
+    return item
+
+
 def format_due_date(due_date, localize):
     """Echeance localisee, ou chaine vide si l'analyse n'en a pas."""
     if not due_date:
