@@ -37,7 +37,7 @@ from senaite.impress.interfaces import IMultiReportView
 from senaite.impress.interfaces import IReportView
 from zope.interface import implementer
 from zope.i18n.interfaces import IUserPreferredLanguages
-from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark
+from senaite.trimeta.samplefields.coa.language import coa_term, coa_decimal_mark, coa_date
 from zope.i18nmessageid import MessageFactory
 from senaite.trimeta.samplefields.coa.validation import validation_details
 from senaite.trimeta.samplefields.coa.precision import format_coa_number
@@ -102,6 +102,10 @@ class CoaValidationMixin(object):
 
     def coa_term(self, value):
         return coa_term(value, self._coa_language)
+
+    def to_localized_time(self, date, **options):
+        value = super(CoaValidationMixin, self).to_localized_time(date, **options)
+        return coa_date(value, self._coa_language) if self._coa_language else value
 
     def coa_measure(self, value):
         if value is None or value == '':
