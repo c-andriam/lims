@@ -10,13 +10,17 @@ import logging
 from bika.lims.browser.analysisrequest.tables import LabAnalysesTable
 from bika.lims.browser.analysisrequest.tables import FieldAnalysesTable
 from bika.lims.browser.analysisrequest.tables import QCAnalysesTable
-from senaite.trimeta.samplefields.worksheet.export import worksheet_result
+from senaite.trimeta.samplefields.worksheet.export import worksheet_result, present_calculated_result
 
 logger = logging.getLogger("senaite.trimeta.samplefields")
 
 
 class SampleResultPrecisionMixin(object):
     """Ne touche jamais a Result, aux donnees ni aux droits natifs."""
+
+    def folderitem(self, obj, item, index):
+        item = super(SampleResultPrecisionMixin, self).folderitem(obj, item, index)
+        return present_calculated_result(item)
 
     def _folder_item_result(self, analysis_brain, item):
         super(SampleResultPrecisionMixin, self)._folder_item_result(
