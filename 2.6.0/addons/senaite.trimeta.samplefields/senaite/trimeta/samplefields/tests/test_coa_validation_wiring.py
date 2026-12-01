@@ -43,6 +43,37 @@ class TestCoaValidationWiring(unittest.TestCase):
         self.assertEqual(data['fullname'], '')
         self.assertIsNone(data['date'])
 
+    def test_validation_and_publication_use_one_history_read(self):
+        calls = []
+        def history(sample):
+            calls.append(sample)
+            return [{"action": "publish", "actor": "publisher", "time": 4},
+                    {"action": "verify", "actor": "validator", "time": 3}]
+        self.patch("get_review_history", history)
+        data = reportview.CoaValidationMixin().get_coa_traceability(Model())
+        self.assertEqual(calls, [Model.instance])
+        self.assertEqual(data["validation"]["actor"], "validator")
+        self.assertEqual(data["validation"]["date"], 3)
+        self.assertEqual(data["publication"]["actor"], "publisher")
+        self.assertEqual(data["publication"]["date"], 4)
+
+    def test_unpublished_verified_sample_has_no_publisher(self):
+        self.patch("get_review_status", lambda sample: "verified")
+        data = reportview.CoaValidationMixin().get_coa_traceability(Model())
+        self.assertTrue(data["validation"]["verified"])
+        self.assertEqual(data["publication"]["status"], "unpublished")
+        self.assertIsNone(data["publication"]["date"])
+
+    def test_history_failure_never_substitutes_current_user(self):
+        def broken(sample):
+            raise RuntimeError("test history unavailable")
+        self.patch("get_review_history", broken)
+        self.patch("get_user", lambda actor: self.fail("Unexpected actor resolution"))
+        data = reportview.CoaValidationMixin().get_coa_traceability(Model())
+        self.assertEqual(data["publication"]["status"], "published")
+        self.assertEqual(data["publication"]["fullname"], "")
+        self.assertIsNone(data["publication"]["date"])
+
     def test_single_and_multi_controllers_have_the_validation_helper(self):
         self.assertTrue(issubclass(reportview.TrimetaSingleReportView, reportview.CoaValidationMixin))
         self.assertTrue(issubclass(reportview.TrimetaMultiReportView, reportview.CoaValidationMixin))
