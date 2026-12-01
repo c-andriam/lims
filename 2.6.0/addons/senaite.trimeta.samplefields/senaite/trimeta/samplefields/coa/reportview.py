@@ -67,6 +67,10 @@ class CoaValidationMixin(object):
 
     def get_coa_result(self, model, analysis):
         try:
+            # Ne jamais inventer un resultat nul pour une mesure non saisie.
+            raw = analysis.instance.getResult()
+            if not to_text(raw).strip() and getattr(model, 'is_provisional', lambda: False)():
+                return u"En attente"
             value = worksheet_result(analysis.instance, None, model.decimal_mark)
             if value is not None:
                 return escape(format_coa_number(value, model.decimal_mark))
