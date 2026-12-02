@@ -104,5 +104,16 @@ class TestQualityPresentation(unittest.TestCase):
         self.assertEqual(len(self.flatten(self.partition())), 41)
 
 
+    def test_sample_header_labels_are_not_truncated(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with io.open(os.path.join(root, "browser", "templates", "sampleheader.pt"),
+                     encoding="utf-8") as source:
+            template = source.read()
+        self.assertNotIn("text-truncate", template)
+        self.assertEqual(template.count('trimeta-wrap-label"'), 2)
+        self.assertIn("white-space: normal; overflow: visible; text-overflow: clip", template)
+        self.assertIn(".trimeta-qa-label > span", template)
+
+
 def test_suite():
     return unittest.defaultTestLoader.loadTestsFromTestCase(TestQualityPresentation)
