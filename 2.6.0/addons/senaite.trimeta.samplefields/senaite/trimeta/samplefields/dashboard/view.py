@@ -59,7 +59,7 @@ from senaite.trimeta.samplefields.compat import to_text
 from senaite.trimeta.samplefields.dashboard import columns as cols
 from senaite.trimeta.samplefields.dashboard import filters as flt
 from senaite.trimeta.samplefields.dashboard import sorting
-from senaite.trimeta.samplefields.result_precision import format_measure
+from senaite.trimeta.samplefields.result_precision import format_measure, request_decimal_mark
 from senaite.trimeta.samplefields.datetime_policy import format_lab_datetime
 from senaite.trimeta.samplefields.patches.datetime_display_patch import request_language
 from senaite.trimeta.samplefields.dashboard.results import fetch_results
@@ -88,7 +88,7 @@ class DashboardView(ListingView):
     def __init__(self, context, request):
         super(DashboardView, self).__init__(context, request)
 
-        self.dmk = api.get_setup().getResultsDecimalMark()
+        self.dmk = request_decimal_mark(request, api.get_setup().getResultsDecimalMark())
         self.catalog = SAMPLE_CATALOG
         self.contentFilter = {
             "isRootAncestor": True,      # pas les partitions
