@@ -164,8 +164,13 @@
     .report div.row.section-discreeter {
       page-break-inside: auto;
     }
-      @page {
+    /* Le pied fixe garde le trait sur toute la largeur, mais ses
+       coordonnees sont limitees a 74%. La pagination a sa propre zone. */
+    @page {
       @bottom-right {
+        width: 24%;
+        text-align: right;
+        white-space: nowrap;
         content: "Page " counter(page) " <tal:t replace="python:view.coa_text(u'of', u'sur')"/> " counter(pages);
       }
     }

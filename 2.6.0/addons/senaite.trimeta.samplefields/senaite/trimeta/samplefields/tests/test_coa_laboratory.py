@@ -16,13 +16,13 @@ class TestLaboratoryIdentity(unittest.TestCase):
     def test_official_name_is_not_translated_or_replaced(self):
         data = laboratory_identity(name=u"  Laboratoire d’Analyses — TEST  ")
         self.assertEqual(data["name"], u"Laboratoire d’Analyses — TEST")
-        self.assertEqual(footer_lines(data, "Phone", "Fax"), [data["name"]])
+        self.assertEqual(footer_lines(data, "Phone", "Fax"), [])
 
     def test_separate_addresses(self):
         postal = {"address": "Postal", "zip": "001", "city": "City"}
         physical = {"address": "Physical", "country": "Country"}
         data = laboratory_identity(postal=postal, physical=physical)
-        self.assertEqual(data["header_address"], ["Postal", "001 City"])
+        self.assertEqual(data["header_address"], ["Physical", "Country"])
         self.assertEqual(data["footer_address"], ["Physical", "Country"])
         self.assertEqual(postal["address"], "Postal")
 
@@ -39,9 +39,25 @@ class TestLaboratoryIdentity(unittest.TestCase):
         self.assertEqual(footer_lines(data, "Phone", "Fax"),
                          [u"Phone : 123 • lab@example.invalid"])
 
-    def test_fax_only(self):
+    def test_fax_only_is_hidden(self):
         self.assertEqual(footer_lines(laboratory_identity(fax="456"), "Phone", "Fax"),
-                         ["Fax : 456"])
+                         [])
+
+    def test_compact_physical_address_preserves_components(self):
+        data = laboratory_identity(
+            name="Official Lab", postal={"address": "Postal"},
+            physical={"address": "Street", "zip": "001", "city": "City",
+                      "district": "District", "state": "State", "country": "Country"},
+            phone="123", fax="456", website="https://example.invalid")
+        self.assertEqual(data["header_address"],
+                         ["Street", "001 City, District, State, Country"])
+        self.assertEqual(footer_lines(data, "Phone", "Fax"),
+                         ["Phone : 123", "https://example.invalid"])
+
+    def test_compact_postal_fallback(self):
+        data = laboratory_identity(postal={"address": "Postal", "zip": "001",
+                                          "city": "City", "country": "Country"})
+        self.assertEqual(data["header_address"], ["Postal", "001 City, Country"])
 
     def test_all_contact_combinations(self):
         import itertools
@@ -52,11 +68,15 @@ class TestLaboratoryIdentity(unittest.TestCase):
                     [("phone", "123"), ("fax", "456"), ("email", "lab@example.invalid"),
                      ("website", "https://example.invalid")], mask)))
             lines = footer_lines(data, "Phone", "Fax")
-            self.assertEqual(len(lines), int(any(mask)))
-            if lines:
-                self.assertEqual(lines[0].count(u" • "), sum(mask) - 1)
-                self.assertFalse(lines[0].startswith(u"•"))
-                self.assertFalse(lines[0].endswith(u"•"))
+            expected = []
+            contact = u" • ".join(value for enabled, value in (
+                (mask[0], u"Phone : 123"),
+                (mask[2], u"lab@example.invalid")) if enabled)
+            if contact:
+                expected.append(contact)
+            if mask[3]:
+                expected.append(u"https://example.invalid")
+            self.assertEqual(lines, expected)
 
     def test_website_links_only_for_http_https(self):
         self.assertEqual(website_href("https://example.invalid"), "https://example.invalid")
@@ -73,6 +93,28 @@ class TestLaboratoryIdentity(unittest.TestCase):
             official = u"Laboratoire d’Analyses — TEST"
             self.assertIn(official, reproduction_notice(laboratory_identity(official), lang))
         self.assertIn(u"partiellement", reproduction_notice(laboratory_identity(), "fr"))
+
+    def test_coa_header_and_footer_layout(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        def read(name):
+            with io.open(os.path.join(root, "coa", "templates", name),
+                         encoding="utf-8") as source:
+                return source.read()
+        info = read("coa_info.pt")
+        self.assertIn("identity/header_address", info)
+        self.assertIn("identity/name", info)
+        self.assertIn("contact/EmailAddress", info)
+        self.assertIn("qrcode", info)
+        self.assertNotIn("lab-supervisor", info)
+        self.assertNotIn("lab-url", info)
+        footer = read("coa_footer.pt")
+        self.assertEqual(footer.count("width:74%"), 2)
+        self.assertIn("table-layout:fixed", footer)
+        self.assertIn("word-wrap:break-word", footer)
+        body = read("coa_body.pt")
+        self.assertIn("@bottom-right", body)
+        self.assertIn("width: 24%", body)
+        self.assertIn("counter(pages)", body)
 
     def test_coa_layout_and_identity_wiring(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

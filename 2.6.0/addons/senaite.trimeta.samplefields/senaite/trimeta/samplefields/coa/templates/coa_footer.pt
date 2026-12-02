@@ -5,7 +5,9 @@
     <div class="row section-footer no-gutters">
       <!-- Footer Line -->
       <div id="footer-line"></div>
-      <div tal:replace="structure footer"/>
+      <div class="trimeta-footer-contact" style="width:74%;word-wrap:break-word;">
+        <div tal:replace="structure footer"/>
+      </div>
     </div>
   </tal:render>
 
@@ -14,10 +16,11 @@
               define="lines python:view.coa_laboratory_footer_lines()">
     <div class="row section-footer no-gutters" tal:condition="lines">
       <div id="footer-line"></div>
-      <table class="w-100">
-        <tr><td>
+      <!-- The page counter occupies the right-hand 24% of the page. -->
+      <table class="trimeta-footer-contact" style="width:74%;table-layout:fixed;margin:0;">
+        <tr><td style="padding:0;vertical-align:top;">
           <div tal:repeat="line lines" tal:content="line"
-               style="white-space:normal;word-wrap:break-word;"></div>
+               style="white-space:normal;word-wrap:break-word;overflow-wrap:break-word;"></div>
         </td></tr>
       </table>
     </div>

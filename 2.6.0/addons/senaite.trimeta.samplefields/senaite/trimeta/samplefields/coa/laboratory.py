@@ -26,6 +26,16 @@ def address_lines(address):
     ) if part]
 
 
+def compact_address_lines(address):
+    """Adresse physique sur deux lignes, sans supprimer de composante."""
+    address = address or {}
+    street = clean(address.get("address"))
+    locality = joined((joined((address.get("zip"), address.get("city")), u" "),
+                       address.get("district"), address.get("state"),
+                       address.get("country")), u", ")
+    return [part for part in (street, locality) if part]
+
+
 def website_href(value):
     """Only explicitly configured HTTP(S) links; other text stays plain."""
     value = clean(value)
@@ -51,7 +61,8 @@ def laboratory_identity(name=None, postal=None, physical=None, phone=None,
     physical_lines = address_lines(physical)
     return {
         "name": name,
-        "header_address": postal_lines or physical_lines,
+        "header_address": (compact_address_lines(physical)
+                           or compact_address_lines(postal)),
         "footer_address": physical_lines or postal_lines,
         "phone": clean(phone),
         "fax": clean(fax),
@@ -62,14 +73,15 @@ def laboratory_identity(name=None, postal=None, physical=None, phone=None,
 
 
 def footer_lines(identity, phone_label, fax_label):
-    """Aucun separateur orphelin et aucun libelle sans valeur."""
-    address = joined([identity["name"]] + identity["footer_address"])
+    """Coordonnees publiques utiles; identite et adresse dans l'en-tete.
+
+    Le parametre fax_label est conserve pour la compatibilite des appelants.
+    """
     contact = joined([
         u"{} : {}".format(phone_label, identity["phone"]) if identity["phone"] else "",
-        u"{} : {}".format(fax_label, identity["fax"]) if identity["fax"] else "",
-        identity["email"], identity["website"],
+        identity["email"],
     ])
-    return [line for line in (address, contact) if line]
+    return [line for line in (contact, identity["website"]) if line]
 
 
 def reproduction_notice(identity, language):
