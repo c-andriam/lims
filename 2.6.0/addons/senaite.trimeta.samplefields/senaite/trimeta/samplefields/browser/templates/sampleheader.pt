@@ -75,7 +75,7 @@
                                            label python:fieldinfo.get('label');
                                            description python:fieldinfo.get('description');
                                            required python:fieldinfo.get('required');">
-                  <td class="bg-light text-truncate"
+                  <td class="bg-light sampleheader-table-label trimeta-wrap-label"
                       style="width:200px;max-width:200px;">
                     <!-- Widget Label -->
                     <span tal:attributes="title description"
@@ -129,7 +129,7 @@
                                            label python:fieldinfo.get('label');
                                            description python:fieldinfo.get('description');
                                            required python:fieldinfo.get('required');">
-                  <td class="sampleheader-table-label bg-light text-truncate"
+                  <td class="sampleheader-table-label bg-light trimeta-wrap-label"
                       style="width:200px;max-width:200px;">
                     <!-- Widget Label -->
                     <span tal:attributes="title description"
@@ -285,6 +285,16 @@
      /* TODO: Check why this margin is defined in the loader.scss => reduce gap */
      article#content header { margin-bottom: 0; }
      form[name="sampleheader_form"] div.field { margin-bottom: 0; }
+     /* Les libelles complets doivent rester visibles, sans survol. */
+     #senaite-sampleheader .trimeta-wrap-label,
+     #senaite-sampleheader .trimeta-qa-label {
+       white-space: normal; overflow: visible; text-overflow: clip;
+       overflow-wrap: break-word; word-wrap: break-word; vertical-align: middle;
+     }
+     #senaite-sampleheader .trimeta-wrap-label > span,
+     #senaite-sampleheader .trimeta-qa-label > span {
+       white-space: normal; overflow-wrap: break-word; word-wrap: break-word;
+     }
      /* Quality assurance: do not hide, move or disable native inputs. */
      #senaite-sampleheader .trimeta-qa { margin: 1.4rem 0 1rem; }
      #senaite-sampleheader .trimeta-qa-heading { font-size: 1.35rem; }
@@ -294,7 +304,6 @@
      #senaite-sampleheader .trimeta-qa-table { width: 100%; min-width: 960px; table-layout: fixed; }
      #senaite-sampleheader .trimeta-qa-label-column { width: 12%; }
      #senaite-sampleheader .trimeta-qa-field-column { width: 21.333333%; }
-     #senaite-sampleheader .trimeta-qa-label { white-space: normal; overflow-wrap: anywhere; vertical-align: middle; }
      #senaite-sampleheader .trimeta-qa-table .col-auto { max-width: 100%; }
      #senaite-sampleheader .trimeta-qa-table input,
      #senaite-sampleheader .trimeta-qa-table textarea,
