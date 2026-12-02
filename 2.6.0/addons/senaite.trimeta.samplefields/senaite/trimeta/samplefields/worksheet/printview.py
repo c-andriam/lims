@@ -9,6 +9,7 @@ from zope.i18nmessageid import MessageFactory
 from senaite.trimeta.samplefields.analysts import FIELD
 from senaite.trimeta.samplefields.indexers import get_field_value
 from senaite.trimeta.samplefields.worksheet.export import worksheet_result
+from senaite.trimeta.samplefields.result_precision import request_decimal_mark
 
 _ = MessageFactory("senaite.trimeta.samplefields")
 logger = logging.getLogger("senaite.trimeta.samplefields")
@@ -23,7 +24,7 @@ class TrimetaPrintView(PrintView):
 
     def _analysis_data(self, analysis):
         data = super(TrimetaPrintView, self)._analysis_data(analysis)
-        decimalmark = analysis.aq_parent.aq_parent.getDecimalMark()
+        decimalmark = request_decimal_mark(self.request, analysis.aq_parent.aq_parent.getDecimalMark())
         data["formatted_result"] = worksheet_result(
             analysis, data["formatted_result"], decimalmark)
         field = analysis.getField(FIELD)
