@@ -175,4 +175,12 @@
       handler=".v1014.upgrade"
       profile="senaite.trimeta.samplefields:default"
       />
+  <genericsetup:upgradeStep
+      title="Trimeta 1014 -> 1015 : recherche des rapports par code et lot"
+      description="Reconstruit uniquement l'index textuel natif des rapports, sans changer les PDF."
+      source="1014"
+      destination="1015"
+      handler=".v1015.upgrade"
+      profile="senaite.trimeta.samplefields:default"
+      />
 </configure>

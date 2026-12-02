@@ -288,6 +288,7 @@ PURE_CASES = [
     ("test_coa_laboratory.py", None),
     ("test_datetime_policy.py", None),
     ("test_sample_search.py", None),
+    ("test_report_search.py", None),
     ("test_quality_presentation.py", None),
     ("test_i18n.py", None),
     ("test_sample_result_precision.py", None),

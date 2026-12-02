@@ -161,6 +161,16 @@
       factory=".sample_search.SampleSearchTextProvider"
       />
 
+  <!-- C15 : indexeur plus specifique que celui du core (catalogue rapports). -->
+  <adapter name="arreport_searchable_text"
+      factory=".report_indexer.arreport_searchable_text" />
+
+  <subscriber
+      for="bika.lims.interfaces.IAnalysisRequest
+           zope.lifecycleevent.interfaces.IObjectModifiedEvent"
+      handler=".report_indexer.on_sample_modified"
+      />
+
   <!-- Colonnes Code echantillon / Lot dans les listings -->
   <include package=".listings" />
 

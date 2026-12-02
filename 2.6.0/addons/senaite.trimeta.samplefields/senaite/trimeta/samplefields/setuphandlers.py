@@ -22,7 +22,7 @@ from plone import api as ploneapi
 from senaite.core.api import catalog as capi
 
 from senaite.trimeta.samplefields.catalog import CATALOGS
-from senaite.core.catalog import SAMPLE_CATALOG
+from senaite.core.catalog import SAMPLE_CATALOG, REPORT_CATALOG
 
 logger = logging.getLogger("senaite.trimeta.samplefields")
 
@@ -100,6 +100,7 @@ def post_install(portal_setup):
         for catalog_id, indexes in added.items():
             reindex_catalog(catalog_id, indexes)
     reindex_sample_search()
+    reindex_report_search()
     register_coa_template()
     apply_defaults(portal)
     logger.info("senaite.trimeta.samplefields: post_install termine")
@@ -293,6 +294,13 @@ def reindex_sample_search():
     if not capi.reindex_index(SAMPLE_CATALOG, index):
         raise RuntimeError("Sample catalog search index unavailable")
     logger.info("C06: index textuel des echantillons reconstruit")
+
+
+def reindex_report_search():
+    """C15: reconstruire uniquement l'index textuel natif des rapports."""
+    if not capi.reindex_index(REPORT_CATALOG, "arreport_searchable_text"):
+        raise RuntimeError("Report catalog search index unavailable")
+    logger.info("C15: index textuel des rapports reconstruit")
 
 
 def reindex_catalog(catalog_id, indexes):
