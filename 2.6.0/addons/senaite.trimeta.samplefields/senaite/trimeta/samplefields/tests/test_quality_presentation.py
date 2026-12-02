@@ -4,8 +4,8 @@ import io
 import os
 import unittest
 
-from senaite.trimeta.samplefields.qualitydata.extender import get_section_map
-from senaite.trimeta.samplefields.qualitydata.presentation import partition_quality_fields
+from senaite.trimeta.samplefields.qualitydata.extender import get_section_map, INSTRUMENT_CHECKS
+from senaite.trimeta.samplefields.qualitydata.presentation import partition_quality_fields, instrument_rows
 
 
 class TestQualityPresentation(unittest.TestCase):
@@ -100,7 +100,11 @@ class TestQualityPresentation(unittest.TestCase):
         self.assertIn('table-layout: fixed', template)
         sections = self.partition()["quality_sections"]
         rows = sum((len(names) + 2) // 3 for _sid, _title, names in sections)
-        self.assertEqual(rows, 16)
+        self.assertEqual(rows, 16)  # grille generique, hors tableau specialise
+        instrument_names = next(names for sid, title, names in sections if sid == "instruments")
+        checks = instrument_rows(INSTRUMENT_CHECKS, instrument_names)
+        self.assertEqual(len(checks), 8)
+        self.assertEqual([name for row in checks for name in row[1:]], instrument_names)
         self.assertEqual(len(self.flatten(self.partition())), 41)
 
 
@@ -113,6 +117,29 @@ class TestQualityPresentation(unittest.TestCase):
         self.assertEqual(template.count('trimeta-wrap-label"'), 2)
         self.assertIn("white-space: normal; overflow: visible; text-overflow: clip", template)
         self.assertIn(".trimeta-qa-label > span", template)
+
+
+    def test_instrument_pairs_preserve_hidden_fields_and_order(self):
+        checks = [("Balance", "Balance"), ("Pipette", "Pipettes")]
+        visible = ["BalanceConformity", "PipetteCheckDate"]
+        self.assertEqual(instrument_rows(checks, visible),
+                         [("Balance", None, "BalanceConformity"),
+                          ("Pipettes", "PipetteCheckDate", None)])
+        self.assertEqual(instrument_rows(checks, []), [])
+
+    def test_specialized_table_and_accessible_label_handling(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with io.open(os.path.join(root, "browser", "templates", "sampleheader.pt"),
+                     encoding="utf-8") as source:
+            template = source.read()
+        self.assertIn("section[0] != 'instruments'", template)
+        self.assertIn("section[0] == 'instruments'", template)
+        self.assertIn("config.get('instrument_rows', [])", template)
+        self.assertIn('hidden.className = "sr-only"', template)
+        self.assertIn('hidden.appendChild(node)', template)
+        self.assertIn('label.getAttribute("for") !== name', template)
+        self.assertIn('.formHelp { display: block', template)
+        self.assertNotIn("label.remove()", template)
 
 
 def test_suite():
