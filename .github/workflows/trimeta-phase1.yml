@@ -44,3 +44,17 @@ jobs:
               ET.parse(path)
           print("XML/ZCML files:", len(files))
           PY
+      - name: Compile sample header TAL template
+        run: |
+          python3 -m venv "$RUNNER_TEMP/trimeta-tal"
+          "$RUNNER_TEMP/trimeta-tal/bin/python" -m pip install 'zope.tal>=5,<6'
+          "$RUNNER_TEMP/trimeta-tal/bin/python" - <<'PY'
+          from pathlib import Path
+          from zope.tal.htmltalparser import HTMLTALParser
+          root = Path("addons/senaite.trimeta.samplefields/senaite/trimeta/samplefields")
+          path = root / "browser/templates/sampleheader.pt"
+          parser = HTMLTALParser()
+          parser.parseFile(str(path))
+          parser.getCode()
+          print("TAL compilation OK:", path)
+          PY
