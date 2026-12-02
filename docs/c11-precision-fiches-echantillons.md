@@ -46,3 +46,17 @@ d'export WS ou du tableau de bord dans ce lot.
 Les tests unitaires couvrent le formatage et le garde-fou des droits
 avec doublures; le test d'integration verifie le raccordement des vues.
 Le rendu reel et les permissions effectives restent a valider sur le serveur.
+
+## Complement : champs numeriques de la fiche (02/12/2026)
+L'interface de travail reste en francais; seul le COA est exige en FR et EN.
+Presentation decimale FR dans la fiche principale pour ReceptionWeight,
+QuantityReceived, QuantityUnderAnalysis, TechSampleWeight, MemberDiscount
+et PodLength. Conversion de la virgule au point pour les valeurs valides
+avant traitement natif; aucun changement des champs, des calculs ou des
+PDF. Les valeurs inhabituelles ne sont pas reformatees et la validation
+native reste active. Aucun changement de precision du stockage.
+Recette VR-0001 : verifier 450,50 / 4,00 / 90,00 / 45,00 / 0,00, enregistrer
+sur l'instance de test, recharger et verifier les valeurs; tester une
+saisie avec point et virgule, zero et champ facultatif vide. Les tests
+Python purs et scripts/test-numeric-fields.js couvrent les conversions;
+le rendu navigateur et la sauvegarde restent a verifier sur SENAITE.

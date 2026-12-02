@@ -2,6 +2,8 @@
 """C05: vue native conservee, seul le gabarit de presentation change."""
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from zope.i18n import translate
+from senaite.trimeta.samplefields.browser.sample_decimal import (
+    SAMPLE_DECIMAL_FIELDS, display_decimal, normalize_sample_decimal)
 from senaite.core.browser.viewlets.sampleheader import SampleHeaderViewlet
 from senaite.trimeta.samplefields.qualitydata.extender import get_section_map, INSTRUMENT_CHECKS
 from senaite.trimeta.samplefields.qualitydata.presentation import partition_quality_fields, instrument_rows
@@ -9,6 +11,23 @@ from senaite.trimeta.samplefields.qualitydata.presentation import partition_qual
 
 class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
     template = ViewPageTemplateFile("templates/sampleheader.pt")
+
+    def get_field_value(self, field, form):
+        value = super(TrimetaSampleHeaderViewlet, self).get_field_value(field, form)
+        return normalize_sample_decimal(field.getName(), value)
+
+    def get_field_html(self, field, mode="view"):
+        html = super(TrimetaSampleHeaderViewlet, self).get_field_html(field, mode=mode)
+        if (html is not None or mode != "view"
+                or field.getName() not in SAMPLE_DECIMAL_FIELDS
+                or not field.checkPermission("view", self.context)):
+            return html
+        # Seules les valeurs decimales controlees peuvent devenir du HTML.
+        # Les champs vides ou inhabituels gardent le widget natif.
+        accessor = field.getAccessor(self.context)
+        if accessor is not None:
+            return display_decimal(accessor())
+        return html
 
     def get_field_label(self, field, mode="view"):
         label = super(TrimetaSampleHeaderViewlet, self).get_field_label(field, mode=mode)
