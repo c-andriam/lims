@@ -119,7 +119,16 @@
         <div id="sampleheader-standard-fields" class="table-responsive"
              tal:condition="python:render_standard_fields"
              tal:attributes="class string:table-responsive ${toggle_css}">
-          <table class="sampleheader-table table table-sm table-bordered">
+          <table class="sampleheader-table table table-sm table-bordered"
+                 tal:attributes="class python:'sampleheader-table table table-sm table-bordered' + (' trimeta-grid-three' if standard_columns == 3 else '')">
+            <colgroup tal:condition="python:standard_columns == 3">
+              <col class="trimeta-qa-label-column"/>
+              <col class="trimeta-qa-field-column"/>
+              <col class="trimeta-qa-label-column"/>
+              <col class="trimeta-qa-field-column"/>
+              <col class="trimeta-qa-label-column"/>
+              <col class="trimeta-qa-field-column"/>
+            </colgroup>
             <tr tal:repeat="group python:view.grouper(standard_fields, standard_columns)">
               <tal:batch tal:repeat="name python:group">
                 <tal:fielddata tal:define="fieldinfo python:view.get_field_info(name);
@@ -130,7 +139,7 @@
                                            description python:fieldinfo.get('description');
                                            required python:fieldinfo.get('required');">
                   <td class="sampleheader-table-label bg-light trimeta-wrap-label"
-                      style="width:200px;max-width:200px;">
+                      tal:attributes="style python:None if standard_columns == 3 else 'width:200px;max-width:200px;'">
                     <!-- Widget Label -->
                     <span tal:attributes="title description"
                           data-toggle="tooltip"
@@ -165,6 +174,9 @@
                   </td>
                 </tal:fielddata>
               </tal:batch>
+              <td tal:condition="python:standard_columns == 3 and len(group) < 3"
+                  tal:attributes="colspan python:2 * (3 - len(group))"
+                  aria-hidden="true"></td>
             </tr>
           </table>
         </div>
@@ -178,7 +190,7 @@
               <span tal:content="python:section[1]"/>
             </h3>
             <div class="table-responsive" tal:condition="python:section[0] != 'instruments'">
-              <table class="sampleheader-table table table-sm table-bordered trimeta-qa-table">
+              <table class="sampleheader-table table table-sm table-bordered trimeta-qa-table trimeta-grid-three">
             <colgroup>
                 <col class="trimeta-qa-label-column"/>
                 <col class="trimeta-qa-field-column"/>
@@ -238,8 +250,12 @@
               </table>
             </div>
             <div class="table-responsive" tal:condition="python:section[0] == 'instruments'">
-              <table class="sampleheader-table table table-sm table-bordered trimeta-instrument-table">
-                <colgroup><col style="width:40%;"/><col style="width:30%;"/><col style="width:30%;"/></colgroup>
+              <table class="sampleheader-table table table-sm table-bordered trimeta-instrument-table trimeta-grid-three">
+                <colgroup>
+                  <col class="trimeta-grid-block-column"/>
+                  <col class="trimeta-grid-block-column"/>
+                  <col class="trimeta-grid-block-column"/>
+                </colgroup>
                 <thead class="bg-light">
                   <tr i18n:domain="senaite.trimeta.samplefields">
                     <th scope="col" i18n:translate="">Equipment / check</th>
@@ -353,7 +369,6 @@
      }
      #senaite-sampleheader .trimeta-field-cell label.formQuestion:empty { display: none; }
      #senaite-sampleheader .trimeta-field-cell .formHelp { display: block; margin-bottom: .25rem; }
-     #senaite-sampleheader .trimeta-instrument-table { width:100%; min-width:540px; table-layout:fixed; }
      #senaite-sampleheader .trimeta-instrument-table th { vertical-align:middle; }
      #senaite-sampleheader .trimeta-instrument-table .col-auto { max-width:100%; }
      /* Quality assurance: do not hide, move or disable native inputs. */
@@ -362,13 +377,18 @@
      #senaite-sampleheader .trimeta-qa-section { margin: 1rem 0; }
      #senaite-sampleheader .trimeta-qa-title { font-size: 1.05rem; font-weight: 600; margin: 0 0 -1px; }
      #senaite-sampleheader .trimeta-qa-number { display: inline-block; margin-right: .55rem; }
-     #senaite-sampleheader .trimeta-qa-table { width: 100%; min-width: 960px; table-layout: fixed; }
+     /* Meme grille fixe pour les champs standard (3 colonnes), les
+        sous-sections QA et les trois blocs du tableau des instruments.
+        Deux sous-colonnes (12 + 21 1/3 %) forment un tiers exact. */
+     #senaite-sampleheader .trimeta-grid-three { width: 100%; min-width: 960px; table-layout: fixed; }
+     #senaite-sampleheader .trimeta-grid-block-column { width: 33.333333%; }
+     #senaite-sampleheader .trimeta-grid-three .col-auto { max-width: 100%; }
+     #senaite-sampleheader .trimeta-grid-three .form-row { max-width: 100%; }
+     #senaite-sampleheader .trimeta-grid-three input,
+     #senaite-sampleheader .trimeta-grid-three textarea,
+     #senaite-sampleheader .trimeta-grid-three select { max-width: 100%; }
      #senaite-sampleheader .trimeta-qa-label-column { width: 12%; }
      #senaite-sampleheader .trimeta-qa-field-column { width: 21.333333%; }
-     #senaite-sampleheader .trimeta-qa-table .col-auto { max-width: 100%; }
-     #senaite-sampleheader .trimeta-qa-table input,
-     #senaite-sampleheader .trimeta-qa-table textarea,
-     #senaite-sampleheader .trimeta-qa-table select { max-width: 100%; }
     </style>
   </tal:css>
 
