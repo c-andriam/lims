@@ -22,7 +22,7 @@
             <table class="table table-sm table-condensed" tal:define="results_interims python:[]">
               <colgroup>
                 <!-- Category -->
-                <col style="width: 40%;">
+                <col style="width: 37%;">
                 <!-- Result -->
                 <col style="width: 18%">
                 <!-- Unit -->
@@ -30,7 +30,7 @@
                 <!-- Range -->
                 <col style="width: 21%">
                 <!-- Out of Range -->
-                <col style="width: 11%">
+                <col style="width: 14%">
               </colgroup>
               <thead>
                 <tr>
@@ -47,7 +47,7 @@
                   <th class="specs" style="background-color:#edf1eb !important;color:#243b2c !important;">
                     <span tal:content="python:view.coa_text(u'Range', u'Intervalle')"/>
                   </th>
-                  <th class="outofrange" style="background-color:#edf1eb !important;color:#243b2c !important;">
+                  <th class="outofrange" style="background-color:#edf1eb !important;color:#243b2c !important;white-space:nowrap;">
                     <span tal:content="python:view.coa_text(u'Deviation', u'Écart')"/>
                   </th>
                 </tr>
