@@ -142,5 +142,27 @@ class TestQualityPresentation(unittest.TestCase):
         self.assertNotIn("label.remove()", template)
 
 
+    def test_standard_quality_and_instruments_share_aligned_grid(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with io.open(os.path.join(root, "browser", "templates", "sampleheader.pt"),
+                     encoding="utf-8") as source:
+            template = source.read()
+        standard = template.split("<!-- Standard fields -->", 1)[1].split("<!-- Quality assurance:", 1)[0]
+        quality = template.split("<!-- Quality assurance:", 1)[1].split("<tal:controls", 1)[0]
+        self.assertIn("if standard_columns == 3 else", standard)
+        self.assertIn('tal:condition="python:standard_columns == 3"', standard)
+        self.assertEqual(standard.count('<col class="trimeta-qa-label-column"/>'), 3)
+        self.assertEqual(standard.count('<col class="trimeta-qa-field-column"/>'), 3)
+        self.assertIn("standard_columns == 3 and len(group) < 3", standard)
+        self.assertIn("trimeta-qa-table trimeta-grid-three", quality)
+        self.assertIn("trimeta-instrument-table trimeta-grid-three", quality)
+        self.assertEqual(quality.count('<col class="trimeta-grid-block-column"/>'), 3)
+        self.assertIn(".trimeta-grid-three { width: 100%; min-width: 960px; table-layout: fixed; }", template)
+        self.assertIn(".trimeta-grid-block-column { width: 33.333333%; }", template)
+        self.assertIn(".trimeta-qa-label-column { width: 12%; }", template)
+        self.assertIn(".trimeta-qa-field-column { width: 21.333333%; }", template)
+        self.assertNotIn("width:40%;", quality)
+
+
 def test_suite():
     return unittest.defaultTestLoader.loadTestsFromTestCase(TestQualityPresentation)
