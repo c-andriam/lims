@@ -6,6 +6,7 @@ des calculs et des indicateurs de conformite. Seul formatted_result est
 remplace apres le traitement natif, avec le meme formateur que les WS.
 """
 import logging
+from senaite.trimeta.samplefields.result_precision import MeasurePresentationMixin
 
 from bika.lims.browser.analysisrequest.tables import LabAnalysesTable
 from bika.lims.browser.analysisrequest.tables import FieldAnalysesTable
@@ -15,7 +16,7 @@ from senaite.trimeta.samplefields.worksheet.export import worksheet_result, pres
 logger = logging.getLogger("senaite.trimeta.samplefields")
 
 
-class SampleResultPrecisionMixin(object):
+class SampleResultPrecisionMixin(MeasurePresentationMixin):
     """Ne touche jamais a Result ni aux donnees persistantes."""
 
     def folderitem(self, obj, item, index):
@@ -34,7 +35,7 @@ class SampleResultPrecisionMixin(object):
         try:
             analysis = self.get_object(analysis_brain)
             item["formatted_result"] = worksheet_result(
-                analysis, item["formatted_result"], self.dmk)
+                analysis, item["formatted_result"], self.presentation_decimal_mark())
         except Exception:
             # Un format inattendu ne doit pas bloquer la fiche ni effacer
             # la valeur native. Les details restent dans le journal serveur.
