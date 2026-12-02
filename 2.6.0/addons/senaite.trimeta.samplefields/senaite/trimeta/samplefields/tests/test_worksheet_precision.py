@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Precision de presentation commune, sans changement de donnees."""
 import unittest
+from senaite.trimeta.samplefields.result_precision import language_decimal_mark, format_interim_measure, MeasurePresentationMixin
 from senaite.trimeta.samplefields.worksheet.export import stored_numeric_result, worksheet_result, present_calculated_result
 
 
@@ -76,6 +77,37 @@ class TestWorksheetPrecision(unittest.TestCase):
                        {"formatted_result": ""}):
             item = dict(row, **change)
             self.assertEqual(present_calculated_result(dict(item)), item)
+
+
+    def test_language_decimal_mark_overrides_only_supported_languages(self):
+        for language, expected in (("fr", ","), ("fr-FR", ","),
+                                   ("en", "."), ("en_US", ".")):
+            self.assertEqual(language_decimal_mark(language, ";"), expected)
+        self.assertEqual(language_decimal_mark("mg", "."), ".")
+
+    def test_repetition_display_does_not_mutate_raw_values(self):
+        for raw, expected in (("1.0", "1,00"), ("1.2", "1,20"),
+                              ("0.0266666666667", "0,03"), ("0", "0,00"),
+                              ("-1.005", "-1,01")):
+            interim = {"keyword": "R1", "value": raw, "result_type": ""}
+            before = dict(interim)
+            self.assertEqual(format_interim_measure(interim, "native", ","), expected)
+            self.assertEqual(interim, before)
+        for change in ({"choices": "1|yes"}, {"result_type": "select"},
+                       {"keyword": "Other"}, {"value": ""},
+                       {"value": "ND"}, {"value": "NaN"}):
+            interim = dict({"keyword": "R1", "value": "1.2"}, **change)
+            self.assertEqual(format_interim_measure(interim, "native", ","), "native")
+
+    def test_native_interim_hook_formats_presentation_only(self):
+        class Native(object):
+            def get_formatted_interim(self, interim):
+                return "native"
+        class View(MeasurePresentationMixin, Native):
+            dmk = ","
+        interim = {"keyword": "R2", "value": "1.234"}
+        self.assertEqual(View().get_formatted_interim(interim), "1,23")
+        self.assertEqual(interim["value"], "1.234")
 
 
 def test_suite():
