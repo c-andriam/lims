@@ -3,8 +3,8 @@
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from zope.i18n import translate
 from senaite.core.browser.viewlets.sampleheader import SampleHeaderViewlet
-from senaite.trimeta.samplefields.qualitydata.extender import get_section_map
-from senaite.trimeta.samplefields.qualitydata.presentation import partition_quality_fields
+from senaite.trimeta.samplefields.qualitydata.extender import get_section_map, INSTRUMENT_CHECKS
+from senaite.trimeta.samplefields.qualitydata.presentation import partition_quality_fields, instrument_rows
 
 
 class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
@@ -35,4 +35,10 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
                     continue
                 if self.get_field_mode(field) in ("view", "edit"):
                     available.append(name)
-        return partition_quality_fields(config, sections, available)
+        config = partition_quality_fields(config, sections, available)
+        names = next((names for sid, title, names in config["quality_sections"]
+                      if sid == "instruments"), [])
+        checks = [(prefix, translate(label, context=self.request))
+                  for prefix, label in INSTRUMENT_CHECKS]
+        config["instrument_rows"] = instrument_rows(checks, names)
+        return config
