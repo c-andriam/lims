@@ -7,6 +7,7 @@ senaite.core.
 """
 
 import logging
+from senaite.trimeta.samplefields.result_precision import MeasurePresentationMixin
 
 from bika.lims import api
 from bika.lims import senaiteMessageFactory as _
@@ -32,7 +33,7 @@ def sample_title(analysis):
                       api.get_id(sample))
 
 
-class SampleCodeSlotHeaderMixin(object):
+class SampleCodeSlotHeaderMixin(MeasurePresentationMixin):
     """Tete de position: `CODE (ID)` au lieu de l'ID seul.
 
     Le document demande de "remplacer ou ajouter" l'ID par le code: on
@@ -48,7 +49,7 @@ class SampleCodeSlotHeaderMixin(object):
         try:
             analysis = api.get_object(analysis_brain)
             item["formatted_result"] = worksheet_result(
-                analysis, item["formatted_result"], self.dmk)
+                analysis, item["formatted_result"], self.presentation_decimal_mark())
         except Exception:
             logger.exception("Presentation du resultat de Work Sheet impossible")
 
