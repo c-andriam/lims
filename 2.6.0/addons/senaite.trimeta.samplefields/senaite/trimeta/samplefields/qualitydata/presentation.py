@@ -21,3 +21,16 @@ def partition_quality_fields(config, sections, available):
         if any(name in selected for name in names)
     ]
     return result
+
+
+def instrument_rows(checks, visible):
+    """Paires de champs visibles, sans recreer de champ masque."""
+    visible = set(visible)
+    rows = []
+    for prefix, label in checks:
+        date = prefix + "CheckDate"
+        conformity = prefix + "Conformity"
+        if date in visible or conformity in visible:
+            rows.append((label, date if date in visible else None,
+                         conformity if conformity in visible else None))
+    return rows
