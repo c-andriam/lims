@@ -162,6 +162,8 @@ class TestQualityPresentation(unittest.TestCase):
         self.assertIn(".trimeta-qa-label-column { width: 12%; }", template)
         self.assertIn(".trimeta-qa-field-column { width: 21.333333%; }", template)
         self.assertNotIn("width:40%;", quality)
+        self.assertNotIn('tal:attributes="style', standard)
+        self.assertIn("table:not(.trimeta-grid-three) .trimeta-wrap-label", template)
 
 
 def test_suite():
