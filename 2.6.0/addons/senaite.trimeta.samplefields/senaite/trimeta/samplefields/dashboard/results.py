@@ -114,7 +114,7 @@ def capture_rank(date):
     return (True, stamp)
 
 
-def group_by_sample(brains, keywords=None):
+def group_by_sample(brains, keywords=None, selected=None):
     """Range des brains d'analyses en {identifiant echantillon: {mot-cle: resultat}}.
 
     :param brains: brains de l'analysis_catalog
@@ -140,8 +140,13 @@ def group_by_sample(brains, keywords=None):
         current = best.get(key)
         if current is None or rank > current[0]:
             best[key] = (rank, result)
-        elif rank == current[0] and result != current[1]:
-            best[key] = (rank, CONFLICT)
+            if selected is not None:
+                selected[key] = [brain]
+        elif rank == current[0]:
+            if result != current[1]:
+                best[key] = (rank, CONFLICT)
+            if selected is not None:
+                selected.setdefault(key, []).append(brain)
 
     grouped = {}
     for (sample_id, keyword), (_rank, result) in best.items():
@@ -163,7 +168,7 @@ def pick_result(per_sample, keywords):
     return ""
 
 
-def fetch_results(catalog, sample_ids, keywords):
+def fetch_results(catalog, sample_ids, keywords, selected=None):
     """Resultats des `keywords` pour les `sample_ids`, en une requete.
 
     :param catalog: l'analysis_catalog
@@ -185,7 +190,7 @@ def fetch_results(catalog, sample_ids, keywords):
             "getRequestID": sample_ids,
             "getKeyword": keywords,
         })
-        return group_by_sample(brains, keywords)
+        return group_by_sample(brains, keywords, selected=selected)
     except Exception:
         logger.exception(
             "Lecture des resultats impossible pour %s echantillon(s)",

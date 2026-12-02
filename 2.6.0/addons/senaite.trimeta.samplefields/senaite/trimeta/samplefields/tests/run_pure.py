@@ -250,6 +250,7 @@ MODULES = [
     (P + "listings.reports", "listings/reports.py"),
     (P + "listings.instruments", "listings/instruments.py"),
     (P + "dashboard.results", "dashboard/results.py"),
+    (P + "dashboard.operators", "dashboard/operators.py"),
     (P + "dashboard.filters", "dashboard/filters.py"),
     (P + "dashboard.columns", "dashboard/columns.py"),
     (P + "coa.filename", "coa/filename.py"),
@@ -270,6 +271,7 @@ PURE_CASES = [
                              "TestVocabularyPlaceholders"]),
     ("test_listings.py", None),   # tout le fichier est pur
     ("test_dashboard.py", None),  # idem
+    ("test_dashboard_operators.py", None),
     ("test_dashboard_sorting.py", None),
     ("test_dashboard_filters.py", None),
     ("test_coa_filename.py", None),

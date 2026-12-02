@@ -46,6 +46,9 @@ import logging
 
 from AccessControl import Unauthorized
 from bika.lims import api
+from bika.lims.utils import check_permission
+from senaite.core.permissions import ViewResults
+from senaite.trimeta.samplefields.dashboard.operators import fill_missing_operators
 from plone import api as ploneapi
 from DateTime import DateTime
 from senaite.app.listing import ListingView
@@ -266,14 +269,18 @@ class DashboardView(ListingView):
             column_keywords = self.get_column_keywords()
             keywords = sorted(set(
                 k for kws in column_keywords.values() for k in kws))
+            selected = {}
             self._results = fetch_results(
-                api.get_tool(ANALYSIS_CATALOG), self._page_ids, keywords)
+                api.get_tool(ANALYSIS_CATALOG), self._page_ids, keywords,
+                selected=selected)
 
             for item in items:
                 per_sample = self._results.get(item.get("_trimeta_id"), {})
                 for column_id, kws in column_keywords.items():
                     item[column_id] = format_measure(pick_result(per_sample, kws),
                                                      self.dmk)
+                fill_missing_operators(item, per_sample, column_keywords,
+                                       selected, self.read_assigned_operator)
 
             self.warn_about_empty_columns(keywords)
         except Exception:
@@ -282,6 +289,25 @@ class DashboardView(ListingView):
             logger.exception("Resultats d'analyse non rapportes")
 
         return items
+
+    def read_assigned_operator(self, brain):
+        """Lecture ponctuelle des seules analyses dont l'operateur AQ manque."""
+        try:
+            analysis = api.get_object(brain)
+            if (getattr(analysis, "portal_type", "") != "Analysis"
+                    or not check_permission("View", analysis)
+                    or not check_permission(ViewResults, analysis)):
+                return u""
+            field = analysis.getField("AssignedLabAnalyst")
+            if field is None or not field.checkPermission("view", analysis):
+                return u""
+            contact = field.get(analysis)
+            if (contact is not None
+                    and getattr(contact, "portal_type", "") == "LabContact"):
+                return to_text(api.get_title(contact))
+        except Exception:
+            logger.exception("Operateur affecte indisponible")
+        return u""
 
     def folderitem(self, obj, item, index):
         """Colonnes issues du catalogue, lues sur le brain.
