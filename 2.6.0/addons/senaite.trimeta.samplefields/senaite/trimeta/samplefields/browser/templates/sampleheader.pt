@@ -138,8 +138,7 @@
                                            label python:fieldinfo.get('label');
                                            description python:fieldinfo.get('description');
                                            required python:fieldinfo.get('required');">
-                  <td class="sampleheader-table-label bg-light trimeta-wrap-label"
-                      tal:attributes="style python:None if standard_columns == 3 else 'width:200px;max-width:200px;'">
+                  <td class="sampleheader-table-label bg-light trimeta-wrap-label">
                     <!-- Widget Label -->
                     <span tal:attributes="title description"
                           data-toggle="tooltip"
@@ -380,6 +379,7 @@
      /* Meme grille fixe pour les champs standard (3 colonnes), les
         sous-sections QA et les trois blocs du tableau des instruments.
         Deux sous-colonnes (12 + 21 1/3 %) forment un tiers exact. */
+     #senaite-sampleheader #sampleheader-standard-fields table:not(.trimeta-grid-three) .trimeta-wrap-label { width: 200px; max-width: 200px; }
      #senaite-sampleheader .trimeta-grid-three { width: 100%; min-width: 960px; table-layout: fixed; }
      #senaite-sampleheader .trimeta-grid-block-column { width: 33.333333%; }
      #senaite-sampleheader .trimeta-grid-three .col-auto { max-width: 100%; }
