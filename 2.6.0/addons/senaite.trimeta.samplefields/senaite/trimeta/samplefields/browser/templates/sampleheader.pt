@@ -95,7 +95,7 @@
                           title="Required"
                           i18n:attributes="title title_required;"> </span>
                   </td>
-                  <td>
+                  <td class="trimeta-field-cell" tal:attributes="data-trimeta-field name">
                     <div class="form-row" tal:condition="python:html">
                       <div class="col-auto">
                         <!-- Render widget HTML -->
@@ -149,7 +149,7 @@
                           title="Required"
                           i18n:attributes="title title_required;"> </span>
                   </td>
-                  <td class="sampleheader-table-field">
+                  <td class="sampleheader-table-field trimeta-field-cell" tal:attributes="data-trimeta-field name">
                     <div class="form-row" tal:condition="python:html">
                       <div class="col-auto">
                         <!-- Render widget HTML -->
@@ -177,7 +177,7 @@
               <span class="trimeta-qa-number" tal:content="repeat/section/number"/>
               <span tal:content="python:section[1]"/>
             </h3>
-            <div class="table-responsive">
+            <div class="table-responsive" tal:condition="python:section[0] != 'instruments'">
               <table class="sampleheader-table table table-sm table-bordered trimeta-qa-table">
             <colgroup>
                 <col class="trimeta-qa-label-column"/>
@@ -215,7 +215,7 @@
                           title="Required"
                           i18n:attributes="title title_required;"> </span>
                   </td>
-                  <td class="sampleheader-table-field">
+                  <td class="sampleheader-table-field trimeta-field-cell" tal:attributes="data-trimeta-field name">
                     <div class="form-row" tal:condition="python:html">
                       <div class="col-auto">
                         <!-- Render widget HTML -->
@@ -235,6 +235,42 @@
                   tal:attributes="colspan python:2 * (3 - len(group))"
                   aria-hidden="true"></td>
             </tr>
+              </table>
+            </div>
+            <div class="table-responsive" tal:condition="python:section[0] == 'instruments'">
+              <table class="sampleheader-table table table-sm table-bordered trimeta-instrument-table">
+                <colgroup><col style="width:40%;"/><col style="width:30%;"/><col style="width:30%;"/></colgroup>
+                <thead class="bg-light">
+                  <tr i18n:domain="senaite.trimeta.samplefields">
+                    <th scope="col" i18n:translate="">Equipment / check</th>
+                    <th scope="col" i18n:translate="">Check date</th>
+                    <th scope="col" i18n:translate="">Conformity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr tal:repeat="check python:config.get('instrument_rows', [])">
+                    <th scope="row" class="bg-light trimeta-qa-label" tal:content="python:check[0]"/>
+                    <tal:pair tal:repeat="name python:check[1:]">
+                      <td tal:condition="not:name" aria-hidden="true"></td>
+                      <td class="sampleheader-table-field trimeta-field-cell"
+                          tal:condition="name"
+                          tal:attributes="data-trimeta-field name"
+                          tal:define="fieldinfo python:view.get_field_info(name) if name else {};
+                                      mode python:fieldinfo.get('mode');
+                                      html python:fieldinfo.get('html');
+                                      field python:fieldinfo.get('field');">
+                        <div class="form-row" tal:condition="html">
+                          <div class="col-auto"><div tal:content="structure html"/></div>
+                        </div>
+                        <div class="form-row" tal:condition="not:html">
+                          <div class="col-auto" tal:condition="python:mode in ['view', 'edit']">
+                            <metal:field use-macro="python:view.render_widget(field, mode=mode)"/>
+                          </div>
+                        </div>
+                      </td>
+                    </tal:pair>
+                  </tr>
+                </tbody>
               </table>
             </div>
           </div>
@@ -262,6 +298,26 @@
 
     <script type="text/javascript">
      document.addEventListener("DOMContentLoaded", function(event) {
+       // Conserver le label natif accessible et son aide. Seul son texte
+       // redondant est visuellement masque, jamais les controles.
+       document.querySelectorAll("#senaite-sampleheader .trimeta-field-cell").forEach(function(cell) {
+         let name = cell.getAttribute("data-trimeta-field");
+         cell.querySelectorAll("label.formQuestion").forEach(function(label) {
+           if (label.getAttribute("for") !== name || label.querySelector("input, select, textarea, button")) return;
+           Array.from(label.childNodes).forEach(function(node) {
+             if (node.nodeType === 3 && node.textContent.trim()) {
+               let hidden = document.createElement("span");
+               hidden.className = "sr-only";
+               label.insertBefore(hidden, node);
+               hidden.appendChild(node);
+             }
+           });
+           label.querySelectorAll(":scope > .required").forEach(function(marker) {
+             // La marque reste visible pour les controles sans label externe.
+             if (!cell.closest(".trimeta-instrument-table")) marker.classList.add("sr-only");
+           });
+         });
+       });
        let show_icon = document.getElementById("toggle-show-icon");
        let hide_icon = document.getElementById("toggle-hide-icon");
        // Event handler when the standard fields are hidden
@@ -295,6 +351,11 @@
      #senaite-sampleheader .trimeta-qa-label > span {
        white-space: normal; overflow-wrap: break-word; word-wrap: break-word;
      }
+     #senaite-sampleheader .trimeta-field-cell label.formQuestion:empty { display: none; }
+     #senaite-sampleheader .trimeta-field-cell .formHelp { display: block; margin-bottom: .25rem; }
+     #senaite-sampleheader .trimeta-instrument-table { width:100%; min-width:540px; table-layout:fixed; }
+     #senaite-sampleheader .trimeta-instrument-table th { vertical-align:middle; }
+     #senaite-sampleheader .trimeta-instrument-table .col-auto { max-width:100%; }
      /* Quality assurance: do not hide, move or disable native inputs. */
      #senaite-sampleheader .trimeta-qa { margin: 1.4rem 0 1rem; }
      #senaite-sampleheader .trimeta-qa-heading { font-size: 1.35rem; }
