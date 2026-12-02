@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 import unittest
+import io
+import os
 from senaite.trimeta.samplefields.coa.laboratory import (
-    laboratory_identity, footer_lines, website_href)
+    laboratory_identity, footer_lines, website_href, reproduction_notice)
 
 
 class TestLaboratoryIdentity(unittest.TestCase):
@@ -61,6 +63,29 @@ class TestLaboratoryIdentity(unittest.TestCase):
         for url in ("", "javascript:alert(1)", "file:///etc/passwd", "//example.invalid",
                     "https://user:secret@example.invalid", "https://", "https://bad host"):
             self.assertEqual(website_href(url), "")
+
+
+    def test_reproduction_notice_official_name_or_neutral_fallback(self):
+        for lang in ("fr", "en"):
+            empty = reproduction_notice(laboratory_identity("Laboratory Information"), lang)
+            self.assertNotIn("Laboratory Information", empty)
+            self.assertNotIn(u"Informations du laboratoire", empty)
+            official = u"Laboratoire d’Analyses — TEST"
+            self.assertIn(official, reproduction_notice(laboratory_identity(official), lang))
+        self.assertIn(u"partiellement", reproduction_notice(laboratory_identity(), "fr"))
+
+    def test_coa_layout_and_identity_wiring(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        def read(name):
+            with io.open(os.path.join(root, "coa", "templates", name),
+                         encoding="utf-8") as source:
+                return source.read()
+        self.assertIn("view.coa_reproduction_notice()", read("coa_discreeter.pt"))
+        self.assertNotIn("laboratory/title", read("coa_discreeter.pt"))
+        results = read("results.pt")
+        self.assertIn("width: 14%", results)
+        self.assertIn("width: 37%", results)
+        self.assertIn("white-space:nowrap;", results)
 
 
 def test_suite():
