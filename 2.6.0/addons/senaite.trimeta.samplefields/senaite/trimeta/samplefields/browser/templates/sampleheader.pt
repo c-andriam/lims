@@ -173,7 +173,7 @@
         <div class="trimeta-qa" tal:condition="quality_sections">
           <h2 class="trimeta-qa-heading" i18n:domain="senaite.trimeta.samplefields" i18n:translate="">Quality assurance</h2>
           <div class="trimeta-qa-section" tal:repeat="section quality_sections">
-            <h3 class="trimeta-qa-title">
+            <h3 class="trimeta-qa-title bg-light text-dark border px-3 py-2">
               <span class="trimeta-qa-number" tal:content="repeat/section/number"/>
               <span tal:content="python:section[1]"/>
             </h3>
@@ -188,7 +188,7 @@
                                            label python:fieldinfo.get('label');
                                            description python:fieldinfo.get('description');
                                            required python:fieldinfo.get('required');">
-                  <td class="sampleheader-table-label trimeta-qa-label"
+                  <td class="sampleheader-table-label bg-light trimeta-qa-label"
                       style="width:40%;">
                     <!-- Widget Label -->
                     <span tal:attributes="title description"
@@ -277,16 +277,12 @@
      form[name="sampleheader_form"] div.field { margin-bottom: 0; }
      /* Quality assurance: do not hide, move or disable native inputs. */
      #senaite-sampleheader .trimeta-qa { margin: 1.4rem 0 1rem; }
-     #senaite-sampleheader .trimeta-qa-heading { font-size: 1.35rem; color: #344b39; }
+     #senaite-sampleheader .trimeta-qa-heading { font-size: 1.35rem; }
      #senaite-sampleheader .trimeta-qa-section { margin: 1rem 0; }
-     #senaite-sampleheader .trimeta-qa-title { font-size: 1.05rem; color: #344b39;
-       padding: .65rem .8rem; background: #edf1eb; border: 1px solid #c4cfc0;
-       border-bottom: 2px solid #899b80; margin: 0; }
+     #senaite-sampleheader .trimeta-qa-title { font-size: 1.05rem; font-weight: 600; margin: 0 0 -1px; }
      #senaite-sampleheader .trimeta-qa-number { display: inline-block; margin-right: .55rem; }
      #senaite-sampleheader .trimeta-qa-table { width: 100%; }
-     #senaite-sampleheader .trimeta-qa-label { background: #f5f7f4;
-       white-space: normal; overflow-wrap: anywhere; vertical-align: middle; }
-     #senaite-sampleheader .trimeta-qa-table td { border-color: #d7ded4; padding: .5rem .65rem; }
+     #senaite-sampleheader .trimeta-qa-label { white-space: normal; overflow-wrap: anywhere; vertical-align: middle; }
      #senaite-sampleheader .trimeta-qa-table .col-auto { max-width: 100%; }
      #senaite-sampleheader .trimeta-qa-table input,
      #senaite-sampleheader .trimeta-qa-table textarea,

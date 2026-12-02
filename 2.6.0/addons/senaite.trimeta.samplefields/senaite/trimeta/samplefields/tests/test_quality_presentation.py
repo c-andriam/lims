@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 import copy
+import io
+import os
 import unittest
 
 from senaite.trimeta.samplefields.qualitydata.extender import get_section_map
@@ -60,6 +62,28 @@ class TestQualityPresentation(unittest.TestCase):
 
     def test_no_quality_fields_is_valid(self):
         self.assertEqual(self.partition([])["quality_sections"], [])
+
+
+    def test_quality_uses_native_theme_on_all_form_variants(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with io.open(os.path.join(root, "browser", "templates", "sampleheader.pt"),
+                     encoding="utf-8") as source:
+            template = source.read()
+        with io.open(os.path.join(root, "browser", "resources", "quality_sections.js"),
+                     encoding="utf-8") as source:
+            script = source.read()
+        with io.open(os.path.join(root, "browser", "viewlets.py"),
+                     encoding="utf-8") as source:
+            viewlets = source.read()
+        classes = "bg-light text-dark border px-3 py-2"
+        self.assertIn('class="trimeta-qa-title ' + classes + '"', template)
+        self.assertIn('class="sampleheader-table-label bg-light trimeta-qa-label"', template)
+        self.assertEqual(script.count('label ' + classes + '"'), 2)
+        self.assertIn("quality_sections.js?v=4", viewlets)
+        for color in ("#344b39", "#edf1eb", "#c4cfc0", "#899b80",
+                      "#f5f7f4", "#d7ded4"):
+            self.assertNotIn(color, template.lower())
+            self.assertNotIn(color, script.lower())
 
 
 def test_suite():

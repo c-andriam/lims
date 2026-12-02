@@ -65,14 +65,8 @@
     style.id = STYLE_ID;
     style.textContent =
       "." + PREFIX + "label {" +
-      "  background: #edf1eb;" +
-      "  border-top: 2px solid #899b80;" +
-      "  padding: 10px 12px;" +
       "  font-size: 14px;" +
       "  font-weight: 600;" +
-      "  text-transform: uppercase;" +
-      "  letter-spacing: 0.03em;" +
-      "  color: #344b39;" +
       "  margin: 1.25em 0 0.5em;" +
       "}";
     document.head.appendChild(style);
@@ -94,12 +88,12 @@
         separator = document.createElement("tr");
         var cell = document.createElement("td");
         cell.colSpan = Math.max(1, found.node.cells.length);
-        cell.className = PREFIX + "label";
+        cell.className = PREFIX + "label bg-light text-dark border px-3 py-2";
         cell.textContent = section.title;
         separator.appendChild(cell);
       } else {
         separator = document.createElement("div");
-        separator.className = PREFIX + "label";
+        separator.className = PREFIX + "label bg-light text-dark border px-3 py-2";
         separator.textContent = section.title;
       }
       separator.id = id;
