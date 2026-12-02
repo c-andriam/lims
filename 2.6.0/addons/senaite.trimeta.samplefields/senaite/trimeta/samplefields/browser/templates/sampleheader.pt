@@ -179,7 +179,15 @@
             </h3>
             <div class="table-responsive">
               <table class="sampleheader-table table table-sm table-bordered trimeta-qa-table">
-            <tr tal:repeat="group python:view.grouper(section[2], 1)">
+            <colgroup>
+                <col class="trimeta-qa-label-column"/>
+                <col class="trimeta-qa-field-column"/>
+                <col class="trimeta-qa-label-column"/>
+                <col class="trimeta-qa-field-column"/>
+                <col class="trimeta-qa-label-column"/>
+                <col class="trimeta-qa-field-column"/>
+              </colgroup>
+            <tr tal:repeat="group python:view.grouper(section[2], 3)">
               <tal:batch tal:repeat="name python:group">
                 <tal:fielddata tal:define="fieldinfo python:view.get_field_info(name);
                                            mode python:fieldinfo.get('mode');
@@ -188,8 +196,7 @@
                                            label python:fieldinfo.get('label');
                                            description python:fieldinfo.get('description');
                                            required python:fieldinfo.get('required');">
-                  <td class="sampleheader-table-label bg-light trimeta-qa-label"
-                      style="width:40%;">
+                  <td class="sampleheader-table-label bg-light trimeta-qa-label">
                     <!-- Widget Label -->
                     <span tal:attributes="title description"
                           data-toggle="tooltip"
@@ -224,6 +231,9 @@
                   </td>
                 </tal:fielddata>
               </tal:batch>
+              <td tal:condition="python:len(group) < 3"
+                  tal:attributes="colspan python:2 * (3 - len(group))"
+                  aria-hidden="true"></td>
             </tr>
               </table>
             </div>
@@ -281,7 +291,9 @@
      #senaite-sampleheader .trimeta-qa-section { margin: 1rem 0; }
      #senaite-sampleheader .trimeta-qa-title { font-size: 1.05rem; font-weight: 600; margin: 0 0 -1px; }
      #senaite-sampleheader .trimeta-qa-number { display: inline-block; margin-right: .55rem; }
-     #senaite-sampleheader .trimeta-qa-table { width: 100%; }
+     #senaite-sampleheader .trimeta-qa-table { width: 100%; min-width: 960px; table-layout: fixed; }
+     #senaite-sampleheader .trimeta-qa-label-column { width: 12%; }
+     #senaite-sampleheader .trimeta-qa-field-column { width: 21.333333%; }
      #senaite-sampleheader .trimeta-qa-label { white-space: normal; overflow-wrap: anywhere; vertical-align: middle; }
      #senaite-sampleheader .trimeta-qa-table .col-auto { max-width: 100%; }
      #senaite-sampleheader .trimeta-qa-table input,
