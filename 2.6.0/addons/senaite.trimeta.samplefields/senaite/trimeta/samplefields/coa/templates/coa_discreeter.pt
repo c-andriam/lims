@@ -23,7 +23,7 @@
         <span><tal:t replace="python:view.coa_text(u'Methods included in the accreditation schedule of', u'Méthodes couvertes par l\'accréditation')"/> <tal:t replace="laboratory/AccreditationBody"/> <tal:t replace="python:view.coa_text(u'for this laboratory. Analysis remarks are not accredited.', u'de ce laboratoire. Les remarques d\'analyse ne sont pas accréditées.')"/></span>
       </div>
       <div class="discreeter-disclaimer" tal:content="python:view.coa_text(u'The results relate only to the samples tested.', u'Les résultats ne concernent que les échantillons analysés.')"/>
-      <div class="discreeter-copyright"><tal:t replace="python:view.coa_text(u'This document shall not be reproduced except in full without the written approval of', u'Ce document ne peut être reproduit que dans son intégralité, sans l\'accord écrit de')"/> <tal:t define="value laboratory/title|nothing" replace="python:view.coa_term(value)"/>.</div>
+      <div class="discreeter-copyright" tal:content="python:view.coa_reproduction_notice()"/>
       <div tal:define="confidence_level laboratory/Confidence" tal:condition="confidence_level"><tal:t replace="python:view.coa_text(u'Test results are reported at a confidence level of', u'Les résultats sont donnés avec un niveau de confiance de')"/> <tal:t replace="confidence_level"/> %.</div>
     </div>
   </div>
