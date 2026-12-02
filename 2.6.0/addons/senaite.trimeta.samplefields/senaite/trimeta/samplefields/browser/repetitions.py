@@ -107,9 +107,9 @@ class RepetitionsView(BrowserView):
             raise
 
     def formatted_mean(self):
-        from senaite.trimeta.samplefields.result_precision import format_measure
-        return format_measure(self.context.getResult(),
-                              api.get_setup().getResultsDecimalMark())
+        from senaite.trimeta.samplefields.result_precision import format_measure, request_decimal_mark
+        mark = request_decimal_mark(self.request, api.get_setup().getResultsDecimalMark())
+        return format_measure(self.context.getResult(), mark)
 
     def back_url(self):
         return self.context.getRequest().absolute_url()
