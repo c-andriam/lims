@@ -485,3 +485,12 @@ msgstr "Consommables et réactifs"
 
 msgid "Validation and results transmission"
 msgstr "Validation et transmission des résultats"
+
+msgid "Equipment / check"
+msgstr "Équipement / contrôle"
+
+msgid "Check date"
+msgstr "Date de vérification"
+
+msgid "Conformity"
+msgstr "Conformité"
