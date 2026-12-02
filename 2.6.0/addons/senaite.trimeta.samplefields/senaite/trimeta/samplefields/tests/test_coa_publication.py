@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """C13 : aucun acteur ou horodatage invente pour une publication."""
 import unittest
+import base64
+import io
+import os
+import re
 from senaite.trimeta.samplefields.coa.publication import (
     publication_details, public_person_name)
 
@@ -97,6 +101,39 @@ class TestCoaPublication(unittest.TestCase):
         self.assertEqual(public_person_name("Name <a@b.test>", "login"), "login")
         self.assertEqual(public_person_name("a@b.test", "Name"), "Name")
         self.assertEqual(public_person_name(None, ""), "")
+
+    def test_responsible_personnel_uses_same_publication_as_summary(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        path = os.path.join(root, "coa", "templates", "coa_body.pt")
+        with io.open(path, encoding="utf-8") as source:
+            body = source.read()
+        self.assertEqual(body.count("view.get_coa_traceability(model)"), 1)
+        row = re.search(r'<tr class="trimeta-coa-publisher".*?</tr>',
+                        body, re.S).group()
+        self.assertIn("publication['status'] == 'published'", row)
+        self.assertIn("publication['fullname']", row)
+        self.assertIn('tal:content="publication/fullname"', row)
+        self.assertIn(u"view.coa_text(u'Published by', u'Publié par')", row)
+        for forbidden in ("current_user", "generator", "mailto:", "email", "Signature"):
+            self.assertNotIn(forbidden, row)
+        self.assertIn("manager/Signature", body)
+
+    def test_coa_titles_and_icons_are_black(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        icons = []
+        for name in ("coa_body.pt", "results.pt"):
+            with io.open(os.path.join(root, "coa", "templates", name),
+                         encoding="utf-8") as source:
+                content = source.read()
+            self.assertNotIn("#344b39", content)
+            self.assertNotIn("#243b2c", content)
+            self.assertNotIn("#edf1eb", content)
+            self.assertIn("#000000", content)
+            for payload in re.findall(r"data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)", content):
+                svg = base64.b64decode(payload).decode("ascii")
+                self.assertIn('stroke="#000000"', svg)
+                icons.append(svg)
+        self.assertEqual(len(icons), 5)
 
     def test_independent_samples(self):
         first = publication_details("published", [

@@ -8,7 +8,7 @@
     <div class="row section-results no-gutters trimeta-coa-body">
       <div class="w-100">
         <h1><!-- Heroicons 24/outline/chart-bar.svg, v2.2.0 -->
-          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzM0NGIzOSIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMyAxMy4xMjVDMyAxMi41MDQgMy41MDQgMTIgNC4xMjUgMTJoMi4yNWMuNjIxIDAgMS4xMjUuNTA0IDEuMTI1IDEuMTI1djYuNzVDNy41IDIwLjQ5NiA2Ljk5NiAyMSA2LjM3NSAyMWgtMi4yNUExLjEyNSAxLjEyNSAwIDAgMSAzIDE5Ljg3NXYtNi43NVpNOS43NSA4LjYyNWMwLS42MjEuNTA0LTEuMTI1IDEuMTI1LTEuMTI1aDIuMjVjLjYyMSAwIDEuMTI1LjUwNCAxLjEyNSAxLjEyNXYxMS4yNWMwIC42MjEtLjUwNCAxLjEyNS0xLjEyNSAxLjEyNWgtMi4yNWExLjEyNSAxLjEyNSAwIDAgMS0xLjEyNS0xLjEyNVY4LjYyNVpNMTYuNSA0LjEyNWMwLS42MjEuNTA0LTEuMTI1IDEuMTI1LTEuMTI1aDIuMjVDMjAuNDk2IDMgMjEgMy41MDQgMjEgNC4xMjV2MTUuNzVjMCAuNjIxLS41MDQgMS4xMjUtMS4xMjUgMS4xMjVoLTIuMjVhMS4xMjUgMS4xMjUgMCAwIDEtMS4xMjUtMS4xMjVWNC4xMjVaIi8+IDwvc3ZnPg==" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span tal:replace="python:view.coa_text(u'Results for', u'Résultats pour')"/> <span tal:replace="model/getId"/></h1>
+          <img class="trimeta-coa-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZT0iIzAwMDAwMCIgICB3aWR0aD0iMjAiIGhlaWdodD0iMjAiID4gPHBhdGggc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBkPSJNMyAxMy4xMjVDMyAxMi41MDQgMy41MDQgMTIgNC4xMjUgMTJoMi4yNWMuNjIxIDAgMS4xMjUuNTA0IDEuMTI1IDEuMTI1djYuNzVDNy41IDIwLjQ5NiA2Ljk5NiAyMSA2LjM3NSAyMWgtMi4yNUExLjEyNSAxLjEyNSAwIDAgMSAzIDE5Ljg3NXYtNi43NVpNOS43NSA4LjYyNWMwLS42MjEuNTA0LTEuMTI1IDEuMTI1LTEuMTI1aDIuMjVjLjYyMSAwIDEuMTI1LjUwNCAxLjEyNSAxLjEyNXYxMS4yNWMwIC42MjEtLjUwNCAxLjEyNS0xLjEyNSAxLjEyNWgtMi4yNWExLjEyNSAxLjEyNSAwIDAgMS0xLjEyNS0xLjEyNVY4LjYyNVpNMTYuNSA0LjEyNWMwLS42MjEuNTA0LTEuMTI1IDEuMTI1LTEuMTI1aDIuMjVDMjAuNDk2IDMgMjEgMy41MDQgMjEgNC4xMjV2MTUuNzVjMCAuNjIxLS41MDQgMS4xMjUtMS4xMjUgMS4xMjVoLTIuMjVhMS4xMjUgMS4xMjUgMCAwIDEtMS4xMjUtMS4xMjVWNC4xMjVaIi8+IDwvc3ZnPg==" alt="" width="20" height="20" style="display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:6px;" /><span tal:replace="python:view.coa_text(u'Results for', u'Résultats pour')"/> <span tal:replace="model/getId"/></h1>
 
         <!-- Point of Capture -->
         <tal:poc define="analyses_by_poc python:view.get_analyses_by_poc(model);"
@@ -34,20 +34,20 @@
               </colgroup>
               <thead>
                 <tr>
-                  <th class="analysis" style="background-color:#edf1eb !important;color:#243b2c !important;">
+                  <th class="analysis" style="background-color:#eeeeee !important;color:#000000 !important;">
                     <span class="trimeta-coa-category" tal:define="value category/Title" tal:content="python:view.coa_term(value)">Category</span>
                     <div class="trimeta-coa-sample-id" tal:content="model/getId"></div>
                   </th>
-                  <th class="text-right result" style="background-color:#edf1eb !important;color:#243b2c !important;">
+                  <th class="text-right result" style="background-color:#eeeeee !important;color:#000000 !important;">
                     <span tal:content="python:view.coa_text(u'Result', u'Résultat')"/>
                   </th>
-                  <th class="text-left unit" style="background-color:#edf1eb !important;color:#243b2c !important;">
+                  <th class="text-left unit" style="background-color:#eeeeee !important;color:#000000 !important;">
                     <span tal:content="python:view.coa_text(u'Unit', u'Unité')"/>
                   </th>
-                  <th class="specs" style="background-color:#edf1eb !important;color:#243b2c !important;">
+                  <th class="specs" style="background-color:#eeeeee !important;color:#000000 !important;">
                     <span tal:content="python:view.coa_text(u'Range', u'Intervalle')"/>
                   </th>
-                  <th class="outofrange" style="background-color:#edf1eb !important;color:#243b2c !important;white-space:nowrap;">
+                  <th class="outofrange" style="background-color:#eeeeee !important;color:#000000 !important;white-space:nowrap;">
                     <span tal:content="python:view.coa_text(u'Deviation', u'Écart')"/>
                   </th>
                 </tr>
