@@ -86,5 +86,23 @@ class TestQualityPresentation(unittest.TestCase):
             self.assertNotIn(color, script.lower())
 
 
+    def test_quality_grid_has_three_field_pairs_and_preserves_all_sections(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with io.open(os.path.join(root, "browser", "templates", "sampleheader.pt"),
+                     encoding="utf-8") as source:
+            template = source.read()
+        quality = template.split("<!-- Quality assurance:", 1)[1].split("<tal:controls", 1)[0]
+        self.assertIn("view.grouper(section[2], 3)", quality)
+        self.assertEqual(quality.count('<col class="trimeta-qa-label-column"/>'), 3)
+        self.assertEqual(quality.count('<col class="trimeta-qa-field-column"/>'), 3)
+        self.assertIn('colspan python:2 * (3 - len(group))', quality)
+        self.assertIn('class="table-responsive"', quality)
+        self.assertIn('table-layout: fixed', template)
+        sections = self.partition()["quality_sections"]
+        rows = sum((len(names) + 2) // 3 for _sid, _title, names in sections)
+        self.assertEqual(rows, 16)
+        self.assertEqual(len(self.flatten(self.partition())), 41)
+
+
 def test_suite():
     return unittest.defaultTestLoader.loadTestsFromTestCase(TestQualityPresentation)
