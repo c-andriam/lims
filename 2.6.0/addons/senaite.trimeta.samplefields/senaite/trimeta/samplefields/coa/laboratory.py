@@ -70,3 +70,13 @@ def footer_lines(identity, phone_label, fax_label):
         identity["email"], identity["website"],
     ])
     return [line for line in (address, contact) if line]
+
+
+def reproduction_notice(identity, language):
+    """Same official identity as header/footer; never invent a legal name."""
+    name = identity["name"]
+    if language == "en":
+        subject = u"the laboratory ({})".format(name) if name else u"the laboratory"
+        return u"This document shall not be reproduced except in full without the written approval of {}.".format(subject)
+    subject = u"du laboratoire ({})".format(name) if name else u"du laboratoire"
+    return u"Ce document ne peut être reproduit partiellement sans l’autorisation écrite {}.".format(subject)
