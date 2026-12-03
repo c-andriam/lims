@@ -1,0 +1,154 @@
+#!/usr/bin/python3
+
+import os
+import sys
+import re
+import pwd
+import stat
+import fcntl
+import hashlib
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+os.umask(0o077)
+
+root = Path("/srv/backups/trimeta-lims")
+incoming = root / "incoming"
+vault = root / "vault"
+
+if os.geteuid() != 0:
+    sys.exit("ERREUR : execution root requise.")
+
+if len(sys.argv) != 3:
+    sys.exit("Usage : trimeta-backup-promote ARCHIVE SHA256")
+
+name, expected = sys.argv[1:]
+
+if not re.fullmatch(
+    r"senaite-data-[0-9]{8}-[0-9]{6}-[0-9]+\.tar\.gz",
+    name
+):
+    sys.exit("ERREUR : nom archive invalide.")
+
+if not re.fullmatch(r"[a-f0-9]{64}", expected):
+    sys.exit("ERREUR : empreinte SHA-256 invalide.")
+
+final = vault / name
+uid = pwd.getpwnam("lims-backup").pw_uid
+
+with open(vault / ".promotion.lock", "a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+
+    if os.path.lexists(final):
+        sys.exit("ERREUR : archive deja protegee. Aucun ecrasement.")
+
+    staging = Path(tempfile.mkdtemp(
+        prefix=".pending-", dir=vault
+    ))
+
+    try:
+        digest = hashlib.sha256()
+
+        fd = os.open(
+            incoming / name,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        )
+
+        with os.fdopen(fd, "rb") as source:
+            info = os.fstat(source.fileno())
+
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != uid
+                or info.st_nlink != 1
+                or not 0 < info.st_size <= 2 * 1024**3
+            ):
+                raise ValueError("Archive source non conforme.")
+
+            VAULT_LIMIT = 10 * 1024**3
+            MIN_FREE = 15 * 1024**3
+
+            def walk_error(exc):
+                raise exc
+
+            used = 0
+
+            for directory, dirs, files in os.walk(
+                vault, onerror=walk_error
+            ):
+                for entry in dirs + files:
+                    used += os.lstat(
+                        Path(directory) / entry
+                    ).st_blocks * 512
+
+            required = info.st_size + 1024**2
+
+            if used + required > VAULT_LIMIT:
+                raise ValueError("Limite du coffre atteinte.")
+
+            fs = os.statvfs(vault)
+            available = fs.f_bavail * fs.f_frsize
+
+            if available - required < MIN_FREE:
+                raise ValueError("Reserve disque insuffisante.")
+
+            remaining = info.st_size
+
+            with open(staging / name, "xb") as destination:
+                while remaining:
+                    data = source.read(min(1048576, remaining))
+
+                    if not data:
+                        raise ValueError("Archive incomplete.")
+
+                    digest.update(data)
+                    destination.write(data)
+                    remaining -= len(data)
+
+                if source.read(1):
+                    raise ValueError("Archive modifiee pendant la copie.")
+
+                destination.flush()
+                os.fsync(destination.fileno())
+
+        if digest.hexdigest() != expected:
+            raise ValueError("Integrite SHA-256 non conforme.")
+
+        with open(staging / (name + ".sha256"), "x") as checksum:
+            checksum.write(f"{expected}  {name}\n")
+            checksum.flush()
+            os.fsync(checksum.fileno())
+
+        subprocess.run(
+            [
+                sys.executable,
+                "/usr/local/sbin/trimeta-validate-backup",
+                str(staging / name)
+            ],
+            check=True,
+            timeout=120
+        )
+
+        fd = os.open(staging, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+        os.rename(staging, final)
+
+        fd = os.open(vault, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+        print("SHA-256 : OK")
+        print("Publication sans ecrasement : OK")
+        print(f"Archive protegee : {final}")
+
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)

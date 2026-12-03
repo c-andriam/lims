@@ -1,0 +1,11 @@
+[Unit]
+Description=Trimeta LIMS - Bounded incoming storage
+
+[Mount]
+What=/srv/backups/trimeta-lims/.incoming.ext4
+Where=/srv/backups/trimeta-lims/incoming
+Type=ext4
+Options=loop,nodev,nosuid,noexec
+
+[Install]
+WantedBy=multi-user.target

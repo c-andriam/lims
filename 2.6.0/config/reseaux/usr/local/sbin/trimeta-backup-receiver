@@ -1,0 +1,139 @@
+#!/usr/bin/python3
+
+import os
+import re
+import sys
+import pwd
+import stat
+import hashlib
+import tempfile
+import subprocess
+from pathlib import Path
+
+os.umask(0o077)
+
+ROOT = Path("/srv/backups/trimeta-lims")
+INCOMING = ROOT / "incoming"
+VAULT = ROOT / "vault"
+RECEIPTS = ROOT / "receipts"
+
+def publish_receipt(name, record):
+    with tempfile.NamedTemporaryFile(
+        dir=RECEIPTS,
+        prefix=".pending-",
+        delete=False
+    ) as stream:
+        temporary = Path(stream.name)
+
+        try:
+            stream.write(record)
+            stream.flush()
+            os.fchmod(stream.fileno(), 0o644)
+            os.fsync(stream.fileno())
+        except Exception:
+            temporary.unlink(missing_ok=True)
+            raise
+
+    try:
+        os.replace(temporary, RECEIPTS / (name + ".sha256"))
+
+        fd = os.open(RECEIPTS, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+UID = pwd.getpwnam("lims-backup").pw_uid
+
+if os.geteuid() != 0:
+    sys.exit("Execution root obligatoire.")
+
+errors = 0
+published = 0
+existing = 0
+
+for checksum in sorted(INCOMING.glob("senaite-data-*.tar.gz.sha256")):
+    name = checksum.name.removesuffix(".sha256")
+
+    try:
+        if not re.fullmatch(
+            r"senaite-data-[0-9]{8}-[0-9]{6}-[0-9]+\.tar\.gz",
+            name
+        ):
+            raise ValueError("Nom non conforme.")
+
+        fd = os.open(
+            checksum,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        )
+
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != UID
+                or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600
+                or info.st_size > 256
+            ):
+                raise ValueError("Fichier SHA-256 non conforme.")
+
+            record = stream.read(257)
+
+        match = re.fullmatch(
+            rb"([a-f0-9]{64})  " +
+            re.escape(name.encode("ascii")) + rb"\n",
+            record
+        )
+
+        if not match:
+            raise ValueError("Format SHA-256 invalide.")
+
+        expected = match.group(1).decode("ascii")
+
+        final = VAULT / name
+
+        if final.exists():
+            if (final / checksum.name).read_bytes() != record:
+                raise ValueError("Conflit avec une archive protegee.")
+
+            with open(final / name, "rb") as stream:
+                actual = hashlib.file_digest(
+                    stream, "sha256"
+                ).hexdigest()
+
+            if actual != expected:
+                raise ValueError("Integrite du coffre non conforme.")
+
+            publish_receipt(name, record)
+
+            existing += 1
+            print(f"Deja protegee : {name}")
+            continue
+
+        subprocess.run(
+            [
+                "/usr/local/sbin/trimeta-backup-promote",
+                name,
+                expected
+            ],
+            check=True
+        )
+
+        publish_receipt(name, record)
+
+        published += 1
+
+    except Exception as exc:
+        errors += 1
+        print(f"ERREUR {name}: {exc}", file=sys.stderr)
+
+print(f"Nouvelles archives : {published}")
+print(f"Archives deja protegees : {existing}")
+print(f"Erreurs : {errors}")
+
+sys.exit(1 if errors else 0)

@@ -2,6 +2,13 @@
 set -eu
 umask 077
 
+MARKER=/data/.trimeta-restore-in-progress
+
+if [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
+    echo "ERREUR : restauration incomplete. Demarrage interdit." >&2
+    exit 1
+fi
+
 # Refuser une version officielle non validee.
 printf '%s  %s\n' \
     '00eef8accd2aa39f67f089179012a6df0387cb03361863dc6f4c70b796d8112a' \

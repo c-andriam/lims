@@ -1,0 +1,17 @@
+[Unit]
+Description=Sauvegarde securisee du LIMS Trimeta
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=srv
+Group=srv
+WorkingDirectory=/home/srv/lims/2.6.0
+Environment=HOME=/home/srv
+EnvironmentFile=/etc/trimeta-lims/backup.env
+UMask=0077
+ExecStart=/bin/sh /home/srv/lims/2.6.0/scripts/scheduled-backup.sh
+TimeoutStartSec=infinity
+StandardOutput=journal
+StandardError=journal

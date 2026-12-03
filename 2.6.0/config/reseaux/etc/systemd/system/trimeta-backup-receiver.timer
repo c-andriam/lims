@@ -1,0 +1,11 @@
+[Unit]
+Description=Trimeta LIMS - Periodic backup receiver
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=15s
+Unit=trimeta-backup-receiver.service
+
+[Install]
+WantedBy=timers.target

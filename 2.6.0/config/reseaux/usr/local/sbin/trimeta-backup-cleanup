@@ -1,0 +1,151 @@
+#!/usr/bin/python3
+
+import os
+import re
+import sys
+import pwd
+import stat
+import fcntl
+import hashlib
+import argparse
+import subprocess
+from pathlib import Path
+
+os.umask(0o077)
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--apply", action="store_true")
+args = parser.parse_args()
+
+ROOT = Path("/srv/backups/trimeta-lims")
+INCOMING = ROOT / "incoming"
+VAULT = ROOT / "vault"
+RECEIPTS = ROOT / "receipts"
+
+UID = pwd.getpwnam("lims-backup").pw_uid
+
+if os.geteuid() != 0:
+    sys.exit("Execution root obligatoire.")
+
+subprocess.run(
+    ["mountpoint", "-q", str(INCOMING)],
+    check=True
+)
+
+def checked_open(path, owner, mode):
+    fd = os.open(
+        path,
+        os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    )
+
+    try:
+        info = os.fstat(fd)
+
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != owner
+            or info.st_nlink != 1
+            or stat.S_IMODE(info.st_mode) != mode
+        ):
+            raise ValueError(f"Fichier non conforme : {path}")
+
+        return os.fdopen(fd, "rb")
+
+    except Exception:
+        os.close(fd)
+        raise
+
+def digest(path, owner):
+    with checked_open(path, owner, 0o600) as stream:
+        return hashlib.file_digest(
+            stream, "sha256"
+        ).hexdigest()
+
+def record(path, owner, mode):
+    with checked_open(path, owner, mode) as stream:
+        return stream.read(257)
+
+lock_fd = os.open(
+    ROOT / ".incoming.lock",
+    os.O_RDONLY | os.O_NOFOLLOW
+)
+
+with os.fdopen(lock_fd, "rb") as lock:
+    try:
+        fcntl.flock(
+            lock,
+            fcntl.LOCK_EX | fcntl.LOCK_NB
+        )
+    except BlockingIOError:
+        sys.exit(75)
+
+    eligible = 0
+    removed = 0
+    errors = 0
+
+    for checksum in sorted(
+        INCOMING.glob("senaite-data-*.tar.gz.sha256")
+    ):
+        name = checksum.name.removesuffix(".sha256")
+
+        if not re.fullmatch(
+            r"senaite-data-[0-9]{8}-[0-9]{6}-[0-9]+\.tar\.gz",
+            name
+        ):
+            continue
+
+        archive = INCOMING / name
+        protected = VAULT / name / name
+        receipt = RECEIPTS / checksum.name
+        protected_checksum = protected.with_name(checksum.name)
+
+        try:
+            if not protected.is_file() or not receipt.is_file():
+                print("En attente :", name)
+                continue
+
+            expected = digest(protected, 0)
+
+            reference = f"{expected}  {name}\n".encode("ascii")
+
+            if (
+                record(receipt, 0, 0o644) != reference
+                or record(protected_checksum, 0, 0o600) != reference
+                or record(checksum, UID, 0o600) != reference
+            ):
+                raise ValueError("Empreintes non conformes.")
+
+            present = os.path.lexists(archive)
+
+            if present and digest(archive, UID) != expected:
+                raise ValueError("Copie de reception non conforme.")
+
+            eligible += 1
+
+            print("ELIGIBLE :", name)
+
+            if args.apply:
+                if present:
+                    archive.unlink()
+                    removed += 1
+
+                checksum.unlink()
+                removed += 1
+
+        except Exception as exc:
+            errors += 1
+            print(f"ERREUR {name}: {exc}", file=sys.stderr)
+
+    if args.apply:
+        fd = os.open(INCOMING, os.O_RDONLY | os.O_DIRECTORY)
+
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    print("Archives eligibles :", eligible)
+    print("Fichiers supprimes :", removed)
+    print("Erreurs :", errors)
+
+    sys.exit(1 if errors else 0)

@@ -1,0 +1,11 @@
+[Unit]
+Description=Trimeta LIMS - Periodic remote backup transfer
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=15min
+AccuracySec=1min
+Unit=trimeta-backup-transfer.service
+
+[Install]
+WantedBy=timers.target

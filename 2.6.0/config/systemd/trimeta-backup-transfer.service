@@ -1,0 +1,28 @@
+[Unit]
+Description=Trimeta LIMS - Remote backup transfer
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=srv
+Group=srv
+WorkingDirectory=/home/srv/lims/2.6.0
+Environment=HOME=/home/srv
+EnvironmentFile=/etc/trimeta-lims/backup.env
+UMask=0077
+
+ExecStart=/bin/sh /home/srv/lims/2.6.0/scripts/backup-remote-retry.sh
+
+TimeoutStartSec=30min
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+StandardOutput=journal
+StandardError=journal

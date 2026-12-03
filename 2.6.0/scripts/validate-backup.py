@@ -21,6 +21,8 @@ def validate(path):
             if name.is_absolute() or '..' in name.parts:
                 raise ValueError('Chemin dangereux: ' + member.name)
             normalized = str(name)
+            if name.parts and name.parts[0] == '.trimeta-restore-in-progress':
+                raise ValueError('Marqueur de restauration interdit')
             if normalized in names:
                 raise ValueError('Entree dupliquee: ' + member.name)
             names.add(normalized)
