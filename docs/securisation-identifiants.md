@@ -109,3 +109,45 @@ avant toute recreation manuelle.
 - Invalidation des anciennes sessions non demontree.
 - Compatibilite Podman non validee.
 - Aucun deploiement en production effectue.
+
+## Cloture technique MP01 - 3 decembre 2026
+
+Version technique validee : 01de288.
+
+- Protection permanente Buildout validee sur DEV/TEST.
+- Conteneur, volume historique et secret local conserves.
+- Renouvellement des trousseaux _system, _forms et _anon.
+- Absence de secret partage confirmee.
+- Ancien jeton CSRF de test refuse.
+- Nouveau jeton CSRF accepte.
+- Ancienne session Alain invalidee.
+- Nouvelles connexions Alain et Marie validees.
+- Six echantillons conserves.
+- Rapports accessibles.
+- Recette finale DEV/TEST : 5/5.
+- HTTP et HTTPS : 200.
+- Tests automatises : 435/435.
+
+### Sauvegarde avant renouvellement
+
+Archive : senaite-data-20261203-085633-526638.tar.gz
+Taille : 16 Mo.
+Permissions archive et empreinte : 600.
+Verification SHA-256 : OK.
+
+### Reserves finales
+
+Les anciennes reserves concernant le deploiement DEV/TEST
+et le renouvellement des cles sont levees.
+
+La cause du premier echec de connexion Marie reste indeterminee.
+La connexion suivante a ete validee sans changement de mot de passe.
+
+L'historique Git n'a pas ete reecrit.
+Les anciens identifiants exposes ne doivent jamais etre reutilises.
+La compatibilite Podman reste a valider.
+La restauration de cette derniere archive n'a pas ete testee.
+La confiance du certificat HTTPS reste a valider.
+Aucun deploiement en production effectue.
+
+Statut : MP01 valide techniquement sur DEV/TEST.
