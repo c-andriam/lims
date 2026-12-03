@@ -23,3 +23,6 @@ docker-compose.yml.orig
 
 # Archives completes, empreintes et fichiers provisoires de la base locale.
 /2.6.0/backups/
+
+# Donnees locales SENAITE - hors versionnement
+/2.6.0/data/
