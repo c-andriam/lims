@@ -2,6 +2,8 @@ services:
   senaite:
     image: docker.io/senaite/senaite:v2.6.0
     container_name: senaite
+    entrypoint: ["/bin/sh", "/opt/trimeta-scripts/secure-entrypoint.sh"]
+    command: ["start"]
     restart: unless-stopped
     stop_grace_period: 60s
     stop_signal: SIGINT
@@ -13,7 +15,8 @@ services:
     volumes:
       - senaite-data:/data
       - ./addons/senaite.trimeta.samplefields:/home/senaite/senaitelims/src/senaite.trimeta.samplefields:z
-      - ./custom.cfg:/home/senaite/senaitelims/custom.cfg:z
+      - ./trimeta.cfg:/opt/trimeta-config/trimeta.cfg:ro,z
+      - ./.private/bootstrap-password:/opt/trimeta-private/bootstrap-password:ro,z
       - ./test.cfg:/opt/trimeta-test.cfg:ro,z
       - ./scripts:/opt/trimeta-scripts:ro,z
     environment:
@@ -24,7 +27,6 @@ services:
       # C'est la cause reelle des "Permission denied" au git pull.
       - PYTHONDONTWRITEBYTECODE=1
       - SITE=senaite
-      - PASSWORD=bebex
       - TZ=Indian/Antananarivo
 volumes:
   senaite-data:

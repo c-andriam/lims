@@ -26,3 +26,9 @@ docker-compose.yml.orig
 
 # Donnees locales SENAITE - hors versionnement
 /2.6.0/data/
+
+# Configuration privee locale - hors Git
+/2.6.0/.private/
+
+# Captures et traces de navigation Playwright
+.playwright-cli/

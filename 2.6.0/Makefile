@@ -63,6 +63,11 @@ ARGS ?=
         first-setup redeploy-instance test test-list test-pure check-engine fix-perms doctor require-running test-env impress-info dashboard-info sync \
         audit-listes i18n wait-ready test-setup stop test-backup
 
+.PHONY: prepare-bootstrap
+
+prepare-bootstrap: ## Prepare le secret local
+	@python3 scripts/prepare-bootstrap.py
+
 check-engine:
 	@if [ -z "$(ENGINE)" ]; then \
 		echo "ERREUR: ni podman ni docker n'est installe."; exit 1; fi
@@ -95,7 +100,7 @@ start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
 	@if $(EXISTING) detect; then \
 		$(EXISTING) start && $(COMPOSE_EXISTING_HTTPS) up -d; \
 	else \
-		$(COMPOSE_HTTPS) up -d; \
+		python3 scripts/prepare-bootstrap.py && $(COMPOSE_HTTPS) up -d; \
 	fi
 	@ENGINE="$(ENGINE)" HTTPS_HOST="$(HTTPS_HOST)" HTTPS_PORT="$(HTTPS_PORT)" sh scripts/wait-https.sh
 
@@ -109,7 +114,7 @@ https-ca: check-engine ## Affiche le certificat CA public a importer sur les cli
 	@$(ENGINE) exec senaite-https cat /data/caddy/pki/authorities/local/root.crt
 
 up: ## Demarre SENAITE en arriere-plan
-	@if $(EXISTING) detect; then $(EXISTING) start; else $(COMPOSE) up -d; fi
+	@if $(EXISTING) detect; then $(EXISTING) start; else python3 scripts/prepare-bootstrap.py && $(COMPOSE) up -d; fi
 	@ENGINE=$(ENGINE) SERVICE=$(SERVICE) PORT=$(PORT) sh scripts/require-running.sh
 	@echo "SENAITE demarre -> $(SITE_URL)"
 
@@ -124,7 +129,7 @@ down: ## Arrete et supprime les containers (garde les volumes)
 	else $(COMPOSE_HTTPS) down; fi
 
 restart: check-engine ## Redemarre proprement en conservant le mode HTTPS
-	+@set -e; if $(ENGINE) container inspect senaite-https >/dev/null 2>&1; then \
+	+@set -e; if $(EXISTING) detect; then $(EXISTING) check; fi; if $(ENGINE) container inspect senaite-https >/dev/null 2>&1; then \
 		$(MAKE) down; $(MAKE) start; \
 	else \
 		$(MAKE) down; $(MAKE) up; \

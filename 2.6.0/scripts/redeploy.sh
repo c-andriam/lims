@@ -38,6 +38,26 @@ if [ -z "$ENGINE" ]; then
     exit 1
 fi
 
+# Verifier la configuration avant toute compilation.
+entrypoint=$("$ENGINE" inspect     -f '{{json .Config.Entrypoint}}' "$SERVICE") || exit 1
+
+if [ "$entrypoint" != '["/bin/sh","/opt/trimeta-scripts/secure-entrypoint.sh"]' ]; then
+    echo "ERREUR: ancien mecanisme de demarrage." >&2
+    echo "Migration securisee requise avant redeploiement." >&2
+    exit 1
+fi
+
+private_mount=$("$ENGINE" inspect     -f '{{range .Mounts}}{{if eq .Destination "/opt/trimeta-private/bootstrap-password"}}{{.Source}}|{{.RW}}{{end}}{{end}}' "$SERVICE") || exit 1
+
+if [ "$private_mount" != "$(pwd)/.private/bootstrap-password|false" ]; then
+    echo "ERREUR: montage prive non conforme." >&2
+    exit 1
+fi
+
+test -f .private/bootstrap-password || exit 1
+
+python3 scripts/prepare-bootstrap.py || exit 1
+
 PARTS="${PARTS:-instance}"
 
 echo "Compilation de l'add-on dans le container (partie: $PARTS)..."

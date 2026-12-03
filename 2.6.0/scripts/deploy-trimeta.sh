@@ -19,6 +19,7 @@ if docker container inspect "$saved" >/dev/null 2>&1; then
     exit 1
 fi
 docker volume inspect "$volume" >/dev/null
+python3 scripts/prepare-bootstrap.py
 docker compose -p lims-trimeta -f compose.yml -f compose.production.yml config --quiet
 # Avant l'interruption: verifier code et traductions.
 make test-pure
