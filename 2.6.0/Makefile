@@ -186,8 +186,7 @@ wait-ready: ## Attend que le site reponde en HTTP (READY_TIMEOUT=600 par defaut)
 # ---------------------------------------------------------------------
 
 test-setup: require-running ## Installe le lanceur des tests Plone dans le conteneur
-	@$(ENGINE) exec -i $(SERVICE) sh -c 'cd $(INSTANCE_DIR) && buildout -c /opt/trimeta-test.cfg buildout:parts=test'
-	@ENGINE=$(ENGINE) TARGET=addons QUIET=1 sh scripts/fix-perms.sh
+	@ENGINE=$(ENGINE) SERVICE=$(SERVICE) INSTANCE_DIR=$(INSTANCE_DIR) PARTS=test BUILDOUT_CONFIG=/opt/trimeta-test.cfg sh scripts/redeploy.sh
 
 test: require-running ## Lance les tests de l'add-on dans le container
 	@echo "Tests de $(ADDON)..."

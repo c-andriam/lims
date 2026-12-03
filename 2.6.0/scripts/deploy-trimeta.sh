@@ -18,6 +18,8 @@ if docker container inspect "$saved" >/dev/null 2>&1; then
     echo "ERREUR: $saved existe deja; verifier la migration precedente." >&2
     exit 1
 fi
+ENGINE=docker sh scripts/check-compose-service.sh \
+    lims-trimeta senaite senaite
 docker volume inspect "$volume" >/dev/null
 python3 scripts/prepare-bootstrap.py
 docker compose -p lims-trimeta -f compose.yml -f compose.production.yml config --quiet

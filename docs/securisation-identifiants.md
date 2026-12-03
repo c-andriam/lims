@@ -77,3 +77,35 @@ Aucun deploiement en production effectue.
 - Le cycle complet make start / make restart reste a tester.
 - La compatibilite Podman reste a verifier.
 - Aucun deploiement en production autorise.
+
+## Validation complementaire du 3 decembre 2026
+
+- Migration securisee DEV/TEST effectuee.
+- Recette fonctionnelle de repetition : 10/10.
+- Recette fonctionnelle DEV/TEST : 8/8.
+- make start et make restart valides avec Docker Compose.
+- Conservation du volume historique et des comptes testes.
+- Aucun compte admin dans la sauvegarde avant migration.
+- Secret absent des journaux Docker controles.
+- Protection automatique des fichiers sensibles apres Buildout.
+- Protection des commandes de redeploiement et test-setup.
+- Tests automatises de non-regression : 435/435.
+
+## Incident Docker Compose
+
+Deux anciens conteneurs de test ont ete supprimes lors
+de la recreation du service senaite.
+
+Le volume historique et les volumes nommes de restauration
+et de repetition sont restes presents.
+
+Ajout d'un controle preventif des identites Compose
+avant la migration. Ce controle doit aussi etre utilise
+avant toute recreation manuelle.
+
+## Reserves restantes
+
+- Application finale des nouvelles protections a DEV/TEST.
+- Invalidation des anciennes sessions non demontree.
+- Compatibilite Podman non validee.
+- Aucun deploiement en production effectue.

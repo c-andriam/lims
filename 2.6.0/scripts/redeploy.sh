@@ -59,14 +59,39 @@ test -f .private/bootstrap-password || exit 1
 python3 scripts/prepare-bootstrap.py || exit 1
 
 PARTS="${PARTS:-instance}"
+BUILDOUT_CONFIG="${BUILDOUT_CONFIG:-custom.cfg}"
+
+case "$BUILDOUT_CONFIG" in
+    custom.cfg|/opt/trimeta-test.cfg) ;;
+    *)
+        echo "ERREUR : configuration Buildout non autorisee." >&2
+        exit 1
+        ;;
+esac
 
 echo "Compilation de l'add-on dans le container (partie: $PARTS)..."
-"$ENGINE" exec -i "$SERVICE" bash -c "cd $INSTANCE_DIR && buildout -c custom.cfg buildout:parts=$PARTS"
+"$ENGINE" exec -u 0 "$SERVICE" \
+    sh /opt/trimeta-scripts/protect-bootstrap-files.sh || exit 1
+
+"$ENGINE" exec -i -u 0 "$SERVICE" bash -c '
+    umask 077
+    cd "$1" && buildout -c "$3" "buildout:parts=$2"
+' sh "$INSTANCE_DIR" "$PARTS" "$BUILDOUT_CONFIG"
 STATUS=$?
 
-# --- Toujours, quel que soit le sort de buildout.
+# Proteger les fichiers meme si buildout echoue.
+"$ENGINE" exec -u 0 "$SERVICE" \
+    sh /opt/trimeta-scripts/protect-bootstrap-files.sh
+PROTECTION_STATUS=$?
+
 echo ""
 ENGINE="$ENGINE" TARGET=addons QUIET=1 sh scripts/fix-perms.sh
+PERMISSIONS_STATUS=$?
+
+if [ "$PROTECTION_STATUS" -ne 0 ] || [ "$PERMISSIONS_STATUS" -ne 0 ]; then
+    echo "ERREUR : protection ou reparation incomplete." >&2
+    exit 1
+fi
 
 if [ "$STATUS" -eq 0 ]; then
     exit 0

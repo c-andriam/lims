@@ -2,6 +2,14 @@
 set -eu
 umask 077
 
+# Refuser une version officielle non validee.
+printf '%s  %s\n' \
+    '00eef8accd2aa39f67f089179012a6df0387cb03361863dc6f4c70b796d8112a' \
+    '/docker-entrypoint.sh' | sha256sum -c - >/dev/null || {
+        echo "ERREUR : entrypoint officiel incompatible." >&2
+        exit 1
+    }
+
 BASE=/home/senaite/senaitelims
 SECRET_FILE=/opt/trimeta-private/bootstrap-password
 
@@ -49,4 +57,12 @@ trap - EXIT
 
 echo "Configuration securisee : OK"
 
-exec /docker-entrypoint.sh "$@"
+# Adapter en memoire le script officiel valide.
+official=$(awk '
+    /^# ZEO Server$/ {
+        print "/bin/sh /opt/trimeta-scripts/protect-bootstrap-files.sh"
+    }
+    { print }
+' /docker-entrypoint.sh)
+
+exec /bin/bash -c "$official" /docker-entrypoint.sh "$@"
