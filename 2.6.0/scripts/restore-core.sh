@@ -16,6 +16,7 @@ case "$RECOVER" in
     yes|no) ;;
     *) exit 1 ;;
 esac
+EMPTY_TARGET_VOLUME="${EMPTY_TARGET_VOLUME:-}"
 CONFIRM="${CONFIRM:-}"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
@@ -103,6 +104,11 @@ check_target()
     [ "$CURRENT" = "$SOURCE" ] ||
         fail "Le stockage cible a change."
 
+    if [ -n "$EMPTY_TARGET_VOLUME" ]; then
+        volume=$("$ENGINE" inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Type}}:{{.Name}}{{end}}{{end}}' "$SERVICE")
+        [ "$volume" = "volume:$EMPTY_TARGET_VOLUME" ] || fail "Identite du volume neuf incorrecte."
+    fi
+
     RUNNING_CONTAINERS=$("$ENGINE" ps --format '{{.Names}}')
 
     for OTHER in $RUNNING_CONTAINERS
@@ -120,7 +126,11 @@ check_target
 
 # Le verrou est deja acquis par restore.sh.
 
-if [ "$RECOVER" = yes ]; then
+if [ -n "$EMPTY_TARGET_VOLUME" ]; then
+    [ "$RECOVER" = no ] || fail "Choisir initialisation ou recuperation."
+    # Une extraction interrompue sera reprise avec cette meme archive.
+    SAFETY_RECORD=$(cat "$STAGING/calculated.sha256")
+elif [ "$RECOVER" = yes ]; then
     # Ne jamais sauvegarder une base partiellement restauree.
     SAFETY_RECORD=$(cat "$STAGING/calculated.sha256")
 
@@ -158,6 +168,7 @@ echo "Restauration vers $SOURCE"
 
 "$ENGINE" run --rm -i --pull never --network none \
     --name "$STORAGE_HELPER" \
+    --mount "type=bind,source=$SCRIPT_DIR/check-zodb-blobs.py,target=/opt/trimeta-check-zodb.py,readonly" \
     --volumes-from "$SERVICE" \
     --entrypoint /bin/sh "$IMAGE" -eu -c '
         umask 077
@@ -165,6 +176,10 @@ echo "Restauration vers $SOURCE"
         marker=/data/.trimeta-restore-in-progress
         mode="$1"
         record="$2"
+        if [ -n "${3:-}" ]; then
+            first=$(find /data -mindepth 1 -maxdepth 1 -print -quit)
+            [ -z "$first" ] || { echo "ERREUR : volume cible non vide." >&2; exit 1; }
+        fi
 
         if [ "$mode" = yes ]; then
             if [ ! -f "$marker" ] || [ -L "$marker" ]; then
@@ -190,11 +205,14 @@ echo "Restauration vers $SOURCE"
 
         sync -f /data
 
-        find /data -mindepth 1 -maxdepth 1 \
-            ! -name .trimeta-restore-in-progress \
-            -exec rm -rf -- {} +
+        if [ -z "${3:-}" ]; then
+            find /data -mindepth 1 -maxdepth 1 \
+                ! -name .trimeta-restore-in-progress \
+                -exec rm -rf -- {} +
+        fi
 
         tar xzf - -C /data
+        /home/senaite/senaitelims/bin/zopepy /opt/trimeta-check-zodb.py
 
         sync -f /data
 
@@ -202,7 +220,7 @@ echo "Restauration vers $SOURCE"
 
         sync -f /data
 
-    ' trimeta-restore "$RECOVER" "$SAFETY_RECORD" \
+    ' trimeta-restore "$RECOVER" "$SAFETY_RECORD" "$EMPTY_TARGET_VOLUME" \
     < "$STAGING/$NAME"
 
 echo "Restauration terminee. Conteneur maintenu a l arret."

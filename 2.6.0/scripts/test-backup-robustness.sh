@@ -11,8 +11,7 @@ mkdir -p "$TEMP/bin"
 mkdir -p "$TEMP/data/filestorage"
 mkdir -p "$TEMP/data/blobstorage"
 
-printf 'FS21synthetic-test-data' > \
-    "$TEMP/data/filestorage/Data.fs"
+python3 "$SOURCE/test-filestorage-fixture.py" "$TEMP/data/filestorage/Data.fs" synthetic
 
 printf 'synthetic-blob' > \
     "$TEMP/data/blobstorage/test"

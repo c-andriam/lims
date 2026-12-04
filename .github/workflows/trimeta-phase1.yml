@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'release/trimeta-phase1-*'
+      - 'fix/phase1-production-readiness'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -26,6 +27,15 @@ jobs:
         run: make i18n
       - name: Pure regression tests
         run: make test-pure
+      - name: Storage and bootstrap regression tests
+        run: |
+          python3 scripts/test-backup.py
+          python3 scripts/test-storage-lock.py
+          python3 scripts/test-backup-retention.py
+          sh scripts/test-backup-robustness.sh
+          sh scripts/test-backup-remote-retry.sh
+          sh scripts/test-bootstrap-guards.sh
+          sh scripts/test-redeploy-protection.sh
       - name: Python syntax
         run: python3 -m compileall -q addons/senaite.trimeta.samplefields
       - name: JavaScript syntax
@@ -58,3 +68,27 @@ jobs:
           parser.getCode()
           print("TAL compilation OK:", path)
           PY
+
+  native-and-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: 2.6.0
+    env:
+      RESTORE_TEST_IMAGE: docker.io/senaite/senaite@sha256:74be8f37736980d1615aed616a20562fa5326044173ea6675a28146450181ff3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Native SENAITE APIs and bilingual report formatting
+        run: sh scripts/test-senaite-qualification.sh
+      - name: Isolated FileStorage and blob recovery
+        run: sh scripts/test-restore-recovery.sh
+      - name: Receiver mixed batch
+        run: sh scripts/test-receiver-mixed.sh
+      - name: Browser logic
+        run: |
+          for test in addons/*/senaite/trimeta/samplefields/tests/*.js scripts/test-numeric-fields.js; do
+            node "$test"
+          done

@@ -60,6 +60,14 @@ while not (home / "release").exists():
 
         assert probe() == 75
 
+        for target in ("start", "up", "stop", "down", "restart",
+                       "deploy", "redeploy-instance", "first-setup", "clean"):
+            result = subprocess.run(
+                ["make", "-s", target, "ENGINE=false", "COMPOSE=false"],
+                cwd=script.parents[1], env=env, capture_output=True,
+                text=True, timeout=5)
+            assert result.returncode and "operation de stockage deja en cours" in result.stderr, target
+
         print("H04.7.1 - Verrou initial actif : OK")
 
         os.kill(holder, signal.SIGKILL)
@@ -83,6 +91,8 @@ while not (home / "release").exists():
 
         assert status == 0
 
+        subprocess.run(["sh", str(script), "sh", str(script), "true"],
+                       env=env, check=True, timeout=5)
         print("H04.7.3 - Verrou libere apres operation : OK")
 
     finally:

@@ -4,6 +4,11 @@ umask 077
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
+if [ "${1:-}" != --locked ]; then
+    exec sh "$SCRIPT_DIR/with-storage-lock.sh" sh "$0" --locked
+fi
+sh "$SCRIPT_DIR/with-storage-lock.sh" --assert-held
+
 cd "$SCRIPT_DIR/.."
 
 export ENGINE=docker

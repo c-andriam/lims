@@ -112,6 +112,7 @@ echo "Stockage sauvegarde: $SOURCE"
 
 "$ENGINE" run --rm --pull never \
     --name "$STORAGE_HELPER" --network none \
+    --mount "type=bind,source=$SCRIPT_DIR/check-zodb-blobs.py,target=/opt/trimeta-check-zodb.py,readonly" \
     --volumes-from "$SERVICE:ro" \
     --entrypoint /bin/sh "$IMAGE" -eu -c '
         marker=/data/.trimeta-restore-in-progress
@@ -121,6 +122,7 @@ echo "Stockage sauvegarde: $SOURCE"
             exit 1
         fi
 
+        /home/senaite/senaitelims/bin/zopepy /opt/trimeta-check-zodb.py >&2
         exec /bin/tar czf - -C /data .
     ' > "$PARTIAL"
 

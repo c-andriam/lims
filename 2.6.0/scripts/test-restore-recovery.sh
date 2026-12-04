@@ -2,7 +2,9 @@
 set -eu
 umask 077
 
-test "$(hostname)" = senaite
+if [ -z "${RESTORE_TEST_IMAGE:-}" ]; then
+    test "$(hostname)" = senaite
+fi
 
 SOURCE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
@@ -27,20 +29,37 @@ export SERVICE="$TARGET"
 
 mkdir -m 700 "$HOME"
 
-IMAGE=$(docker inspect -f '{{.Image}}' senaite-mp01-rehearsal)
+IMAGE=${RESTORE_TEST_IMAGE:-$(docker inspect -f '{{.Image}}' senaite-mp01-rehearsal)}
 
 # Creer deux archives valides contenant des donnees fictives.
-mkdir -p "$TEMP/data/filestorage"
-mkdir -p "$TEMP/data/blobstorage"
+fixture()
+{
+    name="$1"
+    docker run --rm -i --network none --read-only --tmpfs /data --tmpfs /tmp \
+        --entrypoint /home/senaite/senaitelims/bin/zopepy "$IMAGE" /dev/stdin "$name" \
+        > "$TEMP/$name.tar.gz" <<'PYFIXTURE'
+import os, sys, tarfile, transaction
+from ZODB import DB
+from ZODB.FileStorage import FileStorage
+from ZODB.blob import Blob
+os.mkdir("/data/filestorage")
+db = DB(FileStorage("/data/filestorage/Data.fs", blob_dir="/data/blobstorage"))
+connection = db.open()
+root = connection.root()
+root["description"] = sys.argv[1]
+root["attachment"] = Blob(b"synthetic attachment")
+transaction.commit()
+connection.close()
+db.close()
+with tarfile.open(fileobj=sys.stdout, mode="w|gz") as archive:
+    archive.add("/data", arcname=".")
+PYFIXTURE
+}
 
-printf 'FS21original-data' > "$TEMP/data/filestorage/Data.fs"
-printf 'original-blob' > "$TEMP/data/blobstorage/test"
-
-tar czf "$TEMP/original.tar.gz" -C "$TEMP/data" .
-
-printf 'FS21modified-data' > "$TEMP/data/filestorage/Data.fs"
-
-tar czf "$TEMP/modified.tar.gz" -C "$TEMP/data" .
+fixture original
+fixture modified
+ORIGINAL_HASH=$(tar xOzf "$TEMP/original.tar.gz" ./filestorage/Data.fs | sha256sum | cut -d " " -f 1)
+MODIFIED_HASH=$(tar xOzf "$TEMP/modified.tar.gz" ./filestorage/Data.fs | sha256sum | cut -d " " -f 1)
 
 (
     cd "$TEMP"
@@ -56,11 +75,17 @@ docker create \
     --entrypoint /bin/sh \
     "$IMAGE" -c true >/dev/null
 
-# Initialiser uniquement le volume temporaire.
-docker run --rm -i --network none \
-    --volumes-from "$TARGET" \
-    --entrypoint /bin/tar "$IMAGE" \
-    xzf - -C /data < "$TEMP/original.tar.gz"
+# Reprise sur volume neuf depuis une archive synthetique.
+(cd "$TEMP" && sha256sum original.tar.gz > original.tar.gz.sha256)
+if EMPTY_TARGET_VOLUME=incorrect CONFIRM=yes FILE="$TEMP/original.tar.gz" sh "$SOURCE/restore.sh"; then
+    echo "ECHEC : mauvais volume accepte" >&2
+    exit 1
+fi
+EMPTY_TARGET_VOLUME="$VOLUME" CONFIRM=yes FILE="$TEMP/original.tar.gz" sh "$SOURCE/restore.sh"
+if EMPTY_TARGET_VOLUME="$VOLUME" CONFIRM=yes FILE="$TEMP/modified.tar.gz" sh "$SOURCE/restore.sh"; then
+    echo "ECHEC : volume non vide accepte" >&2
+    exit 1
+fi
 
 # Creer une veritable sauvegarde de secours.
 BACKUP_DIR="$HOME/.local/share/trimeta-lims/backups/before-restore/$TARGET"
@@ -164,9 +189,9 @@ RECOVER=yes CONFIRM=yes FILE="$SAFETY" \
 docker run --rm --network none \
     --volumes-from "$TARGET:ro" \
     --entrypoint /bin/sh "$IMAGE" -eu -c '
-        test "$(cat /data/filestorage/Data.fs)" = FS21original-data
-        test "$(cat /data/blobstorage/test)" = original-blob
-    '
+        test "$(sha256sum /data/filestorage/Data.fs | cut -d " " -f 1)" = "$1"
+        test "$(cat "$(find /data/blobstorage -name "*.blob" -print -quit)")" = "synthetic attachment"
+    ' verify "$ORIGINAL_HASH"
 
 echo "H04.5 - Donnees originales recuperees : OK"
 
@@ -187,11 +212,31 @@ RECOVER=no CONFIRM=yes FILE="$TEMP/modified.tar.gz" \
 docker run --rm --network none \
     --volumes-from "$TARGET:ro" \
     --entrypoint /bin/sh "$IMAGE" -eu -c '
-        test "$(cat /data/filestorage/Data.fs)" = FS21modified-data
+        test "$(sha256sum /data/filestorage/Data.fs | cut -d " " -f 1)" = "$1"
         test ! -e /data/.trimeta-restore-in-progress
         test ! -L /data/.trimeta-restore-in-progress
-    '
+    ' verify "$MODIFIED_HASH"
 
 echo "H04.6 bis - Restauration normale : OK"
 
+# Archive structurellement valide dont le blob courant manque.
+python3 - "$TEMP" <<'PYBLOB'
+import sys
+import tarfile
+from pathlib import Path
+
+root = Path(sys.argv[1])
+with tarfile.open(root / "modified.tar.gz") as source, tarfile.open(
+        root / "missing.tar.gz", "w:gz") as destination:
+    for entry in source:
+        if not entry.name.endswith(".blob"):
+            destination.addfile(entry, source.extractfile(entry) if entry.isfile() else None)
+PYBLOB
+(cd "$TEMP" && sha256sum missing.tar.gz > missing.tar.gz.sha256)
+expect_failure "Blob reference absent" env CONFIRM=yes FILE="$TEMP/missing.tar.gz" sh "$SOURCE/restore.sh"
+record=$(docker run --rm --network none --volumes-from "$TARGET:ro" --entrypoint /bin/cat \
+    "$IMAGE" /data/.trimeta-restore-in-progress)
+rescue="${record#*  }"
+RECOVER=yes CONFIRM=yes FILE="$BACKUP_DIR/$rescue" sh "$SOURCE/restore.sh"
+echo "Blob manquant refuse et sauvegarde de secours restauree : OK"
 echo "MP02-H04 - 5/5 tests principaux valides"

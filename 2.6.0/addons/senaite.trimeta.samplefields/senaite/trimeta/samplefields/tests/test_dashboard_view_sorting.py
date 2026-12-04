@@ -38,6 +38,14 @@ class TestDashboardViewSorting(unittest.TestCase):
         self.analyses = FakeCatalog([
             FakeBrain('S1', 'VAN', '1', 1), FakeBrain('S1', 'VAN', '10', 2),
             FakeBrain('S2', 'VAN', '2', 1), FakeBrain('S3', 'VAN', '5', 1)])
+        self.denied = set()
+        original_check = view.check_permission
+        self.addCleanup(setattr, view, 'check_permission', original_check)
+        view.check_permission = lambda perm, obj: (
+            perm != view.ViewResults or obj.getRequestID not in self.denied)
+        original_get = view.api.get_object
+        self.addCleanup(setattr, view.api, 'get_object', original_get)
+        view.api.get_object = lambda brain: brain
         previous = view.api.get_tool
         self.addCleanup(setattr, view.api, 'get_tool', previous)
         view.api.get_tool = lambda name: self.samples if name == SAMPLE_CATALOG else self.analyses
@@ -50,6 +58,11 @@ class TestDashboardViewSorting(unittest.TestCase):
         self.view.default_review_state = 'default'
         self.view.pagesize = 2
         self.view._column_keywords = {'Vanillin':['VAN']}
+
+    def test_hidden_results_are_removed_before_aggregation(self):
+        self.denied.add('S1')
+        visible = list(self.view.readable_analyses({'getKeyword': ['VAN']}))
+        self.assertEqual(set(brain.getRequestID for brain in visible), {'S2', 'S3'})
 
     def select_sort(self, criterion, direction='ascending'):
         self.view.request['trimeta_dashboard_sort_on'] = criterion

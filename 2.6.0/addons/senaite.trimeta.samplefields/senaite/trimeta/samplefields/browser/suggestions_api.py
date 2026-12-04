@@ -6,6 +6,7 @@ from AccessControl import Unauthorized, getSecurityManager
 from Products.CMFCore.permissions import ManagePortal
 from Products.Five.browser import BrowserView
 from bika.lims import api
+from senaite.core.permissions import AddAnalysisRequest
 from plone.protect import CheckAuthenticator
 from plone.protect.authenticator import createToken
 
@@ -23,9 +24,15 @@ class SuggestionsAPI(BrowserView):
         if user is None or user.getUserName() == "Anonymous User":
             raise Unauthorized()
 
+        if api.get_current_client():
+            raise Unauthorized()
+
         method = self.request.get("REQUEST_METHOD")
         can_manage = getSecurityManager().checkPermission(ManagePortal, api.get_portal())
         if method == "GET":
+            if not (can_manage or getSecurityManager().checkPermission(
+                    AddAnalysisRequest, self.context)):
+                raise Unauthorized()
             field = self.request.form.get("field", "")
             return json.dumps({
                 "suggestions": suggestions.list_suggestions(field),
