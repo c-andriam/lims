@@ -14,7 +14,7 @@ import senaite
 senaite.__path__.append("/audit/senaite")
 prefix = "senaite.trimeta.samplefields.tests."
 modules = ["test_repetitions", "test_suggestion_access", "test_dashboard_view_sorting",
-           "test_coa_precision_pure", "test_coa_result_precision", "test_worksheet_precision_wiring"]
+           "test_coa_precision_pure", "test_coa_result_precision", "test_coa_pagination_native", "test_worksheet_precision_wiring"]
 suite = unittest.defaultTestLoader.loadTestsFromNames([prefix + name for name in modules])
 sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())
 PY

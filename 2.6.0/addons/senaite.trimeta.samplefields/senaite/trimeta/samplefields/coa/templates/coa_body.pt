@@ -90,6 +90,11 @@
       background-color: #eeeeee !important;
       color: #000000 !important;
     }
+    /* Print result tables in normal block flow so page headers repeat. */
+    .report .row.section-results.trimeta-coa-body {
+      display: block;
+      page-break-before: always;
+    }
     .report .trimeta-coa-body table thead {
       display: table-header-group;
     }

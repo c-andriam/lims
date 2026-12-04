@@ -61,3 +61,19 @@ Chemins relatifs : S = 2.6.0/scripts ; P = 2.6.0/addons/senaite.trimeta.samplefi
 3. Qualifier les sauvegardes sur deux hôtes de recette avec coupure du transport, capacité contrainte, rétention décidée, restauration d’une pièce jointe et objectifs de reprise approuvés. Réserver toute simulation électrique à une infrastructure dédiée.
 4. Formaliser précision et contrats CSV ; tester l’import par le point d’entrée métier, l’idempotence, la reprise, les erreurs de ligne, les locales et les valeurs limites. Ajouter la vérification de rendu à la CI et rendre l’unité portable.
 5. Faire signer le procès-verbal de qualification par l’exploitation et le laboratoire avant toute décision de mise en production. La présente campagne établit des résultats techniques ; aucune approbation métier ni disponibilité future n’est présumée.
+
+## Contre-essai Q16 sur la recette Ubuntu
+
+Le gabarit commun fait commencer les résultats sur une nouvelle page et utilise le flux de blocs pour cette section. Ce choix peut allonger certains COA courts. Le contrôle porte sur le rendu provisoire avec l’image SENAITE 2.6.0 identifiée plus haut.
+
+| Jeu synthétique | Rendu français et anglais | Contrôle |
+|---|---|---|
+| Une mesure, même référence que le témoin initial | Deux pages dans chaque langue | En-têtes au-dessus du résultat sur la page 2, valeur 0,09 ou 0.09. Le PDF anglais initial échoue au même contrôle. |
+| 65 mesures, une catégorie | Quatre pages par langue | 31, 33 et 1 mesures sur les pages 2 à 4. Les 65 identifiants apparaissent une fois ; les colonnes sont répétées et alignées. |
+| 65 mesures, deux catégories | Quatre pages par langue | 29, 33 et 3 mesures sur les pages 2 à 4. Les en-têtes distinguent les catégories et les unités mg/kg et %. |
+
+Les six PDF sont générés par Impress sur le site synthétique ; les textes et leurs coordonnées ont été contrôlés puis les pages rendues examinées visuellement. Les PDF et aperçus sont conservés sous les préfixes q16-short, q16-long, q16-mixed et q16-preview dans le dossier de preuves. Les objets de la fixture multipage sont abandonnés en fin de transaction.
+
+La suite native inclut désormais test_coa_pagination_native.py. Elle utilise le moteur WeasyPrint de l’image et le CSS du gabarit pour contrôler la position des résultats, la répétition des colonnes et l’intégralité des lignes. Le nouveau test échoue sur le gabarit précédent et réussit sur le correctif. La commande sh scripts/test-senaite-qualification.sh réussit avec 42 tests ; make test-pure réussit avec 421 tests, dans 2.6.0.
+
+**Décision Q16** — Défaut corrigé et vérifié sur ces six COA provisoires. La réception métier d’un document final signé et le contrôle des accès après publication restent ouverts. Aucun déploiement de production.
