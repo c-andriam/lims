@@ -35,10 +35,56 @@ class TestCoaPagination(unittest.TestCase):
             results = [word for word in words if word in labels]
             if results:
                 result_pages += 1
-                self.assertGreater(index, 0)
                 self.assertIn("Measure", words)
                 self.assertIn("Value", words)
                 self.assertLess(words.index("Value"), words.index(results[0]))
                 observed.extend(results)
         self.assertGreater(result_pages, 1)
         self.assertEqual(observed, labels)
+
+    def test_short_results_use_available_page(self):
+        path = os.path.join(os.path.dirname(__file__), "..", "coa",
+                            "templates", "coa_body.pt")
+        with open(path, encoding="utf-8") as template:
+            style = template.read().split(
+                '<style type="text/css">', 1
+            )[1].split("@page {", 1)[0]
+
+        html = """<style>
+            @page { size: A5; margin: 15mm }
+            .row { display: flex }
+            %s
+            </style>
+            <div class="report">
+              <p>Summary</p>
+              <div class="row section-results trimeta-coa-body">
+                <div>
+                  <h1>Results</h1>
+                  <table>
+                    <thead>
+                      <tr><th>Measure</th><th>Value</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>Vanillin</td><td>2.58</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>""" % style
+
+        pages = HTML(string=html).render().pages
+
+        self.assertEqual(len(pages), 1)
+
+        words = [
+            box.text
+            for box in pages[0]._page_box.descendants()
+            if hasattr(box, "text")
+        ]
+
+        self.assertIn("Vanillin", words)
+        self.assertIn("Value", words)
+        self.assertLess(
+            words.index("Value"),
+            words.index("Vanillin")
+        )
