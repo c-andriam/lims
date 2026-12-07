@@ -260,6 +260,9 @@ MODULES = [
 
 # (fichier de test, classes qui n'ont pas besoin d'un site Plone)
 PURE_CASES = [
+    ("test_security_scientific_scope.py", None),
+    ("test_security_provenance.py", ["TestScientificProvenance"]),
+    ("test_security_technical.py", ["TestTechnicalVerification"]),
     ("test_security_snapshot.py", None),
     ("test_security_ledger.py", None),
     ("test_security_fingerprint.py", None),

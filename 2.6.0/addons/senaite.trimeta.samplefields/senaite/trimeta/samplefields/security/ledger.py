@@ -183,3 +183,165 @@ def approve(context, expected_snapshot, **facts):
     setattr(context, ATTRIBUTE, record)
 
     return deepcopy(approval)
+
+
+def record_technical_verification(
+        context, expected_snapshot, analysis_uid, actor_id):
+    """Record a trusted technical verification for a revision."""
+
+    from senaite.trimeta.samplefields.security.provenance import (
+        contributors_from_ledger,
+    )
+
+    record = require_current(context, expected_snapshot)
+
+    if not valid_identity(analysis_uid):
+        raise ValueError("Invalid analysis UID")
+
+    if not valid_identity(actor_id):
+        raise ValueError("Invalid verifier")
+
+    contributors = contributors_from_ledger(
+        record, expected_snapshot[0]
+    )
+
+    if not contributors or actor_id in contributors:
+        raise ValueError("Technical verification denied")
+
+    if current_approval(context) is not None:
+        raise ValueError("Revision already approved")
+
+    events = record.get("technical_verifications", ())
+
+    if not isinstance(events, tuple):
+        raise ValueError("Invalid verification history")
+
+    for event in events:
+        if not isinstance(event, dict):
+            raise ValueError("Invalid verification event")
+
+        if (
+            event.get("snapshot") == expected_snapshot
+            and event.get("analysis_uid") == analysis_uid
+            and event.get("actor_id") == actor_id
+        ):
+            raise ValueError("Duplicate technical verification")
+
+    event = {
+        "snapshot": expected_snapshot,
+        "analysis_uid": analysis_uid,
+        "actor_id": actor_id,
+        "timestamp": utc_timestamp(),
+    }
+
+    record["technical_verifications"] = events + (event,)
+
+    setattr(context, ATTRIBUTE, record)
+
+    return deepcopy(event)
+
+
+def current_technical_verifiers(context, analysis_uids, required_counts):
+    """Return verifier IDs only when all required analyses are covered."""
+
+    from senaite.trimeta.samplefields.security.policy import (
+        valid_identities,
+    )
+    from senaite.trimeta.samplefields.security.provenance import (
+        contributors_from_ledger,
+    )
+
+    if not valid_identities(analysis_uids):
+        return None
+
+    required = set(analysis_uids)
+
+    if len(required) != len(analysis_uids):
+        return None
+
+    record = read_ledger(context)
+
+    if record is None:
+        return None
+
+    current = record["snapshot"]
+
+    contributors = contributors_from_ledger(
+        record, current[0]
+    )
+
+    if not contributors:
+        return None
+
+    revisions = set(
+        event["snapshot"]
+        for event in record["revisions"]
+    )
+
+    events = record.get("technical_verifications", ())
+
+    if not isinstance(events, tuple):
+        return None
+
+    from senaite.trimeta.samplefields.security.approval import (
+        INTEGER_TYPES,
+    )
+
+    if not isinstance(required_counts, dict):
+        return None
+
+    if set(required_counts) != required:
+        return None
+
+    for count in required_counts.values():
+        if isinstance(count, bool):
+            return None
+        if not isinstance(count, INTEGER_TYPES) or count < 1:
+            return None
+
+    covered = dict((uid, set()) for uid in required)
+    verifiers = set()
+    seen = set()
+
+    for event in events:
+
+        if not isinstance(event, dict):
+            return None
+
+        snapshot = event.get("snapshot")
+        uid = event.get("analysis_uid")
+        actor = event.get("actor_id")
+
+        if not valid_snapshot(snapshot):
+            return None
+
+        if snapshot not in revisions:
+            return None
+
+        if not valid_identity(uid):
+            return None
+
+        if not valid_identity(actor):
+            return None
+
+        key = (snapshot, uid, actor)
+
+        if key in seen:
+            return None
+
+        seen.add(key)
+
+        if snapshot != current:
+            continue
+
+        if uid not in required or actor in contributors:
+            return None
+
+        covered[uid].add(actor)
+        verifiers.add(actor)
+
+    for uid in required:
+        if len(covered[uid]) < required_counts[uid]:
+            return None
+
+    return tuple(sorted(verifiers))
