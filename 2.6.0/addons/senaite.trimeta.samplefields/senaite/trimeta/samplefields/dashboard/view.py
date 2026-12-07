@@ -108,6 +108,7 @@ class DashboardView(ListingView):
         # Vue de consultation: ni cases a cocher, ni boutons de
         # transition. Les afficher laisserait croire qu'on peut agir
         # sur les echantillons depuis ici.
+        self.context_actions = {}
         self.show_select_column = False
         self.show_select_all_checkbox = False
         self.show_workflow_action_buttons = False
