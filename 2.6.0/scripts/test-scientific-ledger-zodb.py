@@ -59,6 +59,41 @@ class TestLedgerZODB(unittest.TestCase):
             "technical_verifiers": ("TECH-001",),
         }
 
+    def test_authorization_preserves_transaction_conflicts(self):
+        from senaite.trimeta.samplefields.security.native import read_native_facts
+        from senaite.trimeta.samplefields.security.scope import check_object_scope
+        from senaite.trimeta.samplefields.security.publication import publication_approval_valid
+
+        class ConflictingRead(object):
+            def getUser(self):
+                raise ConflictError()
+
+            def _p_activate(self):
+                raise ConflictError()
+
+        obj = ConflictingRead()
+        with self.assertRaises(ConflictError):
+            read_native_facts(obj, obj, "technical_verify", "verify")
+        with self.assertRaises(ConflictError):
+            check_object_scope(obj, (obj,))
+        with self.assertRaises(ConflictError):
+            publication_approval_valid(obj, "verified", (), ())
+
+    def test_changed_analysis_conflicts_with_sample_write(self):
+        from senaite.trimeta.samplefields.security.resolver import protect_read
+        analysis = ScientificRecord()
+        analysis.result = "1"
+        self.conn1.root()["analysis"] = analysis
+        self.tm1.commit()
+        self.tm2.abort()
+        self.assertEqual(analysis.result, "1")
+        protect_read(analysis)
+        self.conn2.root()["analysis"].result = "2"
+        self.tm2.commit()
+        self.sample.decision = "approved"
+        with self.assertRaises(ConflictError):
+            self.tm1.commit()
+
     def tearDown(self):
         self.tm1.abort()
         self.tm2.abort()

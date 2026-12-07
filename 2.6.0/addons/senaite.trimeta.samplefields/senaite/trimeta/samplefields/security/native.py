@@ -3,6 +3,8 @@
 
 import logging
 
+from ZODB.POSException import ConflictError
+
 from senaite.trimeta.samplefields.security.policy import (
     REQUIRED_CAPABILITIES,
     valid_identity,
@@ -103,6 +105,9 @@ def read_native_facts(manager, context, action, transition_id):
         )
 
         return facts
+
+    except ConflictError:
+        raise
 
     except Exception:
         logger.exception("Unable to resolve native security facts")

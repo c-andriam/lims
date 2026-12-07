@@ -14,6 +14,7 @@ from senaite.trimeta.samplefields.security.fingerprint import (
 SCIENTIFIC_ACCESSORS = (
     ("result", "getResult"),
     ("result_type", "getResultType"),
+    ("results_range", "getResultsRange"),
     ("result_options", "getResultOptions"),
     ("string_result", "getStringResult"),
     ("keyword", "getKeyword"),
@@ -153,7 +154,7 @@ def collect_analysis_graph(analyses):
     validate_dependencies(records)
 
     return {
-        "schema": "trimeta-analysis-graph-v2",
+        "schema": "trimeta-analysis-graph-v3",
         "analyses": [
             records[uid] for uid in sorted(records)
         ],

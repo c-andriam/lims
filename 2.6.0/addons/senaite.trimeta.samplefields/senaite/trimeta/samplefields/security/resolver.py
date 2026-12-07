@@ -3,6 +3,7 @@
 
 import logging
 
+from Acquisition import aq_base
 from AccessControl import getSecurityManager
 from bika.lims import api
 from ZODB.POSException import ConflictError
@@ -58,6 +59,13 @@ def resolve_context(context, transition_id, action):
         return denied_facts()
 
 
+def protect_read(context):
+    """Require a read dependency to remain current through transaction commit."""
+    obj = aq_base(context)
+    obj._p_activate()
+    obj._p_jar.readCurrent(obj)
+
+
 def _resolve_context(manager, context, transition_id, action):
 
     facts = read_native_facts(
@@ -93,7 +101,13 @@ def _resolve_context(manager, context, transition_id, action):
     else:
         return denied_facts()
 
+    protect_read(sample)
     analyses = resolve_sample_analyses(sample)
+    for analysis in analyses:
+        protect_read(analysis)
+        calculation = analysis.getCalculation()
+        if calculation is not None:
+            protect_read(calculation)
 
     # Partitions and retests require separate qualification.
     if sample.getParentAnalysisRequest():

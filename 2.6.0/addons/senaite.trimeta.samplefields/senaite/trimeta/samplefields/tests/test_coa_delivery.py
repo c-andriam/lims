@@ -119,6 +119,43 @@ class TestCoaDelivery(unittest.TestCase):
             self.assertEqual(self.root[key].filename, filename)
             self.assertFalse(self.root[key]._p_changed)
 
+    def test_email_batch_stops_before_commit_on_denial(self):
+        import transaction
+        from Products.CMFCore.WorkflowCore import WorkflowException
+
+        commits = []
+        self.patch(transaction, "commit", lambda: commits.append(True))
+        view = EmailViewForTest(self.context, self.request)
+        self.one.getAnalysisRequest = lambda: self.one
+        self.one.getContainedAnalysisRequests = lambda: [self.two]
+        view.selected = [self.one]
+        self.patch(email.api, "get_id", lambda sample: sample.uid)
+        class Client(object):
+            _p_jar = self.connection
+        self.one.getClient = self.two.getClient = lambda: Client()
+        calls = []
+        denied = [True]
+
+        class Workflow(object):
+            def getInfoFor(self, sample, name):
+                return "verified"
+
+            def doActionFor(self, sample, transition):
+                calls.append(transition)
+                if denied[0] and len(calls) == 2:
+                    raise WorkflowException("synthetic refusal")
+
+        self.patch(email.api, "get_tool", lambda name: Workflow())
+        with self.assertRaises(WorkflowException):
+            view.publish_samples()
+        self.assertEqual(calls, ["publish", "publish"])
+        self.assertEqual(commits, [])
+        denied[0] = False
+        del calls[:]
+        view.publish_samples()
+        self.assertEqual(calls, ["publish", "publish"])
+        self.assertEqual(commits, [True])
+
     def test_single_download_preserves_bytes_and_quotes_name(self):
         download.TrimetaDownloadView(self.one, self.request)()
         self.assertEqual(self.request.response.body, self.one.pdf.data)

@@ -124,6 +124,12 @@ class TestScientificSnapshot(unittest.TestCase):
 
         self.assertNotEqual(before, self.fingerprint())
 
+    def test_report_specification_change(self):
+        self.a.values["getResultsRange"] = {"max": "10", "rangecomment": "v1"}
+        before = self.fingerprint()
+        self.a.values["getResultsRange"]["rangecomment"] = "v2"
+        self.assertNotEqual(before, self.fingerprint())
+
     def test_stored_result_change(self):
         before = self.fingerprint()
 

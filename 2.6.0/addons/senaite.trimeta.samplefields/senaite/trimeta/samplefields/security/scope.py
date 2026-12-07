@@ -3,6 +3,8 @@
 
 import logging
 
+from ZODB.POSException import ConflictError
+
 from senaite.trimeta.samplefields.security.native import (
     EXCLUDED_ROLES,
 )
@@ -50,6 +52,9 @@ def check_object_scope(manager, objects):
                     return False
 
         return True
+
+    except ConflictError:
+        raise
 
     except Exception:
         logger.exception("Unable to verify object access scope")

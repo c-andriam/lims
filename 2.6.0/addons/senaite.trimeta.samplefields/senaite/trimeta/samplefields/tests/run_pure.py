@@ -96,6 +96,10 @@ def install_stubs():
             return text
         return factory
 
+    zodb = make_module("ZODB")
+    zodb.POSException = make_module("ZODB.POSException",
+                                    ConflictError=type("ConflictError", (Exception,), {}))
+
     zope = make_module("zope")
     zope.interface = make_module("zope.interface",
                                  implementer=implementer,

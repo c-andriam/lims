@@ -3,6 +3,8 @@
 
 import logging
 
+from ZODB.POSException import ConflictError
+
 from senaite.trimeta.samplefields.security.scientific_scope import (
     resolve_sample_analyses,
 )
@@ -62,6 +64,9 @@ def publication_approval_valid(
             contributors,
             technical_verifiers,
         ) is True
+
+    except ConflictError:
+        raise
 
     except Exception:
         logger.exception(

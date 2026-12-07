@@ -18,6 +18,8 @@ nom que le client final lit dans sa boite aux lettres.
 
 import logging
 
+import transaction
+
 from bika.lims.browser.publish.emailview import EmailView
 from bika.lims import api
 
@@ -30,6 +32,17 @@ logger = logging.getLogger("senaite.trimeta.samplefields")
 class TrimetaEmailView(EmailView):
     """Ecran d'envoi dont les pieces jointes portent le Code
     echantillon."""
+
+    def publish_samples(self):
+        """Commit the complete workflow batch before handing mail to SMTP."""
+        super(TrimetaEmailView, self).publish_samples()
+        transaction.commit()
+
+    def publish(self, sample):
+        workflow = api.get_tool("portal_workflow")
+        state = workflow.getInfoFor(sample, "review_state")
+        transition = {"verified": "publish", "published": "republish"}
+        workflow.doActionFor(sample, transition.get(state, "prepublish"))
 
     def get_report_filename(self, report):
         filenames = getattr(self, "_trimeta_report_filenames", None)
