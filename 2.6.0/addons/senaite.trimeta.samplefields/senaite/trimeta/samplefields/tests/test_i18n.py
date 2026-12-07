@@ -54,6 +54,35 @@ class TestParsePo(unittest.TestCase):
                 u'msgid "B"\nmsgstr ""\n')
         self.assertEqual(i18n.parse_po(text), {})
 
+    def test_adjacent_entries(self):
+        text = (u'msgid "A"\nmsgstr "a"\n'
+                u'msgid "B"\nmsgstr "b"\n')
+        self.assertEqual(
+            i18n.parse_po(text), {u"A": u"a", u"B": u"b"})
+
+    def test_adjacent_entries_with_comment(self):
+        text = (u'msgid "A"\nmsgstr "a"\n'
+                u'# Next translation\n'
+                u'msgid "B"\nmsgstr "b"\n')
+        self.assertEqual(
+            i18n.parse_po(text), {u"A": u"a", u"B": u"b"})
+
+    def test_adjacent_fuzzy_entry(self):
+        text = (u'msgid "A"\nmsgstr "a"\n'
+                u'#, fuzzy\n'
+                u'msgid "B"\nmsgstr "b"\n'
+                u'msgid "C"\nmsgstr "c"\n')
+        self.assertEqual(
+            i18n.parse_po(text), {u"A": u"a", u"C": u"c"})
+
+    def test_adjacent_context_entry(self):
+        text = (u'msgid "A"\nmsgstr "a"\n'
+                u'msgctxt "menu"\n'
+                u'msgid "B"\nmsgstr "b"\n')
+        self.assertEqual(
+            i18n.parse_po(text),
+            {u"A": u"a", u"menu\x04B": u"b"})
+
     def test_context(self):
         text = u'msgctxt "menu"\nmsgid "File"\nmsgstr "Fichier"\n'
         self.assertEqual(i18n.parse_po(text), {u"menu\x04File": u"Fichier"})

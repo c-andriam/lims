@@ -27,7 +27,6 @@ du module sert aussi hors de Zope (script, tests purs).
 import ast
 import logging
 import os
-import re
 import struct
 
 
@@ -76,6 +75,42 @@ def prioritize_trimeta_catalogs(event=None):
                             name, language)
 
 
+def _po_blocks(text):
+    """Separate singular PO entries, including adjacent entries."""
+    block = []
+    has_msgid = False
+    has_msgstr = False
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+
+        boundary = (
+            not line
+            or (has_msgstr and line.startswith(u"#"))
+            or (has_msgid and line.startswith(
+                (u"msgid ", u"msgctxt ")))
+        )
+
+        if boundary and block:
+            yield u"\n".join(block)
+            block = []
+            has_msgid = False
+            has_msgstr = False
+
+        if not line:
+            continue
+
+        block.append(line)
+
+        if line.startswith(u"msgid "):
+            has_msgid = True
+        elif line.startswith(u"msgstr "):
+            has_msgstr = True
+
+    if block:
+        yield u"\n".join(block)
+
+
 def parse_po(text):
     """{msgid: msgstr} d'un contenu .po.
 
@@ -85,7 +120,7 @@ def parse_po(text):
     """
     messages = {}
     text = text.replace(u"\r\n", u"\n")
-    for block in re.split(u"\n[ \t]*\n", text):
+    for block in _po_blocks(text):
         lines = [line.strip() for line in block.split(u"\n") if line.strip()]
         if any(line.startswith(u"#,") and u"fuzzy" in line for line in lines):
             continue
