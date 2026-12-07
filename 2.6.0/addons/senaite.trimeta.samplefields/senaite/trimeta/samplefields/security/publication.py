@@ -3,7 +3,9 @@
 
 import logging
 
-from bika.lims import api
+from senaite.trimeta.samplefields.security.scientific_scope import (
+    resolve_sample_analyses,
+)
 
 from senaite.trimeta.samplefields.security.approval import (
     approval_is_valid,
@@ -46,10 +48,7 @@ def publication_approval_valid(
         if approval is None:
             return False
 
-        analyses = [
-            api.get_object(item)
-            for item in sample.getAnalyses()
-        ]
+        analyses = resolve_sample_analyses(sample)
 
         fingerprint = analysis_graph_fingerprint(analyses)
 

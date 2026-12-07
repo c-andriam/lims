@@ -75,6 +75,20 @@ def collect_analysis(analysis):
         ),
     }
 
+    from senaite.trimeta.samplefields.security.approval import (
+        INTEGER_TYPES,
+    )
+
+    required = analysis.getNumberOfRequiredVerifications()
+
+    if isinstance(required, bool):
+        raise ValueError("Invalid verification requirement")
+
+    if not isinstance(required, INTEGER_TYPES) or required < 1:
+        raise ValueError("Invalid verification requirement")
+
+    data["required_verifications"] = required
+
     for key, accessor in SCIENTIFIC_ACCESSORS:
         data[key] = getattr(analysis, accessor)()
 
@@ -139,7 +153,7 @@ def collect_analysis_graph(analyses):
     validate_dependencies(records)
 
     return {
-        "schema": "trimeta-analysis-graph-v1",
+        "schema": "trimeta-analysis-graph-v2",
         "analyses": [
             records[uid] for uid in sorted(records)
         ],

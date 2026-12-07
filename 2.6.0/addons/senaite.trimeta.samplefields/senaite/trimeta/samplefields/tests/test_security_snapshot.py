@@ -59,6 +59,7 @@ class Analysis(Reference):
         self.method = Reference("METHOD-001")
         self.instrument = Reference("INST-001")
         self.calculation = None
+        self.required_verifications = 1
 
     def __getattr__(self, name):
         if name not in self.values:
@@ -71,6 +72,9 @@ class Analysis(Reference):
             raise ValueError(name)
 
         return ResultField()
+
+    def getNumberOfRequiredVerifications(self):
+        return self.required_verifications
 
     def getDependencies(self):
         return self.dependencies
@@ -182,6 +186,28 @@ class TestScientificSnapshot(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             self.fingerprint()
+
+
+    def test_verification_requirement_change(self):
+        before = self.fingerprint()
+
+        self.a.required_verifications = 2
+
+        self.assertNotEqual(before, self.fingerprint())
+
+    def test_verification_requirement_preserved(self):
+        self.a.required_verifications = 3
+
+        data = collect_analysis(self.a)
+
+        self.assertEqual(data["required_verifications"], 3)
+
+    def test_invalid_verification_requirements(self):
+        for count in (0, -1, True, None, "2", 1.5):
+            self.a.required_verifications = count
+
+            with self.assertRaises(ValueError):
+                self.fingerprint()
 
 
 def test_suite():

@@ -96,6 +96,31 @@ try:
             assert valid()
             print("[PASS] Current approval accepted")
 
+            requirement_field = analysis.getField(
+                "NumberOfRequiredVerifications"
+            )
+
+            original_requirement = requirement_field.get(analysis)
+            effective_requirement = analysis.getNumberOfRequiredVerifications()
+
+            requirement_field.set(
+                analysis, effective_requirement + 1
+            )
+
+            assert analysis_graph_fingerprint(analyses) != hash_a
+            assert not valid()
+
+            print("[PASS] Changed verification requirement denied")
+
+            requirement_field.set(
+                analysis, original_requirement
+            )
+
+            assert analysis_graph_fingerprint(analyses) == hash_a
+
+            print("[PASS] Original verification requirement restored")
+
+
             assert not valid(state="to_be_verified")
             print("[PASS] Invalid workflow state denied")
 
