@@ -109,6 +109,7 @@ class TestCoaDelivery(unittest.TestCase):
         self.missing = Report('missing', 'MISSING', None)
         self.reports = dict((r.uid, r) for r in (self.one, self.two, self.missing))
         self.context, self.request = Context(), Request()
+        self.patch(workflow, 'readable_report_pdf', get_pdf)
         self.patch(workflow.api, 'get_object_by_uid', lambda uid: self.reports.get(uid))
         self.patch(email.api, 'get_uid', lambda report: report.uid)
         self.patch(download.fn, 'get_report_filename',
@@ -121,6 +122,8 @@ class TestCoaDelivery(unittest.TestCase):
 
     def test_email_batch_stops_before_commit_on_denial(self):
         import transaction
+        from senaite.trimeta.samplefields.coa import storage
+        self.patch(storage, "require_current_attachment", lambda report: None)
         from Products.CMFCore.WorkflowCore import WorkflowException
 
         commits = []
@@ -155,6 +158,18 @@ class TestCoaDelivery(unittest.TestCase):
         view.publish_samples()
         self.assertEqual(calls, ["publish", "publish"])
         self.assertEqual(commits, [True])
+
+    def test_unmarked_legacy_report_rejected_for_new_send(self):
+        from AccessControl import Unauthorized
+        from senaite.trimeta.samplefields.coa import storage
+        sample = object()
+        self.one.getAnalysisRequest = lambda: sample
+        self.one.getContainedAnalysisRequests = lambda: [sample]
+        self.patch(storage, "require_publishable", lambda unused: ("sample", 1, "digest"))
+        # Even a currently approved sample does not authenticate this old PDF.
+        with self.assertRaises(Unauthorized):
+            storage.require_current_attachment(self.one)
+        self.assert_pdfs_unchanged()
 
     def test_single_download_preserves_bytes_and_quotes_name(self):
         download.TrimetaDownloadView(self.one, self.request)()

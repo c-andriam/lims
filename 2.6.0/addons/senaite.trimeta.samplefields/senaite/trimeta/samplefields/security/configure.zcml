@@ -17,4 +17,12 @@
         title="Trimeta: Publish COA"
         />
 
+    <subscriber
+        for="Products.CMFCore.interfaces.IActionWillBeInvokedEvent"
+        handler=".events.before_publication_action"
+        />
+    <subscriber
+        for="bika.lims.interfaces.IAnalysisRequest Products.DCWorkflow.interfaces.IBeforeTransitionEvent"
+        handler=".events.before_sample_publication"
+        />
 </configure>

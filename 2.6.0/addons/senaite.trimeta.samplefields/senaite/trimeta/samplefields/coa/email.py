@@ -19,6 +19,8 @@ nom que le client final lit dans sa boite aux lettres.
 import logging
 
 import transaction
+from AccessControl import Unauthorized
+from Products.Five.browser import BrowserView
 
 from bika.lims.browser.publish.emailview import EmailView
 from bika.lims import api
@@ -35,7 +37,15 @@ class TrimetaEmailView(EmailView):
 
     def publish_samples(self):
         """Commit the complete workflow batch before handing mail to SMTP."""
+        from senaite.trimeta.samplefields.coa.storage import require_current_attachment
+        if self.attachments:
+            raise Unauthorized("Only approved report attachments can be sent")
+        selected = [(report, require_current_attachment(report))
+                    for report in self.reports]
         super(TrimetaEmailView, self).publish_samples()
+        # Bind only the selected, validated new PDFs to this successful operation.
+        for report, evidence in selected:
+            report._trimeta_published_evidence = evidence
         transaction.commit()
 
     def publish(self, sample):
@@ -57,3 +67,10 @@ class TrimetaEmailView(EmailView):
 
     def get_pdf(self, report):
         return get_pdf(report)
+
+
+class RejectUploadedReportEmail(BrowserView):
+    """Uploaded PDF bytes carry no server-side scientific approval."""
+
+    def __call__(self):
+        raise Unauthorized("Send the approved stored report through the laboratory workflow.")

@@ -3,6 +3,8 @@
 
 import logging
 
+from plone.browserlayer.interfaces import ILocalBrowserLayerType
+from zope.component import getSiteManager
 from AccessControl import Unauthorized
 from ZODB.POSException import ConflictError
 
@@ -67,3 +69,23 @@ def enforce_transition(context, transition_id):
         raise Unauthorized(
             "Trimeta: scientific transition denied"
         )
+
+
+def guard_site_publication(sample, transition_id):
+    if transition_id not in ("prepublish", "publish", "republish"):
+        return
+    manager = getSiteManager(sample)
+    if manager.queryUtility(ILocalBrowserLayerType,
+                            name="senaite.trimeta.samplefields") is None:
+        return
+    enforce_transition(sample, transition_id)
+
+
+def before_sample_publication(sample, event):
+    if event.transition is not None:
+        guard_site_publication(sample, event.transition.id)
+
+
+def before_publication_action(event):
+    if getattr(event.object, "portal_type", None) == "AnalysisRequest":
+        guard_site_publication(event.object, event.action)

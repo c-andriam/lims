@@ -72,19 +72,14 @@ class TestCoaPagination(unittest.TestCase):
               </div>
             </div>""" % style
 
-        pages = HTML(string=html).render().pages
-
-        self.assertEqual(len(pages), 1)
-
-        words = [
-            box.text
-            for box in pages[0]._page_box.descendants()
-            if hasattr(box, "text")
-        ]
-
-        self.assertIn("Vanillin", words)
-        self.assertIn("Value", words)
-        self.assertLess(
-            words.index("Value"),
-            words.index("Vanillin")
-        )
+        for used_height, expected_pages in ((20, 1), (620, 2)):
+            document = html.replace("<p>Summary</p>",
+                                    '<div style="height:%dpx">Summary</div>'
+                                    % used_height)
+            pages = HTML(string=document).render().pages
+            self.assertEqual(len(pages), expected_pages)
+            words = [box.text for box in pages[-1]._page_box.descendants()
+                     if hasattr(box, "text")]
+            for label in ("Results", "Measure", "Value", "Vanillin"):
+                self.assertIn(label, words)
+            self.assertLess(words.index("Value"), words.index("Vanillin"))

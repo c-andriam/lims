@@ -28,6 +28,61 @@
       name="senaite.trimeta.samplefields"
       />
 
+  <adapter
+      for="zope.interface.Interface senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      provides="senaite.impress.interfaces.IPdfReportStorage"
+      factory=".storage.FinalReportStorage"
+      permission="zope2.View"
+      />
+
+  <browser:page
+      for="*"
+      name="ajax_publish"
+      class=".preview.InternalAjaxPreview"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
+  <browser:page
+      for="*"
+      name="printview"
+      class=".preview.InternalPreview"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
+  <browser:page
+      for="bika.lims.interfaces.IAnalysisRequestsFolder"
+      name="publish"
+      class=".preview.InternalPreview"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
+  <browser:page
+      for="bika.lims.interfaces.IAnalysisRequest"
+      name="publish"
+      class=".preview.InternalPreview"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
+  <browser:page
+      for="bika.lims.interfaces.IClient"
+      name="publish"
+      class=".preview.InternalPreview"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
+  <browser:page
+      for="bika.lims.interfaces.IBatch"
+      name="publish"
+      class=".preview.InternalPreview"
+      permission="senaite.core.permissions.ManageAnalysisRequests"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
   <!-- Nom des PDF: Code echantillon au lieu de l'ID.
 
        Memes noms, memes "for" et memes permissions que dans
@@ -60,6 +115,22 @@
       factory=".reportview.TrimetaMultiReportView"
       provides="senaite.impress.interfaces.IMultiReportView"
       permission="zope2.View"
+      />
+
+  <browser:page
+      for="*"
+      name="impress_send_pdf"
+      class=".email.RejectUploadedReportEmail"
+      permission="senaite.trimeta.PublishCOA"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
+  <browser:page
+      for="bika.lims.interfaces.IARReport"
+      name="download_pdf"
+      class=".download.StoredReportDownload"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
       />
 
   <browser:page

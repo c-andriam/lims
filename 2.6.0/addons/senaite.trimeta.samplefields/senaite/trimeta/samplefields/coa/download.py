@@ -58,3 +58,44 @@ class TrimetaDownloadView(DownloadView):
         response.setHeader("Cache-Control", "no-store")
         response.setHeader("Pragma", "no-cache")
         response.write(data)
+
+def readable_report_pdf(report):
+    from AccessControl import Unauthorized, getSecurityManager
+    from Acquisition import aq_base
+    from bika.lims import api
+    from senaite.core.permissions import ManageAnalysisRequests
+    import hashlib
+
+    manager = getSecurityManager()
+    client = api.get_current_client()
+    user = manager.getUser()
+    external = bool(set(user.getRolesInContext(report)).intersection(
+        ("Client", "ClientGuest", "Anonymous")))
+    if external or client is not None:
+        sample = report.getAnalysisRequest()
+        proof = getattr(aq_base(report), "_trimeta_final_evidence", None)
+        if (client is None or not proof
+                or api.get_uid(sample.getClient()) != api.get_uid(client)
+                or not manager.checkPermission("View", sample)
+                or not manager.checkPermission("View", report)
+                or getattr(aq_base(report), "_trimeta_published_evidence", None)
+                   != (api.get_uid(report), api.get_uid(client), proof)
+                or tuple(report.getContainedAnalysisRequests()) != (sample,)
+                or proof[0][0] != api.get_uid(sample)):
+            raise Unauthorized("Report unavailable")
+        pdf = get_pdf(report)
+        if pdf is None or hashlib.sha256(pdf.data).hexdigest() != proof[1]:
+            raise Unauthorized("Report unavailable")
+        return pdf
+    if not manager.checkPermission(ManageAnalysisRequests, report):
+        raise Unauthorized("Report unavailable")
+    return get_pdf(report)
+
+
+class StoredReportDownload(TrimetaDownloadView):
+
+    def __call__(self):
+        pdf = readable_report_pdf(self.context)
+        if pdf is None:
+            raise NotFound("PDF du rapport indisponible")
+        return self.download(pdf.data, self.get_report_filename(self.context))

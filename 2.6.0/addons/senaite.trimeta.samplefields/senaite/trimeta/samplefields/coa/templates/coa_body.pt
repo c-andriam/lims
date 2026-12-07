@@ -94,6 +94,7 @@
     .report .row.section-results.trimeta-coa-body {
       display: block;
       page-break-before: auto;
+      page-break-inside: avoid !important;
     }
     .report .trimeta-coa-body table thead {
       display: table-header-group;

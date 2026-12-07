@@ -50,7 +50,7 @@ from DateTime import DateTime
 from zope.i18nmessageid import MessageFactory
 
 from senaite.trimeta.samplefields.coa import filename as fn
-from senaite.trimeta.samplefields.coa.pdf import get_pdf
+from senaite.trimeta.samplefields.coa.download import readable_report_pdf
 
 logger = logging.getLogger("senaite.trimeta.samplefields")
 _ = MessageFactory("senaite.trimeta.samplefields")
@@ -107,7 +107,7 @@ class TrimetaDownloadReportsAdapter(WorkflowActionDownloadReportsAdapter):
             return self.download(data, archive_name, type="application/zip")
 
     def get_pdf(self, report):
-        return get_pdf(report)
+        return readable_report_pdf(report)
 
     def describe(self, report):
         """Identifiant lisible d'un rapport, pour un message d'erreur.
