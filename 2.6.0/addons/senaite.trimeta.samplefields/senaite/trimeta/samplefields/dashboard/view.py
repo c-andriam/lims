@@ -204,6 +204,14 @@ class DashboardView(ListingView):
             logger.exception("Filtre Vanilline indisponible")
             raise VanillinFilterUnavailable()
 
+    def readable_analyses(self, query):
+        brains = api.get_tool(ANALYSIS_CATALOG)(query)
+        for brain in brains:
+            analysis = api.get_object(brain)
+            if (analysis is not None and check_permission("View", analysis)
+                    and check_permission(ViewResults, analysis)):
+                yield brain
+
     def apply_result_range(self):
         """Filtre de plage sur la vanilline.
 
@@ -222,7 +230,7 @@ class DashboardView(ListingView):
         keywords = (self.get_column_keywords().get(cols.VANILLIN_COLUMN)
                     or [cols.get_keyword_for(cols.VANILLIN_COLUMN)])
         matching = sample_ids_in_range(
-            api.get_tool(ANALYSIS_CATALOG), keywords, minimum, maximum)
+            self.readable_analyses, keywords, minimum, maximum)
 
         if matching is None:
             return
@@ -252,7 +260,7 @@ class DashboardView(ListingView):
                 return sorting.sort_received_dates(brains, descending)
             keywords = self.get_column_keywords().get(cols.VANILLIN_COLUMN, [])
             sample_ids = [getattr(brain, "getId", "") for brain in brains]
-            results = fetch_results(api.get_tool(ANALYSIS_CATALOG), sample_ids, keywords)
+            results = fetch_results(self.readable_analyses, sample_ids, keywords)
             return sorting.sort_vanillin(brains, results, keywords, descending)
         except Exception:
             logger.exception("Tri du tableau de bord impossible sur %s", sort_on)
@@ -271,7 +279,7 @@ class DashboardView(ListingView):
                 k for kws in column_keywords.values() for k in kws))
             selected = {}
             self._results = fetch_results(
-                api.get_tool(ANALYSIS_CATALOG), self._page_ids, keywords,
+                self.readable_analyses, self._page_ids, keywords,
                 selected=selected)
 
             for item in items:

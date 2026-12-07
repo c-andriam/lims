@@ -49,6 +49,9 @@ case "$1" in
             *"/data"*)
                 echo "senaite_senaite_data"
                 ;;
+            *HostConfig.PortBindings*)
+                if [ "$MODE" = exposed ]; then echo "0.0.0.0:8080;"; else echo "127.0.0.1:8080;"; fi
+                ;;
             *State.Status*)
                 echo "exited"
                 ;;
@@ -109,4 +112,7 @@ sh scripts/existing-senaite.sh check >/dev/null
 test ! -e operation-interdite
 
 echo "I05 - Configuration conforme sans demarrage : OK"
-echo "Tests des protections : 5/5 OK"
+export MODE=exposed
+reject "I06 - Refus HTTP public" start
+
+echo "Tests des protections : 6/6 OK"

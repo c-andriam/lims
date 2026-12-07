@@ -22,6 +22,12 @@ class TestVariableRepetitions(unittest.TestCase):
     def test_zero_and_negative_numbers_count_as_measurements(self):
         self.assertEqual(average_interims(interims([0, -2, 2, 4])), 1.0)
 
+    def test_half_cent_mean_keeps_expected_presentation(self):
+        from senaite.trimeta.samplefields.result_precision import format_measure
+        for values, expected in ((["0,08", "0,09"], "0,09"),
+                                 (["-0.08", "-0.09"], "-0,09")):
+            self.assertEqual(format_measure(average_interims(interims(values)), ","), expected)
+
     def test_decimal_comma_and_exponent(self):
         self.assertAlmostEqual(average_interims(interims([" 2,2 ", "2e0"])), 2.1)
 

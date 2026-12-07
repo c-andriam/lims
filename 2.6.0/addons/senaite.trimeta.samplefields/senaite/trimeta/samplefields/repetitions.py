@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Moyenne d'un nombre variable de repetitions, sans plafond metier."""
+from decimal import Decimal, InvalidOperation, localcontext
 import math
 import re
 
@@ -21,10 +22,12 @@ def normalize_values(values):
         text = value if isinstance(value, string_types) else str(value)
         text = text.strip().replace(",", ".")
         try:
-            number = float(text)
-        except (TypeError, ValueError, OverflowError):
+            decimal = Decimal(text)
+            number = float(decimal)
+        except (InvalidOperation, TypeError, ValueError, OverflowError):
             raise ValueError(u"Repetition {} : saisissez un nombre.".format(index))
-        if not text or math.isnan(number) or math.isinf(number):
+        if (not text or math.isnan(number) or math.isinf(number)
+                or (number == 0 and decimal != 0)):
             raise ValueError(u"Repetition {} : saisissez un nombre fini.".format(index))
         normalized.append(text)
     return normalized
@@ -45,9 +48,17 @@ def average_interims(interims):
         return "NA"
     try:
         values = normalize_values([fields[key] for key in sorted(fields)])
-        # Diviser avant la somme evite le debordement d'une somme finie.
-        result = math.fsum(float(value) / len(values) for value in values)
-        return result if not math.isnan(result) and not math.isinf(result) else "NA"
+        decimals = [Decimal(value) for value in values]
+        # Aligner les chiffres avant addition, y compris en cas d'annulation.
+        nonzero = [value for value in decimals if value]
+        if not nonzero:
+            return 0.0
+        with localcontext() as ctx:
+            highest = max(value.adjusted() for value in nonzero)
+            lowest = min(value.as_tuple().exponent for value in nonzero)
+            ctx.prec = max(28, highest - lowest + len(str(len(values))) + 4)
+            mean = sum(nonzero, Decimal(0)) / len(values)
+        return float(mean)  # Contrat numerique du moteur Calculation 2.6.
     except (ValueError, TypeError, OverflowError):
         return "NA"
 

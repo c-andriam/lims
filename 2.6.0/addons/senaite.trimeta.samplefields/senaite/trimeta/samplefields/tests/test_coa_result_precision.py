@@ -23,6 +23,15 @@ class TestCoaResultPrecision(unittest.TestCase):
         for value, expected in [('27.9','27,90'),('0.61','0,61'),('2.0500','2,05'),('0','0,00'),('2.57777777778','2,58'),('1.005','1,01'),('0.0266666666667','0,03'),('0.001','0,00'),('-0.00','0,00')]:
             self.assertEqual(view.get_coa_result(Model(),Wrapper(value)),expected)
 
+    def test_decimal_mean_is_rendered_in_each_report_language(self):
+        from senaite.trimeta.samplefields.repetitions import average_interims
+        mean = average_interims([{"keyword": "R1", "value": "0,08"},
+                                 {"keyword": "R2", "value": "0,09"}])
+        view = CoaValidationMixin()
+        for language, expected in (("fr", "0,09"), ("en", "0.09")):
+            view._coa_language = language
+            self.assertEqual(view.get_coa_result(Model(), Wrapper(str(mean))), expected)
+
     def test_detection_limit_is_preserved_and_escaped_for_html(self):
         self.assertEqual(CoaValidationMixin().get_coa_result(Model(),Wrapper('0.61',operand='<')),'&lt;0,61')
 

@@ -53,6 +53,12 @@ case "${1:-}" in
 
         python3 scripts/prepare-bootstrap.py
 
+        binding=$("$ENGINE" inspect -f '{{range (index .HostConfig.PortBindings "8080/tcp")}}{{.HostIp}}:{{.HostPort}};{{end}}' senaite)
+        if [ "$binding" != "127.0.0.1:8080;" ]; then
+            echo "ERREUR: liaison HTTP locale 127.0.0.1:8080 requise." >&2
+            exit 1
+        fi
+
         if [ "${1:-}" = check ]; then
             echo "Configuration du conteneur : conforme."
             exit 0
@@ -64,10 +70,6 @@ case "${1:-}" in
             exited|created) "$ENGINE" start senaite ;;
             *) echo "ERREUR: etat SENAITE inattendu ($state)." >&2; exit 1 ;;
         esac
-        if ! "$ENGINE" port senaite 8080/tcp | grep -Eq '^(0\.0\.0\.0|127\.0\.0\.1):8080$'; then
-            echo "ERREUR: SENAITE historique doit publier HTTP sur 127.0.0.1:8080 ou 0.0.0.0:8080." >&2
-            exit 1
-        fi
         ;;
     *) exit 2 ;;
 esac

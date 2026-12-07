@@ -85,7 +85,7 @@ debug: ## Affiche les outils detectes
 	@echo "Source du port  : $(if $(ENV_PORT),.env,defaut)"
 
 help: ## Affiche cette aide
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sed 's/^_locked-//' | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 # ---------------------------------------------------------------------
@@ -95,7 +95,16 @@ help: ## Affiche cette aide
 pull: ## Telecharge l'image senaite v2.6.0
 	$(COMPOSE) pull
 
-start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
+# Le verrou couvre aussi les sous-make et sauvegardes des migrations.
+STORAGE_OPERATIONS := start deploy up stop down restart redeploy-addon redeploy-instance first-setup test-setup clean fclean
+.PHONY: $(STORAGE_OPERATIONS) $(addprefix _locked-,$(STORAGE_OPERATIONS)) require-storage-lock
+$(addprefix _locked-,$(STORAGE_OPERATIONS)): | require-storage-lock
+require-storage-lock:
+	@sh scripts/with-storage-lock.sh --assert-held
+$(STORAGE_OPERATIONS):
+	+@sh scripts/with-storage-lock.sh $(MAKE) _locked-$@
+
+_locked-start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
 	@test "$(PORT)" != "$(HTTPS_PORT)" || { echo "ERREUR: ports HTTP et HTTPS identiques; modifier PORT."; exit 1; }
 	@if $(EXISTING) detect; then \
 		$(EXISTING) start && $(COMPOSE_EXISTING_HTTPS) up -d; \
@@ -104,7 +113,7 @@ start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
 	fi
 	@ENGINE="$(ENGINE)" HTTPS_HOST="$(HTTPS_HOST)" HTTPS_PORT="$(HTTPS_PORT)" sh scripts/wait-https.sh
 
-deploy: check-compose ## Installe les ameliorations Trimeta sur le serveur historique (CONFIRM=yes)
+_locked-deploy: check-compose ## Installe les ameliorations Trimeta sur le serveur historique (CONFIRM=yes)
 	@test "$(ENGINE)" = docker || { echo "ERREUR: cette migration est reservee au serveur Docker historique."; exit 1; }
 	@test "$(PORT)" = 8080 || { echo "ERREUR: le serveur historique utilise le port 8080."; exit 1; }
 	@CONFIRM="$(CONFIRM)" sh scripts/deploy-trimeta.sh
@@ -113,22 +122,22 @@ deploy: check-compose ## Installe les ameliorations Trimeta sur le serveur histo
 https-ca: check-engine ## Affiche le certificat CA public a importer sur les clients
 	@$(ENGINE) exec senaite-https cat /data/caddy/pki/authorities/local/root.crt
 
-up: ## Demarre SENAITE en arriere-plan
+_locked-up: ## Demarre SENAITE en arriere-plan
 	@if $(EXISTING) detect; then $(EXISTING) start; else python3 scripts/prepare-bootstrap.py && $(COMPOSE) up -d; fi
 	@ENGINE=$(ENGINE) SERVICE=$(SERVICE) PORT=$(PORT) sh scripts/require-running.sh
 	@echo "SENAITE demarre -> $(SITE_URL)"
 
 install: pull up ## Pull + up en une commande
 
-stop: check-engine ## Arrete le serveur en gardant le conteneur (restauration)
+_locked-stop: check-engine ## Arrete le serveur en gardant le conteneur (restauration)
 	@if $(EXISTING) detect; then $(ENGINE) stop $(SERVICE); else $(COMPOSE) stop $(SERVICE); fi
 
-down: ## Arrete et supprime les containers (garde les volumes)
+_locked-down: ## Arrete et supprime les containers (garde les volumes)
 	@if $(EXISTING) detect; then \
 		$(COMPOSE_EXISTING_HTTPS) stop && $(ENGINE) stop $(SERVICE); \
 	else $(COMPOSE_HTTPS) down; fi
 
-restart: check-engine ## Redemarre proprement en conservant le mode HTTPS
+_locked-restart: check-engine ## Redemarre proprement en conservant le mode HTTPS
 	+@set -e; if $(EXISTING) detect; then $(EXISTING) check; fi; if $(ENGINE) container inspect senaite-https >/dev/null 2>&1; then \
 		$(MAKE) down; $(MAKE) start; \
 	else \
@@ -154,7 +163,7 @@ shell: check-engine ## Ouvre un shell dans le container
 # Add-on
 # ---------------------------------------------------------------------
 
-redeploy-addon: require-running ## Recharge l'add-on apres modification dans addons/
+_locked-redeploy-addon: require-running ## Recharge l'add-on apres modification dans addons/
 	@# Le script repare les droits MEME si buildout echoue: c'est
 	@# justement dans ce cas que la reparation manquait.
 	@ENGINE=$(ENGINE) SERVICE=$(SERVICE) INSTANCE_DIR=$(INSTANCE_DIR) sh scripts/redeploy.sh
@@ -170,11 +179,11 @@ redeploy-addon: require-running ## Recharge l'add-on apres modification dans add
 	@echo "  $(SITE_URL)/portal_setup/manage_upgrades"
 	@echo "  -> jouer les etapes de mise a jour de $(ADDON)"
 
-redeploy-instance: require-running ## Alias de redeploy-addon (joue 'buildout install instance')
+_locked-redeploy-instance: require-running ## Alias de redeploy-addon (joue 'buildout install instance')
 	@ENGINE=$(ENGINE) SERVICE=$(SERVICE) INSTANCE_DIR=$(INSTANCE_DIR) PARTS=instance sh scripts/redeploy.sh
 	$(MAKE) restart
 
-first-setup: check-compose ## Installe et active Trimeta, sauvegarde et verification HTTP incluses
+_locked-first-setup: check-compose ## Installe et active Trimeta, sauvegarde et verification HTTP incluses
 	@if $(EXISTING) detect; then echo "ERREUR: instance historique; migration explicite requise."; exit 1; fi
 	@ENGINE="$(ENGINE)" COMPOSE="$(COMPOSE)" SERVICE="$(SERVICE)" INSTANCE_DIR="$(INSTANCE_DIR)" PORT="$(PORT)" SITE_URL="$(SITE_URL)" sh scripts/install.sh
 
@@ -185,7 +194,7 @@ wait-ready: ## Attend que le site reponde en HTTP (READY_TIMEOUT=600 par defaut)
 # Tests
 # ---------------------------------------------------------------------
 
-test-setup: require-running ## Installe le lanceur des tests Plone dans le conteneur
+_locked-test-setup: require-running ## Installe le lanceur des tests Plone dans le conteneur
 	@ENGINE=$(ENGINE) SERVICE=$(SERVICE) INSTANCE_DIR=$(INSTANCE_DIR) PARTS=test BUILDOUT_CONFIG=/opt/trimeta-test.cfg sh scripts/redeploy.sh
 
 test: require-running ## Lance les tests de l'add-on dans le container
@@ -276,13 +285,13 @@ restore: check-engine ## Restaure (FILE=backups/x.tar.gz CONFIRM=yes)
 # Nettoyage
 # ---------------------------------------------------------------------
 
-clean: check-compose ## Supprime containers ET volumes (perte de donnees !)
+_locked-clean: check-compose ## Supprime containers ET volumes (perte de donnees !)
 	@if $(EXISTING) detect; then \
 		echo "ERREUR: nettoyage interdit sur le serveur historique."; exit 1; \
 	fi
 	$(COMPOSE_HTTPS) down -v
 
-fclean: clean check-engine ## Nettoyage complet : containers, volumes, image locale
+_locked-fclean: clean check-engine ## Nettoyage complet : containers, volumes, image locale
 	-$(ENGINE) rmi $(IMAGE)
 
 re: fclean install ## Reconstruction complete depuis zero
