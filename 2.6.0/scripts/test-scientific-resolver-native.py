@@ -39,6 +39,7 @@ admin = admin.__of__(app.acl_users)
 
 newSecurityManager(None, admin)
 setSite(site)
+site.setupCurrentSkin(app.REQUEST)
 
 
 def create_user(roles):
@@ -133,6 +134,13 @@ try:
 
     target = analyses[0]
 
+    assert callable(getattr(target, "guard_handler", None)), (
+        "Native SENAITE guard handler unavailable"
+    )
+
+    print("[PASS] Native guard handler available")
+
+
     check(
         "Missing provenance denied",
         publisher, sample, "republish", "publish", False
@@ -179,6 +187,112 @@ try:
         "Authorized technical verifier accepted",
         verifier, target, "verify", "technical_verify", True
     )
+
+    from AccessControl import Unauthorized
+    from Products.CMFCore.interfaces import (
+        IActionWillBeInvokedEvent,
+    )
+    from zope.component import getGlobalSiteManager
+    from zope.interface import Interface
+    from Products.DCWorkflow.interfaces import IBeforeTransitionEvent
+
+    from senaite.trimeta.samplefields.security.events import (
+        before_scientific_transition,
+        before_workflow_action,
+    )
+
+    gsm = getGlobalSiteManager()
+
+    handler_types = (Interface, IBeforeTransitionEvent)
+
+    gsm.registerHandler(
+        before_scientific_transition,
+        handler_types,
+    )
+
+    try:
+        switch(analyst)
+
+        workflow = site.portal_workflow
+        native_workflow = workflow["senaite_analysis_workflow"]
+
+        assert native_workflow.isActionSupported(target, "verify"), (
+            "Native guard must allow the test operation"
+        )
+
+        checkpoint = transaction.savepoint(optimistic=True)
+
+        try:
+            native_workflow.doActionFor(target, "verify")
+
+        except Unauthorized as exc:
+            assert "Trimeta: scientific transition denied" in str(exc)
+
+        else:
+            raise AssertionError("Unauthorized transition succeeded")
+
+        assert api.get_workflow_status_of(target) == "to_be_verified"
+
+        print("[PASS] Real unauthorized transition blocked")
+
+        checkpoint.rollback()
+
+        action_handler_types = (IActionWillBeInvokedEvent,)
+
+        gsm.registerHandler(
+            before_workflow_action,
+            action_handler_types,
+        )
+
+        try:
+            checkpoint = transaction.savepoint(optimistic=True)
+
+            try:
+                workflow.doActionFor(target, "verify")
+
+            except Unauthorized as exc:
+                assert "Trimeta: scientific transition denied" in str(exc)
+
+            else:
+                raise AssertionError(
+                    "Unauthorized CMFCore transition succeeded"
+                )
+
+            assert api.get_workflow_status_of(target) == "to_be_verified"
+
+            checkpoint.rollback()
+
+            print("[PASS] CMFCore unauthorized transition blocked cleanly")
+
+        finally:
+            gsm.unregisterHandler(
+                before_workflow_action,
+                action_handler_types,
+            )
+
+        switch(verifier)
+
+        assert native_workflow.isActionSupported(target, "verify")
+
+        checkpoint = transaction.savepoint(optimistic=True)
+
+        workflow.doActionFor(target, "verify")
+
+        assert api.get_workflow_status_of(target) == "verified"
+
+        print("[PASS] Real authorized transition completed")
+
+        checkpoint.rollback()
+
+        assert api.get_workflow_status_of(target) == "to_be_verified"
+
+        print("[PASS] Real transition rolled back")
+
+    finally:
+        gsm.unregisterHandler(
+            before_scientific_transition,
+            handler_types,
+        )
 
     check(
         "Premature final approval denied",
