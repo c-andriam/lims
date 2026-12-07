@@ -260,6 +260,16 @@ MODULES = [
 
 # (fichier de test, classes qui n'ont pas besoin d'un site Plone)
 PURE_CASES = [
+    ("test_security_snapshot.py", None),
+    ("test_security_ledger.py", None),
+    ("test_security_fingerprint.py", None),
+    ("test_security_approval.py", None),
+    ("test_security_contributors.py", None),
+    ("test_security_scope.py", None),
+    ("test_security_native.py", None),
+    ("test_security_guards.py", None),
+    ("test_security_permissions.py", None),
+    ("test_access_policy.py", None),
     ("test_vocabularies.py",
      ["TestTemperatureVocabulary", "TestCodeArticleVocabulary"]),
     ("test_indexers.py", ["TestIndexStringNormalisation",

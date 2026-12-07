@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configure
+    xmlns="http://namespaces.zope.org/zope">
+
+    <permission
+        id="senaite.trimeta.VerifyTechnical"
+        title="Trimeta: Verify Technical Results"
+        />
+
+    <permission
+        id="senaite.trimeta.ApproveFinal"
+        title="Trimeta: Approve Final Results"
+        />
+
+    <permission
+        id="senaite.trimeta.PublishCOA"
+        title="Trimeta: Publish COA"
+        />
+
+</configure>

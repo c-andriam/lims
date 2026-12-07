@@ -212,4 +212,7 @@
   <subscriber for="ZPublisher.interfaces.IPubBeforeCommit"
               handler=".export_names.name_export_response" />
 
+  <!-- D16: Trimeta scientific permissions -->
+  <include package=".security" />
+
 </configure>
