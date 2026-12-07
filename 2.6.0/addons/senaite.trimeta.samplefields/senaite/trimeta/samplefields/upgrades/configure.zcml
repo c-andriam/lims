@@ -183,4 +183,12 @@
       handler=".v1015.upgrade"
       profile="senaite.trimeta.samplefields:default"
       />
+  <genericsetup:upgradeStep
+      title="Trimeta 1015 -> 1016 : habilitations scientifiques"
+      description="Installe les permissions scientifiques Trimeta."
+      source="1015"
+      destination="1016"
+      handler=".v1016.upgrade"
+      profile="senaite.trimeta.samplefields:default"
+      />
 </configure>

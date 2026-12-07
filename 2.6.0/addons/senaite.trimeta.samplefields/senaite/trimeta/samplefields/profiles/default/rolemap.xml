@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rolemap>
+    <permissions>
+
+        <permission
+            name="Trimeta: Verify Technical Results"
+            acquire="False">
+            <role name="Verifier"/>
+        </permission>
+
+        <permission
+            name="Trimeta: Approve Final Results"
+            acquire="False">
+            <role name="LabManager"/>
+        </permission>
+
+        <permission
+            name="Trimeta: Publish COA"
+            acquire="False">
+            <role name="Publisher"/>
+        </permission>
+
+    </permissions>
+</rolemap>

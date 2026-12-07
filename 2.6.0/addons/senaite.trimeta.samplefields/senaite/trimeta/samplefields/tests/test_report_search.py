@@ -88,7 +88,7 @@ class TestReportSearch(unittest.TestCase):
         self.assertTrue(any(el.get("handler") == ".report_indexer.on_sample_modified"
                             for el in zcml.iter(ns + "subscriber")))
         meta = ET.parse(os.path.join(root, "profiles/default/metadata.xml"))
-        self.assertEqual(meta.findtext("version"), "1015")
+        self.assertGreaterEqual(int(meta.findtext("version")), 1015)
         upgrades = ET.parse(os.path.join(root, "upgrades/configure.zcml")).getroot()
         self.assertTrue(any(el.get("source") == "1014"
                             and el.get("destination") == "1015"
