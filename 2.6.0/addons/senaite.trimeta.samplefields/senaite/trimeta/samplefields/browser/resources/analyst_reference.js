@@ -190,7 +190,7 @@
       document.activeElement.blur();
     }
 
-    status.textContent = "Enregistrement...";
+    status.textContent = "";
     status.className = "trimeta-analyst-status text-muted";
 
     try {
@@ -237,11 +237,9 @@
       container.dataset.confirmedRecords =
         root.getAttribute("data-records") || "{}";
 
-      status.textContent = result.selected
-        ? "Affectation enregistree"
-        : "Affectation retiree";
+      status.textContent = "";
 
-      status.className = "trimeta-analyst-status text-success";
+      status.className = "trimeta-analyst-status";
 
       synchronizeRow(
         container,
@@ -253,10 +251,13 @@
     } catch (error) {
       restore(instance, root, previous, records);
 
-      status.textContent =
-        "Enregistrement non confirme. Verifiez puis reessayez.";
+      status.textContent = "";
 
-      status.className = "trimeta-analyst-status text-danger";
+      if (typeof window.alert === "function") {
+        window.alert("Affectation non enregistrée. Veuillez réessayer.");
+      }
+
+      status.className = "trimeta-analyst-status";
 
       console.error("TRIMETA analyst assignment:", error);
 

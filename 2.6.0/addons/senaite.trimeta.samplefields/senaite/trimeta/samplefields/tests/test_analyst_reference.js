@@ -150,6 +150,10 @@ async function test() {
         },
 
         window: {
+            alert: function (message) {
+                status.alertCount = (status.alertCount || 0) + 1;
+                status.alertMessage = message;
+            },
             location: {
                 href: "http://localhost/sample",
                 origin: "http://localhost"
@@ -270,7 +274,17 @@ async function test() {
         container.dataset.revision, "revision-2"
     );
 
-    assert(status.className.includes("text-danger"));
+    assert.strictEqual(status.textContent, "");
+    assert(!status.className.includes("text-danger"));
+    assert(!status.className.includes("text-success"));
+    assert.strictEqual(status.alertCount, 1);
+    assert.strictEqual(
+        status.alertMessage,
+        "Affectation non enregistrée. Veuillez réessayer."
+    );
+
+    console.log("[PASS] Inline diagnostic messages hidden");
+    console.log("[PASS] User notified on assignment failure");
 
     console.log("[PASS] Previous selection restored on failure");
     console.log("[PASS] Failed assignment not confirmed");
