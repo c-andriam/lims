@@ -18,10 +18,26 @@
       permission="zope2.View"
       layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
       />
+
+  <browser:page
+      for="bika.lims.interfaces.IAnalysis"
+      name="trimeta-repetition-autosave"
+      class=".repetition_autosave.RepetitionAutosaveView"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
   <browser:page
       for="bika.lims.interfaces.IAnalysis"
       name="trimeta-assign-analyst"
       class=".analyst.AssignAnalystView"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
+  <browser:page
+      for="bika.lims.interfaces.IAnalysis"
+      name="trimeta-analyst-search"
+      class=".analyst.AnalystReferenceSearch"
       permission="zope2.View"
       layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
       />

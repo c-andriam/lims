@@ -42,11 +42,52 @@ class SampleResultPrecisionMixin(MeasurePresentationMixin):
             logger.exception("Precision du resultat de la fiche indisponible")
 
 
-class TrimetaLabAnalysesTable(SampleResultPrecisionMixin, LabAnalysesTable):
+class RepetitionAutosaveListingMixin(object):
+    """Expose autosave metadata without changing native row values."""
+
+    def folderitem(self, obj, item, index):
+        item = super(
+            RepetitionAutosaveListingMixin, self
+        ).folderitem(obj, item, index)
+
+        if item.get("portal_type") != "Analysis":
+            return item
+
+        if not item.get("interimfields"):
+            return item
+
+        from plone.protect.authenticator import createToken
+        from senaite.trimeta.samplefields.browser.repetition_autosave import (
+            autosave_revision,
+            can_autosave,
+            values_of,
+        )
+
+        analysis = self.get_object(obj)
+
+        if not can_autosave(analysis, self.request):
+            return item
+
+        values = values_of(analysis)
+
+        if not set(values).issubset(item.get("allow_edit", [])):
+            return item
+
+        item["trimeta_autosave"] = {
+            "url": analysis.absolute_url() + "/trimeta-repetition-autosave",
+            "revision": autosave_revision(analysis),
+            "csrf": createToken(),
+            "values": values,
+        }
+
+        return item
+
+
+class TrimetaLabAnalysesTable(RepetitionAutosaveListingMixin, SampleResultPrecisionMixin, LabAnalysesTable):
     """Analyses de laboratoire."""
 
 
-class TrimetaFieldAnalysesTable(SampleResultPrecisionMixin, FieldAnalysesTable):
+class TrimetaFieldAnalysesTable(RepetitionAutosaveListingMixin, SampleResultPrecisionMixin, FieldAnalysesTable):
     """Analyses de terrain."""
 
 
