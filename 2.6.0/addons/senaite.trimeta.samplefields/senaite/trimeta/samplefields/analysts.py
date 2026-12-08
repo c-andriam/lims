@@ -31,6 +31,36 @@ def unique_user_contacts(contacts):
     return dict((username, values[0]) for username, values in grouped.items() if len(values) == 1)
 
 
+def eligible_analysts():
+    """Only active lab contacts linked to an Analyst account."""
+    portal = api.get_portal()
+    users = portal.acl_users
+    eligible = []
+
+    contacts = unique_user_contacts(lab_contacts())
+
+    for username, contact in contacts.items():
+        user = users.getUserById(username)
+
+        if user is None:
+            continue
+
+        roles = user.__of__(users).getRolesInContext(portal)
+
+        if "Analyst" not in roles:
+            continue
+
+        eligible.append(contact)
+
+    return sorted(
+        eligible,
+        key=lambda contact: (
+            to_text(api.get_title(contact)).lower(),
+            api.get_uid(contact),
+        ),
+    )
+
+
 def can_assign(analysis):
     from bika.lims.api.security import check_permission
     from senaite.core.permissions import FieldEditAnalysisConditions

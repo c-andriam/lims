@@ -43,6 +43,7 @@ filtres, ne leur sont donc pas servies (renvoi vers la connexion).
 
 import json
 import logging
+from xml.sax.saxutils import escape, quoteattr
 
 from AccessControl import Unauthorized
 from bika.lims import api
@@ -328,6 +329,25 @@ class DashboardView(ListingView):
                              if key == 'ReceptionWeight' else self.format_value(value))
         except Exception:
             logger.exception("Ligne %s incomplete", index)
+        # Keep the plain value for search, sorting and export.
+        # Only replace its visual representation in the listing.
+        try:
+            code = item.get("SampleCode")
+            get_url = getattr(obj, "getURL", None)
+
+            if code and callable(get_url):
+                url = get_url()
+
+                if url:
+                    item.setdefault("replace", {})["SampleCode"] = (
+                        u'<a href={}>{}</a>'.format(
+                            quoteattr(to_text(url)),
+                            escape(to_text(code)),
+                        )
+                    )
+        except Exception:
+            logger.exception("Lien echantillon indisponible")
+
         return item
 
     def format_value(self, value):

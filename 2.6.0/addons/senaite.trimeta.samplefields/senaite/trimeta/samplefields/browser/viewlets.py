@@ -155,6 +155,9 @@ class NumericFieldsViewlet(TrimetaViewletBase):
     def render(self):
         return (
             '<script src="{portal}/{resources}/numeric_fields.js?v=1"></script>'
+            '<script src="{portal}/{resources}/analyst_reference.js?v=2"></script>'
+            '<script src="{portal}/{resources}/repetition_queue.js?v=1"></script>'
+            '<script src="{portal}/{resources}/repetition_autosave.js?v=1"></script>'
         ).format(portal=self.get_portal_url(), resources=RESOURCE_BASE)
 
 
@@ -187,7 +190,7 @@ class WorksheetAnalystColumnsViewlet(TrimetaViewletBase):
                                    request=self.request)
             key = quoteattr("columns-" + listing.listing_identifier)
             return ('<script data-storage-key={key} '
-                    'src="{portal}/{resources}/analyst_columns.js?v=1"></script>'
+                    'src="{portal}/{resources}/analyst_columns.js?v=3"></script>'
                     '<script data-worksheet-id={worksheet} '
                     'src="{portal}/{resources}/worksheet_csv.js?v=1"></script>').format(
                         key=key, worksheet=quoteattr(api.get_id(self.context)),
