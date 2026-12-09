@@ -155,7 +155,7 @@ class NumericFieldsViewlet(TrimetaViewletBase):
     def render(self):
         return (
             '<script src="{portal}/{resources}/numeric_fields.js?v=1"></script>'
-            '<script src="{portal}/{resources}/analyst_reference.js?v=3"></script>'
+            '<script src="{portal}/{resources}/analyst_reference.js?v=4"></script>'
             '<script src="{portal}/{resources}/repetition_queue.js?v=1"></script>'
             '<script src="{portal}/{resources}/repetition_autosave.js?v=1"></script>'
         ).format(portal=self.get_portal_url(), resources=RESOURCE_BASE)

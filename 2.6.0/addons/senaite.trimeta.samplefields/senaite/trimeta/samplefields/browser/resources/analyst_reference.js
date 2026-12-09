@@ -287,7 +287,161 @@
     initializeWidgets();
   }
 
+
+  function installPopupPositioning() {
+    if (typeof window.requestAnimationFrame !== "function") {
+      return;
+    }
+
+    var scheduled = false;
+    var hidden = new WeakMap();
+
+    function style(element, name, value) {
+      if (element.style.getPropertyValue(name) !== value) {
+        element.style.setProperty(name, value);
+      }
+    }
+
+    function reposition() {
+      scheduled = false;
+
+      var width = document.documentElement.clientWidth;
+      var height = document.documentElement.clientHeight;
+      var margin = 8;
+      var gap = 4;
+
+      document.querySelectorAll(
+        ".trimeta-inline-analyst .queryselectwidget-results-table"
+      ).forEach(function (table) {
+        var container = table.closest(".trimeta-inline-analyst");
+
+        if (!container || !table.getClientRects().length) {
+          return;
+        }
+
+        var input = container.querySelector(
+          'input[type="text"], input[type="search"], input:not([type])'
+        );
+
+        if (!input) {
+          return;
+        }
+
+        var popup = table;
+
+        while (popup && popup !== container) {
+          var position = getComputedStyle(popup).position;
+
+          if (position === "absolute" || position === "fixed") {
+            break;
+          }
+
+          popup = popup.parentElement;
+        }
+
+        if (!popup || popup === container) {
+          return;
+        }
+
+        var anchor = input.getBoundingClientRect();
+        var scroller = container.closest(".table-responsive");
+        var bounds = scroller && scroller.getBoundingClientRect();
+
+        var clipped =
+          anchor.right <= 0 ||
+          anchor.left >= width ||
+          anchor.bottom <= 0 ||
+          anchor.top >= height ||
+          (bounds && (
+            anchor.right <= bounds.left ||
+            anchor.left >= bounds.right ||
+            anchor.bottom <= bounds.top ||
+            anchor.top >= bounds.bottom
+          ));
+
+        if (clipped) {
+          if (!hidden.has(popup)) {
+            hidden.set(popup, popup.style.visibility);
+          }
+
+          style(popup, "visibility", "hidden");
+          return;
+        }
+
+        if (hidden.has(popup)) {
+          style(popup, "visibility", hidden.get(popup));
+          hidden.delete(popup);
+        }
+
+        var popupWidth = Math.max(
+          1, Math.min(380, width - margin * 2)
+        );
+
+        style(popup, "position", "fixed");
+        style(popup, "z-index", "10000");
+        style(popup, "box-sizing", "border-box");
+        style(popup, "width", popupWidth + "px");
+        style(popup, "min-width", "0px");
+        style(popup, "right", "auto");
+        style(popup, "bottom", "auto");
+        style(popup, "overflow-y", "auto");
+
+        var below = Math.max(
+          0, height - anchor.bottom - gap - margin
+        );
+
+        var above = Math.max(
+          0, anchor.top - gap - margin
+        );
+
+        var desired = Math.min(240, popup.scrollHeight + 2);
+        var openAbove = below < desired && above > below;
+
+        var available = openAbove ? above : below;
+
+        style(popup, "max-height",
+          Math.floor(Math.min(240, available)) + "px"
+        );
+
+        var left = Math.max(
+          margin,
+          Math.min(anchor.right - popupWidth,
+                   width - popupWidth - margin)
+        );
+
+        var top = openAbove
+          ? anchor.top - popup.offsetHeight - gap
+          : anchor.bottom + gap;
+
+        style(popup, "left", Math.round(left) + "px");
+        style(popup, "top",
+          Math.round(Math.max(margin, top)) + "px"
+        );
+      });
+    }
+
+    function schedule() {
+      if (!scheduled) {
+        scheduled = true;
+        window.requestAnimationFrame(reposition);
+      }
+    }
+
+    document.addEventListener("click", schedule, true);
+    document.addEventListener("input", schedule, true);
+    document.addEventListener("scroll", schedule, true);
+    window.addEventListener("resize", schedule);
+
+    new MutationObserver(schedule).observe(document.body, {
+      childList: true,
+      subtree: true
+    });
+
+    schedule();
+  }
+
   function boot() {
+    installPopupPositioning();
     document.addEventListener("select", assign, true);
     document.addEventListener("deselect", assign, true);
 
