@@ -289,6 +289,25 @@
 
 
   function installPopupPositioning() {
+
+    var styleId = "trimeta-analyst-popup-positioning";
+
+    if (!document.getElementById(styleId)) {
+      var popupStyle = document.createElement("style");
+      popupStyle.id = styleId;
+
+      popupStyle.textContent = `
+        .trimeta-inline-analyst
+        :has(> .queryselectwidget-results-table) {
+          transform: none !important;
+          translate: none !important;
+          margin: 0 !important;
+        }
+      `;
+
+      document.head.appendChild(popupStyle);
+    }
+
     if (typeof window.requestAnimationFrame !== "function") {
       return;
     }

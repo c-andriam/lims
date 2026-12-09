@@ -136,6 +136,24 @@ async function test() {
         },
 
         document: {
+            getElementById: function (id) {
+                return status.popupStyle &&
+                    status.popupStyle.id === id
+                    ? status.popupStyle : null;
+            },
+
+            createElement: function (tag) {
+                assert.strictEqual(tag, "style");
+                return {id: "", textContent: ""};
+            },
+
+            head: {
+                appendChild: function (element) {
+                    assert(!status.popupStyle);
+                    status.popupStyle = element;
+                }
+            },
+
             readyState: "complete",
             activeElement: null,
             body: {},
@@ -288,6 +306,22 @@ async function test() {
 
     console.log("[PASS] Previous selection restored on failure");
     console.log("[PASS] Failed assignment not confirmed");
+
+    assert(status.popupStyle);
+    assert.strictEqual(
+        status.popupStyle.id,
+        "trimeta-analyst-popup-positioning"
+    );
+    assert(status.popupStyle.textContent.includes(
+        ":has(> .queryselectwidget-results-table)"
+    ));
+    assert(status.popupStyle.textContent.includes(
+        "transform: none !important"
+    ));
+    assert(status.popupStyle.textContent.includes(
+        "translate: none !important"
+    ));
+    console.log("[PASS] Popup CSS correction installed");
 
     const row = listing.state.folderitems[0];
 
