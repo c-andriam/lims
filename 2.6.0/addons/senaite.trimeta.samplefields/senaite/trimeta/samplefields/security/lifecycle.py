@@ -8,6 +8,9 @@ from senaite.trimeta.samplefields.security.ledger import (
     initialize,
     read_ledger,
 )
+from senaite.trimeta.samplefields.security.metadata import (
+    has_scientific_result,
+)
 from senaite.trimeta.samplefields.security.scientific_scope import (
     resolve_sample_analyses,
 )
@@ -81,6 +84,11 @@ def initialize_created_sample(sample, manager):
         sample_uid,
         fingerprint,
         actor_id,
+        metadata_locks=tuple(
+            object_uid(analysis)
+            for analysis in analyses
+            if has_scientific_result(analysis)
+        ),
     )
 
 

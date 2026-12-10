@@ -51,6 +51,13 @@ def validate_metadata_transition(before, after, record):
         previous = before[uid]
         current = after[uid]
 
+        if previous[1:] != current[1:]:
+
+            if record.get("metadata_lock_version") != 1:
+                raise Unauthorized(
+                    "Scientific metadata migration required"
+                )
+
         if uid in locks or previous[0]:
 
             if previous[1:] != current[1:]:
@@ -83,6 +90,11 @@ def check_existing_result_metadata(analysis, name, value):
 
     if record is None:
         raise ValueError("Missing scientific ledger")
+
+    if record.get("metadata_lock_version") != 1:
+        raise Unauthorized(
+            "Scientific metadata migration required"
+        )
 
     if (
         has_scientific_result(analysis)

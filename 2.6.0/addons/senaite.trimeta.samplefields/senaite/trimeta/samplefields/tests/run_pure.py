@@ -111,7 +111,14 @@ def install_stubs():
     class SecurityInfo(object):
         def declarePublic(self, *names):
             pass
-    make_module("AccessControl", ClassSecurityInfo=SecurityInfo)
+    class Unauthorized(Exception):
+        pass
+
+    make_module(
+        "AccessControl",
+        ClassSecurityInfo=SecurityInfo,
+        Unauthorized=Unauthorized,
+    )
 
     products = make_module("Products")
     archetypes = make_module("Products.Archetypes")

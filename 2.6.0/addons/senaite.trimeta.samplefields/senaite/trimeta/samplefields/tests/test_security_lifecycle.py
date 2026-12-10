@@ -244,6 +244,34 @@ class TestScientificLifecycle(unittest.TestCase):
             ),
         )
 
+    def test_new_ledger_metadata_version(self):
+        self.initialize()
+
+        record = read_ledger(self.sample)
+
+        self.assertEqual(record["metadata_lock_version"], 1)
+        self.assertEqual(record["result_metadata_locks"], ())
+
+    def test_initial_result_metadata_lock(self):
+        self.sample.analyses[0].result = "12.345"
+
+        self.initialize()
+
+        self.assertEqual(
+            read_ledger(self.sample)["result_metadata_locks"],
+            ("ANALYSIS-001",),
+        )
+
+    def test_initial_zero_metadata_lock(self):
+        self.sample.analyses[0].result = "0"
+
+        self.initialize()
+
+        self.assertEqual(
+            read_ledger(self.sample)["result_metadata_locks"],
+            ("ANALYSIS-001",),
+        )
+
     def test_authenticated_creator_is_recorded(self):
         self.initialize()
         record = read_ledger(self.sample)

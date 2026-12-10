@@ -160,13 +160,29 @@ try:
 
     print("===== PREPARE NATIVE WORKSHEET FIXTURE =====")
 
+    fixture_record = make_record()
+    fixture_record["NumSamples"] = 2
+
     samples = sorted(
-        [
-            item for item in client.objectValues()
-            if item.portal_type == "AnalysisRequest"
-        ],
+        view.create_samples([fixture_record]),
         key=lambda item: item.getId(),
     )
+
+    for sample in samples:
+
+        record = read_ledger(sample)
+
+        require(
+            record.get("metadata_lock_version") == 1,
+            "Fixture ledger not versioned",
+        )
+
+        require(
+            record.get("result_metadata_locks") == (),
+            "Unexpected initial fixture locks",
+        )
+
+    print("[PASS] Fresh versioned scientific fixtures created")
 
     require(len(samples) == 2, "Unexpected sample count")
 

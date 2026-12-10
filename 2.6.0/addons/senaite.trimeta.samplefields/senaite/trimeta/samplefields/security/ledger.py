@@ -32,6 +32,14 @@ def local_attributes(context):
 def get_metadata_locks(record):
     """Read persistent result locks without granting new permissions."""
 
+    if "metadata_lock_version" in record:
+
+        if record["metadata_lock_version"] != 1:
+            raise ValueError("Unsupported metadata lock version")
+
+        if "result_metadata_locks" not in record:
+            raise ValueError("Missing versioned metadata locks")
+
     locks = record.get("result_metadata_locks", ())
 
     if not isinstance(locks, tuple):
@@ -68,7 +76,8 @@ def read_ledger(context):
     return deepcopy(record)
 
 
-def initialize(context, sample_uid, fingerprint, actor_id):
+def initialize(context, sample_uid, fingerprint, actor_id,
+               metadata_locks=None):
     """Initialize only a trusted new scientific record."""
 
     if ATTRIBUTE in local_attributes(context):
@@ -95,6 +104,15 @@ def initialize(context, sample_uid, fingerprint, actor_id):
         ),
         "approvals": (),
     }
+
+    if metadata_locks is not None:
+
+        record["metadata_lock_version"] = 1
+        record["result_metadata_locks"] = tuple(
+            sorted(set(metadata_locks))
+        )
+
+        get_metadata_locks(record)
 
     setattr(context, ATTRIBUTE, deepcopy(record))
 
