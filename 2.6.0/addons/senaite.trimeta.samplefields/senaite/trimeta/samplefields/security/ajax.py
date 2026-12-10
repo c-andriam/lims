@@ -12,7 +12,7 @@ from senaite.core.datamanagers.content.analysis import (
     RoutineAnalysisDataManager,
 )
 
-from AccessControl import Unauthorized
+from AccessControl import Unauthorized, getSecurityManager
 from Acquisition import aq_base
 from bika.lims import api
 from six import string_types
@@ -44,6 +44,9 @@ QUALIFIED_FIELDS = frozenset((
     "Remarks",
     "Hidden",
     "DetectionLimitOperand",
+    "Unit",
+    "Method",
+    "Instrument",
 ))
 
 
@@ -536,7 +539,7 @@ def validate_save_queue(view, save_queue):
         ):
             interim_keys = fixed_interim_keys(analysis)
 
-        for name in sorted(fields):
+        for name in sorted(fields, key=lambda n: (n != "Method", n)):
 
             is_interim = name in interim_keys
             value = fields[name]
@@ -619,6 +622,155 @@ def validate_save_queue(view, save_queue):
                     "Native field permission denied"
                 )
 
+            if name == "Unit":
+
+                if not isinstance(value, string_types):
+                    raise ValueError("Invalid scientific unit")
+
+                allowed_units = set(
+                    item.get("ResultValue")
+                    for item in view.get_unit_vocabulary(analysis)
+                    if not item.get("disabled")
+                )
+
+                if value not in allowed_units:
+                    raise Unauthorized("Scientific unit not allowed")
+
+            if name == "Method":
+
+                if not isinstance(value, string_types):
+                    raise ValueError("Invalid scientific method")
+
+                allowed_methods = set(
+                    item.get("ResultValue")
+                    for item in view.get_methods_vocabulary(analysis)
+                    if not item.get("disabled")
+                )
+
+                if value not in allowed_methods:
+                    raise Unauthorized("Scientific method not allowed")
+
+                method = None
+
+                if value:
+                    if not api.is_uid(value):
+                        raise Unauthorized("Invalid scientific method UID")
+
+                    method = api.get_object_by_uid(value, None)
+
+                    if (
+                        method is None
+                        or api.get_portal_type(method) != "Method"
+                        or not api.is_active(method)
+                        or not getSecurityManager().checkPermission(
+                            "View", method
+                        )
+                    ):
+                        raise Unauthorized("Scientific method unavailable")
+
+                    protect_read(method)
+
+                instrument = analysis.getInstrument()
+
+                if instrument is not None:
+
+                    protect_read(instrument)
+
+                    compatible = set()
+
+                    if method is not None:
+                        compatible = set(
+                            item.get("ResultValue")
+                            for item in view.get_instruments_vocabulary(
+                                analysis, method=method
+                            )
+                            if not item.get("disabled")
+                        )
+
+                    if api.get_uid(instrument) not in compatible:
+
+                        if "Instrument" not in fields:
+                            raise Unauthorized(
+                                "Incompatible scientific instrument"
+                            )
+
+                        checker._check_field(analysis, "Instrument")
+
+                        if not analysis.getField("Instrument").checkPermission(
+                            "set", analysis
+                        ):
+                            raise Unauthorized(
+                                "Native instrument permission denied"
+                            )
+
+                        operations.append((
+                            analysis,
+                            "Instrument",
+                            "",
+                            frozenset([uid]),
+                            False,
+                        ))
+
+            if name == "Instrument":
+
+                if not isinstance(value, string_types):
+                    raise ValueError("Invalid scientific instrument")
+
+                service = analysis.getAnalysisService()
+
+                if service is None:
+                    raise Unauthorized("Scientific service unavailable")
+
+                protect_read(service)
+
+                method = analysis.getMethod()
+
+                if "Method" in fields:
+                    method_uid = fields["Method"]
+                    method = (
+                        api.get_object_by_uid(method_uid, None)
+                        if method_uid else None
+                    )
+
+                    if value and method is None:
+                        raise Unauthorized(
+                            "Instrument requires compatible method"
+                        )
+
+                if method is not None:
+                    protect_read(method)
+
+                allowed_instruments = set(
+                    item.get("ResultValue")
+                    for item in view.get_instruments_vocabulary(
+                        analysis, method=method
+                    )
+                    if not item.get("disabled")
+                )
+
+                if value not in allowed_instruments:
+                    raise Unauthorized("Scientific instrument not allowed")
+
+                if value:
+
+                    if not api.is_uid(value):
+                        raise Unauthorized("Invalid instrument UID")
+
+                    instrument = api.get_object_by_uid(value, None)
+
+                    if (
+                        instrument is None
+                        or api.get_portal_type(instrument) != "Instrument"
+                        or not api.is_active(instrument)
+                        or not instrument.isValid()
+                        or not getSecurityManager().checkPermission(
+                            "View", instrument
+                        )
+                    ):
+                        raise Unauthorized("Scientific instrument unavailable")
+
+                    protect_read(instrument)
+
             permitted_updates = set([uid])
 
             if sample_uid in calculated_samples:
@@ -686,6 +838,11 @@ def apply_ajax_save_queue(view, save_queue):
 
                 source_uid = object_uid(analysis)
 
+                before_metadata = (
+                    collect_analysis(analysis)
+                    if name in ("Unit", "Method", "Instrument") else None
+                )
+
                 if deferred:
 
                     manager = DeferredAnalysisDataManager(
@@ -708,6 +865,46 @@ def apply_ajax_save_queue(view, save_queue):
                         name,
                         value,
                     )
+
+                if name == "Unit":
+                    if analysis.getUnit() != value:
+                        raise ValueError("Scientific unit not persisted")
+
+                    expected_unit = dict(before_metadata)
+                    expected_unit["unit"] = collect_analysis(analysis)["unit"]
+
+                    if collect_analysis(analysis) != expected_unit:
+                        raise ValueError("Unexpected scientific unit side effect")
+
+                if name == "Method":
+
+                    method = analysis.getMethod()
+                    actual = api.get_uid(method) if method else ""
+
+                    if actual != value:
+                        raise ValueError("Scientific method not persisted")
+
+                    current = collect_analysis(analysis)
+                    expected = dict(before_metadata)
+                    expected["method_uid"] = current["method_uid"]
+
+                    if current != expected:
+                        raise ValueError("Unexpected scientific method side effect")
+
+                if name == "Instrument":
+
+                    instrument = analysis.getInstrument()
+                    actual = api.get_uid(instrument) if instrument else ""
+
+                    if actual != value:
+                        raise ValueError("Scientific instrument not persisted")
+
+                    current = collect_analysis(analysis)
+                    expected = dict(before_metadata)
+                    expected["instrument_uid"] = current["instrument_uid"]
+
+                    if current != expected:
+                        raise ValueError("Unexpected instrument side effect")
 
                 if not objects:
                     raise ValueError(
