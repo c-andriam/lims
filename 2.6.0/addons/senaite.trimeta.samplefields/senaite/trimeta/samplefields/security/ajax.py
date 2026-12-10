@@ -564,7 +564,18 @@ def validate_save_queue(view, save_queue):
 
             if sample_uid in calculated_samples:
 
-                if name != "Result" and not is_interim:
+                if name in ("Unit", "Method", "Instrument"):
+
+                    if (
+                        analysis.getCalculation() is not None
+                        or analysis.getDependencies()
+                        or dependency_targets[uid]
+                    ):
+                        raise Unauthorized(
+                            "Scientific metadata belongs to calculation graph"
+                        )
+
+                elif name != "Result" and not is_interim:
                     raise ValueError(
                         "Calculated scope field not yet qualified"
                     )
@@ -721,7 +732,7 @@ def validate_save_queue(view, save_queue):
                             "Instrument",
                             "",
                             frozenset([uid]),
-                            False,
+                            sample_uid in deferred_samples,
                         ))
 
             if name == "Instrument":

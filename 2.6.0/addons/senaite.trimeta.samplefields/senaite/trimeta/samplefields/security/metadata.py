@@ -20,6 +20,15 @@ def has_scientific_result(analysis):
     )
 
 
+def is_calculation_participant(analysis):
+
+    return bool(
+        analysis.getCalculation() is not None
+        or analysis.getDependencies()
+        or analysis.getDependents()
+    )
+
+
 def capture_metadata_state(analyses):
 
     return dict(
@@ -30,6 +39,7 @@ def capture_metadata_state(analyses):
                 analysis.getRawMethod() or "",
                 analysis.getRawInstrument() or "",
                 analysis.getUnit() or "",
+                is_calculation_participant(analysis),
             ),
         )
         for analysis in analyses
@@ -51,7 +61,12 @@ def validate_metadata_transition(before, after, record):
         previous = before[uid]
         current = after[uid]
 
-        if previous[1:] != current[1:]:
+        if previous[1:4] != current[1:4]:
+
+            if previous[4] or current[4]:
+                raise Unauthorized(
+                    "Scientific metadata belongs to calculation graph"
+                )
 
             if record.get("metadata_lock_version") != 1:
                 raise Unauthorized(
@@ -60,7 +75,7 @@ def validate_metadata_transition(before, after, record):
 
         if uid in locks or previous[0]:
 
-            if previous[1:] != current[1:]:
+            if previous[1:4] != current[1:4]:
                 raise Unauthorized(
                     "Scientific metadata locked by existing result"
                 )
@@ -85,6 +100,11 @@ def check_existing_result_metadata(analysis, name, value):
 
     if (value or "") == (current or ""):
         return
+
+    if is_calculation_participant(analysis):
+        raise Unauthorized(
+            "Scientific metadata belongs to calculation graph"
+        )
 
     record = read_ledger(analysis.getRequest())
 
