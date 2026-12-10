@@ -96,6 +96,155 @@ class ScientificListingMixin(object):
             ):
                 raise Unauthorized("Analysis outside capture scope")
 
+    def _scientific_submit_response(self):
+
+        from AccessControl import Unauthorized
+        from bika.lims import api
+        from bika.lims.interfaces import IWorkflowActionAdapter
+        from zope.component import queryMultiAdapter
+
+        from senaite.trimeta.samplefields.security.submit import (
+            TrimetaSubmitAdapter,
+        )
+
+        payload = self.get_json()
+
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid scientific transition payload")
+
+        uids = payload.get("uids")
+        chained = payload.get("chained_uids")
+
+        if (
+            not isinstance(uids, list)
+            or not uids
+            or not isinstance(chained, list)
+        ):
+            raise ValueError("Invalid scientific submission selection")
+
+        for uid in uids + chained:
+            if not isinstance(uid, basestring) or not api.is_uid(uid):
+                raise ValueError("Invalid scientific analysis UID")
+
+        if len(set(uids)) != len(uids):
+            raise ValueError("Duplicate scientific submission UID")
+
+        self._check_capture_scope(
+            dict((uid, {}) for uid in uids)
+        )
+
+        objects = []
+
+        for uid in uids:
+
+            analysis = api.get_object_by_uid(uid)
+
+            if (
+                analysis is None
+                or api.get_portal_type(analysis) != "Analysis"
+            ):
+                raise Unauthorized(
+                    "Unsupported scientific submission scope"
+                )
+
+            objects.append(analysis)
+
+        adapter = queryMultiAdapter(
+            (self.context, self.request),
+            interface=IWorkflowActionAdapter,
+            name="workflow_action_submit",
+        )
+
+        if not isinstance(adapter, TrimetaSubmitAdapter):
+            raise Unauthorized(
+                "Scientific submission adapter unavailable"
+            )
+
+        submitted = adapter._submit(objects)
+
+        updated_uids = [
+            api.get_uid(item)
+            for item in submitted
+        ]
+
+        self.contentFilter["UID"] = updated_uids
+
+        folderitems = self.get_folderitems()
+
+        if not isinstance(folderitems, (tuple, list)):
+            raise ValueError(
+                "Invalid scientific submission response"
+            )
+
+        return {
+            "count": len(folderitems),
+            "uids": updated_uids,
+            "folderitems": folderitems,
+            "errors": {},
+            "redirects": {},
+        }
+
+    def ajax_do_action_for(self):
+
+        import transaction
+
+        from senaite.app.listing.decorators import (
+            inject_runtime,
+            returns_safe_json,
+        )
+
+        from AccessControl import Unauthorized
+        from plone.protect import CheckAuthenticator
+
+        if self.request.get("REQUEST_METHOD") != "POST":
+            raise Unauthorized(
+                "Scientific transition requires POST"
+            )
+
+        CheckAuthenticator(self.request)
+
+        payload = self.get_json()
+
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid transition payload")
+
+        if payload.get("transition") != "submit":
+            return super(
+                ScientificListingMixin, self
+            ).ajax_do_action_for()
+
+        self._check_scientific_request()
+
+        checkpoint = transaction.savepoint(
+            optimistic=True
+        )
+
+        try:
+
+            self.request.response.setHeader(
+                "Content-Type",
+                "application/json",
+            )
+
+            render = returns_safe_json(
+                inject_runtime(
+                    self._scientific_submit_response
+                )
+            )
+
+            return render()
+
+        except Exception:
+
+            try:
+                checkpoint.rollback()
+
+            except Exception:
+                transaction.doom()
+                raise
+
+            raise
+
     def _scientific_save_response(self):
 
         from bika.lims import api
