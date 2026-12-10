@@ -160,7 +160,7 @@ class ScientificListingMixin(object):
                 "Scientific submission adapter unavailable"
             )
 
-        submitted = adapter._submit(objects)
+        submitted = adapter._submit_ajax(objects)
 
         updated_uids = [
             api.get_uid(item)

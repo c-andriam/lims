@@ -69,7 +69,7 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
             checkpoint.rollback()
             raise
 
-    def _check_analysis(self, analysis):
+    def _check_analysis(self, analysis, acknowledge=False):
 
         if getattr(analysis, "portal_type", None) != "Analysis":
             raise ValueError(
@@ -102,6 +102,44 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
         manager = getSecurityManager()
 
         authenticated_actor(manager, sample)
+
+        if acknowledge:
+
+            if (
+                api.get_workflow_status_of(analysis)
+                != "to_be_verified"
+                or not ISubmitted.providedBy(analysis)
+            ):
+                raise Unauthorized(
+                    "Analysis not previously submitted"
+                )
+
+            if not manager.checkPermission("View", analysis):
+                raise Unauthorized("Scientific analysis access denied")
+
+            if not manager.checkPermission("View", sample):
+                raise Unauthorized("Scientific sample access denied")
+
+            if not api.is_active(sample):
+                raise Unauthorized("Inactive scientific sample")
+
+            if analysis.getSubmittedBy() != manager.getUser().getId():
+                raise Unauthorized(
+                    "Previous submission belongs to another analyst"
+                )
+
+            ledger = read_ledger(sample)
+
+            if (
+                protected_scientific_snapshot(sample)[2]
+                != ledger["snapshot"][2]
+            ):
+                raise ValueError(
+                    "Scientific submission integrity mismatch"
+                )
+
+            return sample
+
 
         permission = (
             EditFieldResults
@@ -526,6 +564,32 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
             visit(analysis)
 
         return list(objects) + pending
+
+    def _submit_ajax(self, objects):
+        """Acknowledge prior submissions without repeating mutations."""
+
+        pending = []
+        acknowledged = []
+
+        for analysis in objects:
+
+            if (
+                api.get_workflow_status_of(analysis)
+                == "to_be_verified"
+                and ISubmitted.providedBy(analysis)
+            ):
+                self._check_analysis(
+                    analysis,
+                    acknowledge=True,
+                )
+                acknowledged.append(analysis)
+
+            else:
+                pending.append(analysis)
+
+        submitted = self._submit(pending) if pending else []
+
+        return submitted + acknowledged
 
     def _submit(self, objects):
         """Internal server operation; no independent commit."""
