@@ -59,6 +59,65 @@ INTERIM_TOKEN = re.compile(
 )
 
 
+def validate_dynamic_repetition_value(value):
+    from senaite.trimeta.samplefields.repetitions import normalize_values
+
+    value = validate_interim_value(value)
+
+    if value:
+        value = normalize_values([value, value])[0]
+
+    return value
+
+
+def dynamic_interim_keys(analysis, calculation):
+    from senaite.trimeta.samplefields.repetitions import (
+        is_dynamic_calculation,
+    )
+
+    if not is_dynamic_calculation(calculation):
+        raise ValueError("Unqualified dynamic calculation")
+
+    if analysis.getResultType() != "numeric":
+        raise ValueError("Non-numeric dynamic calculation")
+
+    definitions = calculation.getInterimFields()
+    fields = analysis.getInterimFields()
+
+    declared = [item.get("keyword") for item in definitions]
+    actual = [item.get("keyword") for item in fields]
+
+    if declared != ["R1", "R2"]:
+        raise ValueError("Invalid shared repetition definition")
+
+    expected = {
+        "R{}".format(index)
+        for index in range(1, len(fields) + 1)
+    }
+
+    if len(fields) < 2 or set(actual) != expected:
+        raise ValueError("Invalid dynamic repetition structure")
+
+    if any(item.get("hidden") for item in definitions + fields):
+        raise ValueError("Hidden repetition field")
+
+    if any(item.get("value") not in (None, "") for item in definitions):
+        raise ValueError("Shared repetition defaults not qualified")
+
+    if expected.intersection(api.get_fields(analysis)):
+        raise ValueError("Repetition keyword conflicts with schema")
+
+    for field in fields:
+        value = field.get("value")
+
+        if value not in (None, ""):
+            validate_dynamic_repetition_value(
+                value if isinstance(value, string_types) else str(value)
+            )
+
+    return frozenset(expected)
+
+
 def fixed_interim_keys(analysis):
     """Resolve fixed numeric inputs from a simple arithmetic formula."""
 
@@ -69,6 +128,9 @@ def fixed_interim_keys(analysis):
 
     if analysis.getStringResult():
         raise ValueError("Non-numeric interim calculation")
+
+    if getattr(calculation, "trimeta_variable_repetitions", False):
+        return dynamic_interim_keys(analysis, calculation)
 
     formula = calculation.getMinifiedFormula()
 
@@ -143,6 +205,14 @@ def missing_calculation_inputs(analysis):
     if not dependencies:
 
         keys = fixed_interim_keys(analysis)
+
+        if getattr(
+                analysis.getCalculation(),
+                "trimeta_variable_repetitions", False):
+            return any(
+                item.get("value") in (None, "")
+                for item in analysis.getInterimFields()
+            )
 
         values = [
             validate_interim_value(
@@ -473,7 +543,12 @@ def validate_save_queue(view, save_queue):
 
             if is_interim:
 
-                value = validate_interim_value(value)
+                if getattr(
+                        analysis.getCalculation(),
+                        "trimeta_variable_repetitions", False):
+                    value = validate_dynamic_repetition_value(value)
+                else:
+                    value = validate_interim_value(value)
 
             if name not in QUALIFIED_FIELDS and not is_interim:
                 raise ValueError(

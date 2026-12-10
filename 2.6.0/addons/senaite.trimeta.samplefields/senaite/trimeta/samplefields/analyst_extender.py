@@ -44,6 +44,17 @@ class AssignedAnalystField(ExtUIDReferenceField):
             if (getattr(contact, "portal_type", "") != "LabContact"
                     or (not migration and not api.is_active(contact))):
                 raise ValueError("Choisissez un contact actif du laboratoire.")
+        if uid and not migration:
+            from senaite.trimeta.samplefields.analysts import eligible_analysts
+
+            allowed = set(
+                api.get_uid(contact)
+                for contact in eligible_analysts()
+            )
+
+            if uid not in allowed:
+                raise ValueError("Le contact doit posseder le profil Analyste.")
+
         result = super(AssignedAnalystField, self).set(context, uid, **kwargs)
         context._trimeta_assigned_analyst_set = True
         return result
