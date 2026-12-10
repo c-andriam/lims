@@ -456,6 +456,77 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
 
         return operations
 
+    def _submission_dependencies(self, objects):
+
+        selected = set(object_uid(item) for item in objects)
+        visiting = set()
+        visited = set()
+        pending = []
+
+        def visit(analysis):
+
+            uid = object_uid(analysis)
+
+            if uid in visiting:
+                raise ValueError(
+                    "Cyclic scientific submission dependencies"
+                )
+
+            if uid in visited:
+                return
+
+            visiting.add(uid)
+
+            for dependency in analysis.getDependencies():
+
+                if getattr(
+                    dependency, "portal_type", None
+                ) != "Analysis":
+                    raise Unauthorized(
+                        "Unsupported scientific dependency"
+                    )
+
+                if aq_base(dependency.getRequest()) is not aq_base(
+                    analysis.getRequest()
+                ):
+                    raise Unauthorized(
+                        "Dependency outside scientific sample"
+                    )
+
+                if ISubmitted.providedBy(dependency):
+                    continue
+
+                dep_uid = object_uid(dependency)
+
+                if dep_uid not in selected and dep_uid not in visited:
+
+                    self._check_analysis(dependency)
+
+                    if (
+                        dependency.getPointOfCapture()
+                        != analysis.getPointOfCapture()
+                    ):
+                        raise Unauthorized(
+                            "Dependency outside capture scope"
+                        )
+
+                    if self._plan_metadata(dependency):
+                        raise Unauthorized(
+                            "Dependency metadata must be saved first"
+                        )
+
+                    pending.append(dependency)
+
+                visit(dependency)
+
+            visiting.remove(uid)
+            visited.add(uid)
+
+        for analysis in objects:
+            visit(analysis)
+
+        return list(objects) + pending
+
     def _submit(self, objects):
         """Internal server operation; no independent commit."""
 
@@ -496,6 +567,10 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
                 operations.extend(
                     self._plan_fields(analysis, interims)
                 )
+
+            affected = self._submission_dependencies(
+                objects
+            )
 
             ordered_samples = tuple(
                 samples[uid] for uid in sorted(samples)
@@ -540,7 +615,7 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
                     )
 
             # Do not accept a partially submitted batch.
-            for analysis in objects:
+            for analysis in affected:
 
                 if (
                     api.get_workflow_status_of(analysis)
@@ -571,7 +646,7 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
                         "Untracked post-submission mutation"
                     )
 
-            return objects
+            return affected
 
         except Exception:
             try:
