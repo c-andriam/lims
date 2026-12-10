@@ -8,13 +8,29 @@ from senaite.trimeta.samplefields.security.snapshot import (
 )
 
 
+def base_object(context):
+    """Resolve persistent object identity without acquisition wrappers."""
+    from Acquisition import aq_base
+    return aq_base(context)
+
+
 def resolve_sample_analyses(sample):
-    """Return contained analyses or reject an inconsistent scope."""
+    """Require agreement between containment and native catalog indexes."""
 
     if getattr(sample, "portal_type", None) != "AnalysisRequest":
         raise ValueError("Invalid scientific sample")
 
+    if sample.getParentAnalysisRequest():
+        raise ValueError("Unsupported partition")
+
+    if sample.getPrimaryAnalysisRequest():
+        raise ValueError("Unsupported secondary sample")
+
+    if sample.getDescendants(all_descendants=True):
+        raise ValueError("Unsupported descendants")
+
     sample_uid = object_uid(sample)
+    sample_path = tuple(sample.getPhysicalPath())
 
     records = {}
 
@@ -31,29 +47,72 @@ def resolve_sample_analyses(sample):
         if object_uid(analysis.getRequest()) != sample_uid:
             raise ValueError("Incorrect analysis parent")
 
+        if tuple(analysis.getPhysicalPath())[:-1] != sample_path:
+            raise ValueError("Incorrect analysis path")
+
         records[uid] = analysis
 
     if not records:
         raise ValueError("Empty scientific scope")
 
-    listed = set()
+    catalog = api.get_tool("senaite_catalog_analysis")
 
-    for item in sample.getAnalyses():
+    # Internal integrity queries only. Authorization is evaluated
+    # separately against the complete scientific object scope.
+    queries = (
+        {
+            "portal_type": "Analysis",
+            "path": {"query": "/".join(sample_path)},
+        },
+        {
+            "portal_type": "Analysis",
+            "getAncestorsUIDs": sample_uid,
+        },
+    )
 
-        analysis = api.get_object(item)
+    for query in queries:
 
-        if getattr(analysis, "portal_type", None) != "Analysis":
-            raise ValueError("Invalid listed analysis")
+        indexed = set()
 
-        uid = object_uid(analysis)
+        for brain in catalog.unrestrictedSearchResults(**query):
 
-        if uid in listed:
-            raise ValueError("Duplicate listed analysis")
+            uid = brain.UID
 
-        listed.add(uid)
+            if uid in indexed:
+                raise ValueError("Duplicate indexed analysis")
 
-    if listed != set(records):
-        raise ValueError("Incomplete scientific scope")
+            if uid not in records:
+                raise ValueError("Unexpected indexed analysis")
+
+            analysis = api.get_object(brain)
+            expected = records[uid]
+
+            if getattr(analysis, "portal_type", None) != "Analysis":
+                raise ValueError("Invalid indexed analysis")
+
+            if object_uid(analysis) != uid:
+                raise ValueError("Incorrect indexed UID")
+
+            if object_uid(analysis.getRequest()) != sample_uid:
+                raise ValueError("Incorrect indexed parent")
+
+            if tuple(analysis.getPhysicalPath()) != tuple(
+                expected.getPhysicalPath()
+            ):
+                raise ValueError("Incorrect indexed path")
+
+            if brain.getPath() != "/".join(
+                expected.getPhysicalPath()
+            ):
+                raise ValueError("Incorrect catalog path")
+
+            if base_object(analysis) is not base_object(expected):
+                raise ValueError("Incorrect indexed object")
+
+            indexed.add(uid)
+
+        if indexed != set(records):
+            raise ValueError("Incomplete scientific scope")
 
     return tuple(
         records[uid] for uid in sorted(records)

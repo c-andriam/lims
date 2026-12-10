@@ -25,4 +25,27 @@
         for="bika.lims.interfaces.IAnalysisRequest Products.DCWorkflow.interfaces.IBeforeTransitionEvent"
         handler=".events.before_sample_publication"
         />
+    <subscriber
+        for="bika.lims.interfaces.IAnalysisRequest Products.Archetypes.interfaces.IObjectInitializedEvent"
+        handler=".creation.on_sample_initialized"
+        />
+
+  <!-- Scientific submission from sample context -->
+  <adapter
+      name="workflow_action_submit"
+      for="bika.lims.interfaces.IAnalysisRequest
+           senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      factory=".submit.TrimetaSubmitAdapter"
+      provides="bika.lims.interfaces.IWorkflowActionAdapter"
+      permission="zope.Public" />
+
+  <!-- Scientific submission from worksheet context -->
+  <adapter
+      name="workflow_action_submit"
+      for="bika.lims.interfaces.IWorksheet
+           senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      factory=".submit.TrimetaSubmitAdapter"
+      provides="bika.lims.interfaces.IWorkflowActionAdapter"
+      permission="zope.Public" />
+
 </configure>

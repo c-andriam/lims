@@ -2,6 +2,7 @@
 """Contrat de la vue unifiee, avec une ZODB en memoire isolee du site."""
 import unittest
 
+from persistent import Persistent
 from ZODB import DB
 from ZODB.MappingStorage import MappingStorage
 from transaction import TransactionManager
@@ -9,6 +10,16 @@ from transaction import TransactionManager
 from bika.lims.browser.analysisrequest.add2 import ajaxAnalysisRequestAddView
 from senaite.trimeta.samplefields.browser import sample_add
 from senaite.trimeta.samplefields.browser import sample_submit
+
+
+from senaite.trimeta.samplefields.security.ledger import (
+    initialize,
+    read_ledger,
+)
+
+
+class LedgerProbe(Persistent):
+    pass
 
 
 class Context(object):
@@ -34,6 +45,9 @@ class TestSampleSubmitView(unittest.TestCase):
         self.addCleanup(self.connection.close)
         self.addCleanup(self.manager.abort)
         self.patch(sample_add, "transaction", self.manager)
+        self.security_manager = object()
+        self.patch(sample_add, "getSecurityManager",
+                   lambda: self.security_manager)
         self.patch(sample_submit, "transaction", self.manager)
         self.view = sample_submit.TrimetaSampleSubmitView(Context(), Request())
 
@@ -87,6 +101,8 @@ class TestSampleSubmitView(unittest.TestCase):
         self.assertNotIn("probe", self.root)
 
     def test_success_preserves_created_objects_and_response(self):
+        self.patch(sample_add, "verify_created_sample",
+                   lambda sample, manager: None)
         result = {"success": True, "url": "/review"}
         def create_one(view, records):
             self.root["probe"] = "complete"
@@ -99,6 +115,236 @@ class TestSampleSubmitView(unittest.TestCase):
         self.patch(ajaxAnalysisRequestAddView, "ajax_submit", submit_success)
         self.assertEqual(self.view.ajax_submit(), result)
         self.assertEqual(self.root["probe"], "complete")
+
+    def create_scientific_probe(self, key, initialize_ledger=True):
+        sample = LedgerProbe()
+
+        self.root[key] = sample
+
+        if initialize_ledger:
+            initialize(
+                sample,
+                "SAMPLE-" + key.upper(),
+                "a" * 64,
+                "CREATOR-001",
+            )
+
+        return sample
+
+    def verify_scientific_probe(self, sample, manager):
+        self.assertIs(manager, self.security_manager)
+
+        record = read_ledger(sample)
+
+        if record is None:
+            raise ValueError("Missing initial scientific evidence")
+
+        return record["snapshot"]
+
+    def test_scientific_ledgers_preserved_for_complete_batch(self):
+        calls = []
+        expected = []
+
+        def create_batch(view, records):
+            samples = [
+                self.create_scientific_probe("first"),
+                self.create_scientific_probe("second"),
+            ]
+
+            expected.extend(
+                read_ledger(sample) for sample in samples
+            )
+
+            self.manager.savepoint(optimistic=True)
+
+            return samples
+
+        def verify_sample(sample, manager):
+            calls.append(sample)
+
+            before = read_ledger(sample)
+
+            self.verify_scientific_probe(sample, manager)
+
+            self.assertEqual(
+                read_ledger(sample),
+                before,
+            )
+
+        self.patch(
+            ajaxAnalysisRequestAddView,
+            "create_samples",
+            create_batch,
+        )
+
+        self.patch(
+            sample_add,
+            "verify_created_sample",
+            verify_sample,
+        )
+
+        samples = self.view.create_samples([{}, {}])
+
+        self.assertEqual(len(samples), 2)
+        self.assertEqual(calls, samples)
+
+        self.manager.commit()
+
+        self.assertEqual(
+            read_ledger(self.root["first"]),
+            expected[0],
+        )
+
+        self.assertEqual(
+            read_ledger(self.root["second"]),
+            expected[1],
+        )
+
+    def test_second_verification_failure_rolls_back_complete_batch(self):
+        self.root["existing"] = "preserve"
+
+        calls = []
+
+        def create_batch(view, records):
+            samples = [
+                self.create_scientific_probe("first"),
+                self.create_scientific_probe("second"),
+            ]
+
+            self.manager.savepoint(optimistic=True)
+
+            return samples
+
+        def verify_sample(sample, manager):
+            calls.append(sample)
+
+            self.verify_scientific_probe(sample, manager)
+
+            if len(calls) == 2:
+                raise RuntimeError(
+                    "Scientific verification failed"
+                )
+
+        self.patch(
+            ajaxAnalysisRequestAddView,
+            "create_samples",
+            create_batch,
+        )
+
+        self.patch(
+            sample_add,
+            "verify_created_sample",
+            verify_sample,
+        )
+
+        with self.assertRaises(RuntimeError):
+            self.view.create_samples([{}, {}])
+
+        self.assertEqual(len(calls), 2)
+
+        self.manager.commit()
+
+        self.assertNotIn("first", self.root)
+        self.assertNotIn("second", self.root)
+
+        self.assertEqual(
+            self.root["existing"],
+            "preserve",
+        )
+
+    def test_missing_ledger_rejects_entire_batch(self):
+        calls = []
+
+        def create_batch(view, records):
+            samples = [
+                self.create_scientific_probe("first"),
+                self.create_scientific_probe(
+                    "second",
+                    initialize_ledger=False,
+                ),
+            ]
+
+            self.manager.savepoint(optimistic=True)
+
+            return samples
+
+        def verify_sample(sample, manager):
+            calls.append(sample)
+
+            return self.verify_scientific_probe(
+                sample,
+                manager,
+            )
+
+        self.patch(
+            ajaxAnalysisRequestAddView,
+            "create_samples",
+            create_batch,
+        )
+
+        self.patch(
+            sample_add,
+            "verify_created_sample",
+            verify_sample,
+        )
+
+        with self.assertRaises(ValueError):
+            self.view.create_samples([{}, {}])
+
+        self.assertEqual(len(calls), 2)
+
+        self.manager.commit()
+
+        self.assertNotIn("first", self.root)
+        self.assertNotIn("second", self.root)
+
+    def test_late_submission_error_rolls_back_scientific_ledger(self):
+
+        def create_one(view, records):
+            sample = self.create_scientific_probe("sample")
+
+            self.manager.savepoint(optimistic=True)
+
+            return [sample]
+
+        def submit_error(view):
+            samples = view.create_samples([{}])
+
+            self.assertIsNotNone(
+                read_ledger(samples[0])
+            )
+
+            return {
+                "errors": {
+                    "message": "late failure",
+                },
+            }
+
+        self.patch(
+            ajaxAnalysisRequestAddView,
+            "create_samples",
+            create_one,
+        )
+
+        self.patch(
+            sample_add,
+            "verify_created_sample",
+            self.verify_scientific_probe,
+        )
+
+        self.patch(
+            ajaxAnalysisRequestAddView,
+            "ajax_submit",
+            submit_error,
+        )
+
+        result = self.view.ajax_submit()
+
+        self.assertIn("errors", result)
+
+        self.manager.commit()
+
+        self.assertNotIn("sample", self.root)
 
     def test_native_confirmation_is_preserved(self):
         result = {"confirmation": "confirm existing sample"}

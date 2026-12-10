@@ -33,6 +33,9 @@ def sample_title(analysis):
                       api.get_id(sample))
 
 
+from senaite.trimeta.samplefields.security.http import ScientificListingMixin
+
+
 class SampleCodeSlotHeaderMixin(MeasurePresentationMixin):
     """Tete de position: `CODE (ID)` au lieu de l'ID seul.
 
@@ -77,11 +80,11 @@ class SampleCodeSlotHeaderMixin(MeasurePresentationMixin):
         return present_calculated_result(item)
 
 
-class TrimetaAnalysesView(SampleCodeSlotHeaderMixin, AnalysesView):
+class TrimetaAnalysesView(ScientificListingMixin, SampleCodeSlotHeaderMixin, AnalysesView):
     """Mise en page classique."""
 
 
-class TrimetaAnalysesTransposedView(SampleCodeSlotHeaderMixin,
+class TrimetaAnalysesTransposedView(ScientificListingMixin, SampleCodeSlotHeaderMixin,
                                     AnalysesTransposedView):
     """Mise en page Transposed, exportable en CSV."""
 

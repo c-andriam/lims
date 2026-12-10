@@ -4,7 +4,6 @@ import hashlib
 import json
 import logging
 
-import transaction
 from AccessControl import Unauthorized
 from bika.lims import api
 from bika.lims.api.security import check_permission
@@ -21,6 +20,13 @@ from senaite.trimeta.samplefields.defaults import setup_dynamic_calculation
 from senaite.trimeta.samplefields.repetitions import KEYWORD
 from senaite.trimeta.samplefields.repetitions import is_repetition_calculation
 from senaite.trimeta.samplefields.repetitions import normalize_values
+
+from senaite.trimeta.samplefields.security.revision import (
+    apply_scientific_mutation,
+)
+from senaite.trimeta.samplefields.security.snapshot import (
+    collect_calculation,
+)
 
 logger = logging.getLogger("senaite.trimeta.samplefields")
 
@@ -81,30 +87,94 @@ class RepetitionsView(BrowserView):
         return self.index()
 
     def save(self):
-        if self.request.form.get("revision") != revision(self.context):
-            raise ValueError(u"L'analyse a change. Rechargez la page avant de saisir a nouveau.")
+        """Save repetitions and scientific evidence atomically."""
+
+        if not can_edit(self.context, self.request):
+            raise Unauthorized(
+                u"Cette analyse ne permet pas la saisie de repetitions."
+            )
+
         values = normalize_values(self.values)
-        checkpoint = transaction.savepoint(optimistic=True)
-        try:
-            calculation = setup_dynamic_calculation(api.get_portal())
+
+        sample = self.context.getRequest()
+
+        def mutate():
+
+            if not can_edit(self.context, self.request):
+                raise Unauthorized(
+                    u"La modification de cette analyse est interdite."
+                )
+
+            if self.request.form.get("revision") != revision(
+                self.context
+            ):
+                raise ValueError(
+                    u"L'analyse a change. "
+                    u"Rechargez la page avant de saisir a nouveau."
+                )
+
+            calculation_before = collect_calculation(
+                self.context.getCalculation()
+            )
+
+            calculation = setup_dynamic_calculation(
+                api.get_portal()
+            )
+
             if calculation is None:
-                raise ValueError(u"Le calcul de moyenne est indisponible.")
+                raise ValueError(
+                    u"Le calcul de moyenne est indisponible."
+                )
+
+            if collect_calculation(calculation) != calculation_before:
+                raise ValueError(
+                    u"La configuration du calcul partage a change. "
+                    u"Une qualification scientifique est necessaire."
+                )
+
             fields = build_interims(len(values))
+
             for field, value in zip(fields, values):
                 field["value"] = value
-            others = [dict(field) for field in self.context.getInterimFields()
-                      if not KEYWORD.match(field.get("keyword", ""))]
+
+            others = [
+                dict(field)
+                for field in self.context.getInterimFields()
+                if not KEYWORD.match(field.get("keyword", ""))
+            ]
+
             self.context.setCalculation(calculation)
             self.context.setInterimFields(others + fields)
             self.context.setDetectionLimitOperand("")
-            self.context.calculateResult(override=True)
+
+            success = self.context.calculateResult(override=True)
+
+            if success is False:
+                raise ValueError(
+                    u"Le calcul scientifique a echoue."
+                )
+
             self.context.reindexObject()
+
             notify(ObjectModifiedEvent(self.context))
-            self.values = values
+
+            if collect_calculation(
+                self.context.getCalculation()
+            ) != calculation_before:
+                raise ValueError(
+                    u"Le calcul partage a ete modifie."
+                )
+
+        try:
+            apply_scientific_mutation(sample, mutate)
+
         except Exception:
-            checkpoint.rollback()
-            logger.exception("Enregistrement des repetitions annule")
+            logger.exception(
+                "Enregistrement scientifique des repetitions annule"
+            )
             raise
+
+        self.values = values
 
     def formatted_mean(self):
         from senaite.trimeta.samplefields.result_precision import format_measure, request_decimal_mark

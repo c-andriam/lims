@@ -269,6 +269,7 @@ PURE_CASES = [
     ("test_security_technical.py", ["TestTechnicalVerification"]),
     ("test_security_snapshot.py", None),
     ("test_security_ledger.py", None),
+    ("test_security_lifecycle.py", None),
     ("test_security_fingerprint.py", None),
     ("test_security_approval.py", None),
     ("test_security_contributors.py", None),

@@ -16,6 +16,9 @@ from senaite.trimeta.samplefields.worksheet.export import worksheet_result, pres
 logger = logging.getLogger("senaite.trimeta.samplefields")
 
 
+from senaite.trimeta.samplefields.security.http import ScientificListingMixin
+
+
 class SampleResultPrecisionMixin(MeasurePresentationMixin):
     """Ne touche jamais a Result ni aux donnees persistantes."""
 
@@ -42,13 +45,19 @@ class SampleResultPrecisionMixin(MeasurePresentationMixin):
             logger.exception("Precision du resultat de la fiche indisponible")
 
 
-class TrimetaLabAnalysesTable(SampleResultPrecisionMixin, LabAnalysesTable):
+class TrimetaLabAnalysesTable(ScientificListingMixin, SampleResultPrecisionMixin, LabAnalysesTable):
     """Analyses de laboratoire."""
 
+    scientific_capture_point = "lab"
 
-class TrimetaFieldAnalysesTable(SampleResultPrecisionMixin, FieldAnalysesTable):
+
+class TrimetaFieldAnalysesTable(ScientificListingMixin, SampleResultPrecisionMixin, FieldAnalysesTable):
     """Analyses de terrain."""
 
+    scientific_capture_point = "field"
 
-class TrimetaQCAnalysesTable(SampleResultPrecisionMixin, QCAnalysesTable):
+
+class TrimetaQCAnalysesTable(ScientificListingMixin, SampleResultPrecisionMixin, QCAnalysesTable):
     """Analyses de controle qualite; restent en lecture seule."""
+
+    scientific_readonly = True
