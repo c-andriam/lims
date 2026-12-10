@@ -156,26 +156,259 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
                 "Scientific field editing denied: {}".format(name)
             )
 
-    def _plan_fields(self, analysis, interims):
+    def _plan_metadata(self, analysis):
+        """Reuse qualified AJAX validation without a separate revision."""
+
+        from six import string_types
+        from zope.component import queryMultiAdapter
+
+        from senaite.trimeta.samplefields.security.ajax import (
+            validate_save_queue,
+        )
+
+        from senaite.trimeta.samplefields.security.http import (
+            ScientificListingMixin,
+        )
+
+        from senaite.trimeta.samplefields.security.snapshot import (
+            collect_analysis,
+        )
 
         uid = object_uid(analysis)
-
-        operations = []
+        sample = analysis.getRequest()
+        fields = {}
 
         unit = self.get_form_value(
             "Unit", uid, default=MISSING
         )
 
         if unit is not MISSING:
+
+            if not isinstance(unit, string_types):
+                raise ValueError("Invalid scientific unit")
+
             check_existing_result_metadata(
                 analysis, "Unit", unit
             )
 
+            if unit != (analysis.getUnit() or ""):
+                raise Unauthorized(
+                    "Scientific unit must be saved before submission"
+                )
+
+        for name in ("Method", "Instrument"):
+
+            value = self.get_form_value(
+                name, uid, default=MISSING
+            )
+
+            if value is MISSING:
+                continue
+
+            if value is None:
+                value = ""
+
+            if not isinstance(value, string_types):
+                raise ValueError("Invalid scientific metadata")
+
+            current = getattr(
+                analysis, "getRaw" + name
+            )() or ""
+
+            if value != current:
+                fields[name] = value
+
+        if "Instrument" not in fields:
+
+            instrument = analysis.getInstrument()
+
+            if analysis.getRawInstrument() and instrument is None:
+                raise Unauthorized(
+                    "Assigned scientific instrument unavailable"
+                )
+
+            if instrument is not None:
+
+                protect_read(instrument)
+
+                if (
+                    api.get_portal_type(instrument) != "Instrument"
+                    or not api.is_active(instrument)
+                    or not getSecurityManager().checkPermission(
+                        "View", instrument
+                    )
+                ):
+                    raise Unauthorized(
+                        "Assigned scientific instrument unavailable"
+                    )
+
+                certificate = instrument.getLatestValidCertification()
+
+                if certificate is not None:
+                    protect_read(certificate)
+
+                if not instrument.isValid():
+                    raise Unauthorized(
+                        "Assigned scientific instrument invalid"
+                    )
+
+        raw_method = analysis.getRawMethod() or ""
+        raw_instrument = analysis.getRawInstrument() or ""
+
+        if not fields and not raw_method and not raw_instrument:
+            return []
+
+        service = analysis.getAnalysisService()
+
+        if service is None:
+            raise Unauthorized(
+                "Scientific service unavailable"
+            )
+
+        protect_read(service)
+
+        table_name = (
+            "table_field_analyses"
+            if analysis.getPointOfCapture() == "field"
+            else "table_lab_analyses"
+        )
+
+        view = queryMultiAdapter(
+            (sample, self.request),
+            name=table_name,
+        )
+
+        if not isinstance(view, ScientificListingMixin):
+            raise ValueError("Missing scientific submission listing")
+
+        if raw_method and "Method" not in fields:
+
+            method = analysis.getMethod()
+
+            if method is None:
+                raise Unauthorized(
+                    "Assigned scientific method unavailable"
+                )
+
+            protect_read(method)
+
+            if (
+                api.get_portal_type(method) != "Method"
+                or not api.is_active(method)
+                or api.get_uid(method) != raw_method
+                or not getSecurityManager().checkPermission(
+                    "View", method
+                )
+            ):
+                raise Unauthorized(
+                    "Assigned scientific method unavailable"
+                )
+
+            allowed_methods = set(
+                item.get("ResultValue")
+                for item in view.get_methods_vocabulary(analysis)
+                if not item.get("disabled")
+            )
+
+            if raw_method not in allowed_methods:
+                raise Unauthorized(
+                    "Assigned scientific method not allowed"
+                )
+
+        if (
+            raw_instrument
+            and "Instrument" not in fields
+            and "Method" not in fields
+        ):
+
+            allowed_instruments = set(
+                item.get("ResultValue")
+                for item in view.get_instruments_vocabulary(
+                    analysis,
+                    method=analysis.getMethod(),
+                )
+                if not item.get("disabled")
+            )
+
+            if raw_instrument not in allowed_instruments:
+                raise Unauthorized(
+                    "Assigned scientific instrument incompatible"
+                )
+
+        if not fields:
+            return []
+
+        samples, planned, allowed, targets = validate_save_queue(
+            view,
+            {uid: fields},
+        )
+
+        if len(samples) != 1:
+            raise ValueError("Unexpected submission metadata scope")
+
+        operations = []
+
+        for target, name, value, permitted, deferred in planned:
+
+            if (
+                object_uid(target) != uid
+                or name not in ("Method", "Instrument")
+                or permitted != frozenset([uid])
+            ):
+                raise ValueError("Unexpected metadata mutation plan")
+
+            def apply(value, target=target, name=name):
+
+                before = dict(
+                    (key, collect_analysis(item))
+                    for key, item in allowed.items()
+                )
+
+                getattr(target, "set" + name)(value or None)
+
+                actual = getattr(
+                    target, "getRaw" + name
+                )() or ""
+
+                if actual != value:
+                    raise ValueError(
+                        "Scientific metadata not persisted"
+                    )
+
+                key = name.lower() + "_uid"
+
+                current = collect_analysis(target)
+
+                expected = dict(before[uid])
+                expected[key] = current[key]
+
+                if current != expected:
+                    raise ValueError(
+                        "Unexpected submission metadata side effect"
+                    )
+
+                for other_uid, item in allowed.items():
+
+                    if other_uid == uid:
+                        continue
+
+                    if collect_analysis(item) != before[other_uid]:
+                        raise ValueError(
+                            "Unexpected dependent metadata mutation"
+                        )
+
+            operations.append((apply, value))
+
+        return operations
+
+    def _plan_fields(self, analysis, interims):
+
+        uid = object_uid(analysis)
+
+        operations = self._plan_metadata(analysis)
+
         fields = (
             ("Remarks", analysis.getRemarks, analysis.setRemarks),
-            ("Instrument", analysis.getInstrument,
-             analysis.setInstrument),
-            ("Method", analysis.getMethod, analysis.setMethod),
             ("Analyst", analysis.getAnalyst, analysis.setAnalyst),
             ("Uncertainty", analysis.getUncertainty,
              analysis.setUncertainty),
@@ -197,22 +430,13 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
 
             current = getter()
 
-            if name in ("Instrument", "Method"):
-                current = api.get_uid(current) if current else None
-                value = value or None
-
-            elif name == "Hidden":
+            if name == "Hidden":
                 value = value in ("on", True)
 
             if value == current:
                 continue
 
             self._check_field(analysis, name)
-
-            if name in ("Method", "Instrument"):
-                check_existing_result_metadata(
-                    analysis, name, value
-                )
 
             operations.append((setter, value))
 
