@@ -40,9 +40,82 @@ class AssignedAnalystAdapter(BaseListingAdapter):
         item[analysts.FIELD] = title
         rendered = escape(to_text(title))
         if analysts.can_assign(analysis):
+            from plone.protect.authenticator import createToken
+
             url = analysis.absolute_url() + "/trimeta-assign-analyst"
-            label = escape(to_text(t(_(u"Assign"), context=self.listing.request)))
-            rendered += ' <a class="btn btn-sm btn-outline-secondary" href={}>{}</a>'.format(quoteattr(url),label)
+            selected = to_text(field.getRaw(analysis) or "")
+
+            import json
+            from senaite.core.catalog import CONTACT_CATALOG
+            from senaite.core.browser.widgets.referencewidget import (
+                ReferenceWidget,
+            )
+
+            widget = ReferenceWidget(
+                catalog=CONTACT_CATALOG,
+                query={"portal_type": "LabContact", "is_active": True},
+                api_url="trimeta-analyst-search",
+                allow_user_value=False,
+                multi_valued=False,
+                limit=10,
+                display_template="<div>${SafeTitle}</div>",
+                columns=[
+                    {
+                        "name": "Title",
+                        "label": u"Nom",
+                        "width": "65%",
+                        "align": "left",
+                    },
+                    {
+                        "name": "Username",
+                        "label": u"Identifiant",
+                        "width": "35%",
+                        "align": "left",
+                    },
+                ],
+            )
+
+            attrs = widget.get_input_widget_attributes(
+                analysis, field, selected
+            )
+
+            identifier = "trimeta-analyst-" + api.get_uid(analysis)
+
+            attrs["data-id"] = json.dumps(identifier)
+            attrs["data-name"] = json.dumps(identifier)
+
+            if contact is not None and selected:
+                attrs["data-records"] = json.dumps({
+                    selected: {
+                        "uid": selected,
+                        "Title": to_text(title),
+                        "Username": to_text(contact.getUsername() or ""),
+                        "SafeTitle": escape(to_text(title)),
+                    }
+                })
+
+            attributes = u" ".join(
+                u"{}={}".format(name, quoteattr(to_text(value)))
+                for name, value in sorted(attrs.items())
+            )
+
+            rendered = (
+                u'<div class="trimeta-inline-analyst" '
+                u'data-url={} data-revision={} '
+                u'data-csrf={} data-current={}>'
+                u'<div id={} '
+                u'class="senaite-uidreference-widget-input" {}></div>'
+                u'<small class="trimeta-analyst-status" '
+                u'role="status" aria-live="polite"></small>'
+                u'</div>'
+            ).format(
+                quoteattr(to_text(url)),
+                quoteattr(to_text(analysts.revision(analysis))),
+                quoteattr(to_text(createToken())),
+                quoteattr(selected),
+                quoteattr(to_text(identifier)),
+                attributes,
+            )
         item.setdefault("replace", {})[analysts.FIELD] = rendered
         if ITransposedListingView.providedBy(self.listing) and rendered:
             # Chaque cellule transposee represente une analyse distincte.
