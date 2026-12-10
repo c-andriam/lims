@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """Transactional scientific AJAX field updates."""
 
+from senaite.trimeta.samplefields.security.metadata import (
+    check_existing_result_metadata,
+)
+
 import re
 import transaction
 
@@ -620,6 +624,15 @@ def validate_save_queue(view, save_queue):
             if not field.checkPermission("set", analysis):
                 raise Unauthorized(
                     "Native field permission denied"
+                )
+
+            if name in ("Unit", "Method", "Instrument"):
+
+                if not isinstance(value, string_types):
+                    raise ValueError("Invalid scientific metadata")
+
+                check_existing_result_metadata(
+                    analysis, name, value
                 )
 
             if name == "Unit":

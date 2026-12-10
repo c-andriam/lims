@@ -29,6 +29,23 @@ def local_attributes(context):
     return vars(context)
 
 
+def get_metadata_locks(record):
+    """Read persistent result locks without granting new permissions."""
+
+    locks = record.get("result_metadata_locks", ())
+
+    if not isinstance(locks, tuple):
+        raise ValueError("Invalid scientific metadata locks")
+
+    if not all(valid_identity(uid) for uid in locks):
+        raise ValueError("Invalid locked analysis UID")
+
+    if tuple(sorted(set(locks))) != locks:
+        raise ValueError("Invalid scientific metadata lock ordering")
+
+    return frozenset(locks)
+
+
 def read_ledger(context):
     """Return a detached copy without modifying persistent data."""
 
@@ -45,6 +62,8 @@ def read_ledger(context):
 
     if not valid_snapshot(record.get("snapshot")):
         raise ValueError("Invalid stored snapshot")
+
+    get_metadata_locks(record)
 
     return deepcopy(record)
 
@@ -97,7 +116,8 @@ def require_current(context, expected_snapshot):
 
 def advance_revision(
         context, expected_snapshot,
-        fingerprint, actor_id, reason="data_change"):
+        fingerprint, actor_id, reason="data_change",
+        metadata_locks=None):
 
     record = require_current(
         context, expected_snapshot
@@ -129,6 +149,19 @@ def advance_revision(
         "reason": reason,
         "timestamp": utc_timestamp(),
     }
+
+    if metadata_locks is not None:
+
+        previous_locks = get_metadata_locks(record)
+        new_locks = frozenset(metadata_locks)
+
+        if not previous_locks.issubset(new_locks):
+            raise ValueError("Scientific metadata lock removal denied")
+
+        if new_locks:
+            record["result_metadata_locks"] = tuple(sorted(new_locks))
+
+        get_metadata_locks(record)
 
     record["snapshot"] = snapshot
     record["revisions"] += (event,)

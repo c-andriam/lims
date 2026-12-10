@@ -13,6 +13,10 @@ from senaite.trimeta.samplefields.security.ledger import (
     advance_revision,
     read_ledger,
 )
+from senaite.trimeta.samplefields.security.metadata import (
+    capture_metadata_state,
+    validate_metadata_transition,
+)
 from senaite.trimeta.samplefields.security.provenance import (
     contributors_from_ledger,
 )
@@ -165,6 +169,7 @@ def apply_scientific_mutations(samples, mutation):
 
     try:
         captured = []
+        metadata_before = []
         seen = set()
 
         for sample in samples:
@@ -178,6 +183,12 @@ def apply_scientific_mutations(samples, mutation):
 
             seen.add(uid)
             captured.append(item)
+
+            metadata_before.append(
+                capture_metadata_state(
+                    resolve_sample_analyses(sample)
+                )
+            )
 
         # All samples must pass validation before any mutation.
         actors = set(item[4] for item in captured)
@@ -201,9 +212,22 @@ def apply_scientific_mutations(samples, mutation):
             for item in captured
         ]
 
+        metadata_locks = [
+            validate_metadata_transition(
+                previous,
+                capture_metadata_state(
+                    resolve_sample_analyses(item[0])
+                ),
+                item[5],
+            )
+            for previous, item in zip(metadata_before, captured)
+        ]
+
         snapshots = []
 
-        for sample, expected, fingerprint, actor in prepared:
+        for prepared_item, locks in zip(prepared, metadata_locks):
+
+            sample, expected, fingerprint, actor = prepared_item
 
             if expected[2] == fingerprint:
                 snapshots.append(expected)
@@ -216,6 +240,7 @@ def apply_scientific_mutations(samples, mutation):
                     fingerprint,
                     actor,
                     reason="data_change",
+                    metadata_locks=locks,
                 )
             )
 

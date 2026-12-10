@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """Atomic scientific submission of routine analyses."""
 
+from senaite.trimeta.samplefields.security.metadata import (
+    check_existing_result_metadata,
+)
+
 import transaction
 
 from AccessControl import Unauthorized
@@ -158,6 +162,15 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
 
         operations = []
 
+        unit = self.get_form_value(
+            "Unit", uid, default=MISSING
+        )
+
+        if unit is not MISSING:
+            check_existing_result_metadata(
+                analysis, "Unit", unit
+            )
+
         fields = (
             ("Remarks", analysis.getRemarks, analysis.setRemarks),
             ("Instrument", analysis.getInstrument,
@@ -195,6 +208,11 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
                 continue
 
             self._check_field(analysis, name)
+
+            if name in ("Method", "Instrument"):
+                check_existing_result_metadata(
+                    analysis, name, value
+                )
 
             operations.append((setter, value))
 
