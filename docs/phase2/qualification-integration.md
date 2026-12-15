@@ -106,3 +106,14 @@ réussit 5/5 scénarios principaux et refuse le blob manquant avec retour à
 la sauvegarde de secours. Voir qualification-mp02-2026-12-15.md.
 Aucune mise à niveau des scripts installés. Le cycle planifié réel,
 le site distant et la coupure physique restent hors de cette vérification.
+
+## 6. Concurrence et temps de traitement
+
+Le 15 décembre 2026 dans l'image 2.6.0 isolée, 1 CPU et 512 Mio,
+test-scientific-ledger-zodb.py passe 14 tests. test-phase2-contention.py
+lance dix séries de quatre rédacteurs simultanés sur MappingStorage.
+Dix validations et trente conflits, onze révisions avec la valeur initiale.
+La prévisualisation CSV sur cinq passages donne des médianes de 1,7,
+17,2 et 75,7 ms pour 100, 1 000 et 5 000 lignes fictives.
+Ces mesures excluent le navigateur, le catalogue, le disque et le réseau.
+Elles ne dimensionnent pas la production.
