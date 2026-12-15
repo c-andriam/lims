@@ -128,3 +128,19 @@ de travail a été observé durant le scénario initial et reste à examiner.
 Limites : pas de diffusion de PDF ni de validation du rendu. Le test avec
 remplacement s'arrête au garde de publication. Les remplacements successifs,
 analyses calculées et reprises complètes d'échantillon restent refusés.
+
+## Assurance qualité à la réception
+
+Le scénario d16-c08-native-ajax-verify.py a contrôlé deux échantillons
+fictifs dans senaite-d16-qualification, avec les modules de sécurité et
+d'assurance qualité identiques à ceux de l'intégration à e13c924.
+Les 41 champs existent et sont facultatifs. Le blanc HPLC, les solvants
+et huit contrôles d'instruments acceptent chacun OK puis NOK. Le deuxième
+échantillon et les registres restent inchangés. Le retour au point de
+sauvegarde rétablit les contrôles vides. Vérification, approbation et
+transitions de publication repassent ensuite sur des données synthétiques.
+
+Ces essais exercent les accesseurs des champs à la réception. Ils ne
+définissent pas le traitement scientifique d'un NOK, les dérogations,
+les droits d'édition ultérieurs ou le workflow des objets de référence
+et duplicatas. Les règles applicables restent à confirmer avec le laboratoire.

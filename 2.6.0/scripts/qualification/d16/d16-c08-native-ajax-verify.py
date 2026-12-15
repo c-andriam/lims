@@ -186,6 +186,38 @@ try:
 
     require(len(samples) == 2, "Unexpected sample count")
 
+    from senaite.trimeta.samplefields.qualitydata.extender import (
+        get_all_fields, INSTRUMENT_CHECKS,
+    )
+    quality_names = [field.getName() for field in get_all_fields()]
+    require(len(set(quality_names)) == 41, "Unexpected QA schema")
+    inspected, other = samples
+    for name in quality_names:
+        field = inspected.getField(name)
+        require(field is not None and not field.required,
+                "Missing or mandatory QA field at reception")
+    checks = ["HPLCBlankCheck", "SolventConformity"]
+    checks.extend(prefix + "Conformity" for prefix, label in INSTRUMENT_CHECKS)
+    require(len(set(checks)) == 10, "Missing conformity check")
+    before_quality = tuple(read_ledger(item) for item in samples)
+    point = transaction.savepoint(optimistic=True)
+    try:
+        for name in checks:
+            field = inspected.getField(name)
+            foreign = other.getField(name).get(other)
+            for code in ("OK", "NOK"):
+                field.set(inspected, code)
+                require(field.get(inspected) == code, "QA round trip failed")
+                require(other.getField(name).get(other) == foreign,
+                        "QA field leaked across samples")
+        require(tuple(read_ledger(item) for item in samples) == before_quality,
+                "A QA field write created a scientific decision")
+    finally:
+        point.rollback()
+    require(all(not inspected.getField(name).get(inspected) for name in checks),
+            "QA rollback did not restore empty checks")
+    print("[PASS] 41 optional QA fields and 10 isolated OK/NOK checks")
+
     for sample in samples:
         receive_sample(sample)
 
