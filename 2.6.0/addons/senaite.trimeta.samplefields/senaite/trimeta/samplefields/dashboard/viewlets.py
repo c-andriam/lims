@@ -48,7 +48,7 @@ RESOURCE_BASE = "++resource++senaite.trimeta.samplefields.static"
 #
 # Doit rester en accord avec la constante VERSION du script lui-meme,
 # lisible dans la console via window.TRIMETA_DASHBOARD_VERSION.
-SCRIPT_VERSION = 6
+SCRIPT_VERSION = 8
 
 SCRIPT_TAG = (
     u'<script type="text/javascript">'
@@ -98,7 +98,11 @@ class DashboardScriptViewlet(ViewletBase):
         return mapping
 
     def get_config_json(self):
+        from ..browser.inventory import access
+        from bika.lims import api
         return json.dumps({
+            "inventory": self.get_portal_url() + "/@@trimeta-inventory"
+                         if access(api.get_portal()) else "",
             "url": self.get_dashboard_url(),
             "label": t(_(u"Dashboard"), context=self.request),
             "help": self.get_help_map(),

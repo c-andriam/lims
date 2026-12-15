@@ -249,6 +249,7 @@ def load(dotted, relpath):
 P = "senaite.trimeta.samplefields."
 
 MODULES = [
+    (P + "inventory", "inventory.py"),
     (P + "vocabularies", "vocabularies.py"),
     (P + "indexers", "indexers.py"),
     (P + "extender", "extender.py"),
@@ -307,6 +308,7 @@ PURE_CASES = [
     ("test_repetitions.py", None),
     ("test_worksheet_precision.py", None),
     ("test_worksheet_quality.py", None),
+    ("test_inventory.py", None),
     ("test_csv_preview.py", None),
     ("test_coa_validation.py", None),
     ("test_coa_publication.py", None),

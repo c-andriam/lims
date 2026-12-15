@@ -30,7 +30,7 @@
    * Doit rester en accord avec SCRIPT_VERSION dans viewlets.py, qui la
    * reporte en parametre d'URL. Un test verifie cette concordance.
    */
-  var VERSION = 6;
+  var VERSION = 8;
   window.TRIMETA_DASHBOARD_VERSION = VERSION;
 
   /* Dimensions maximales d'une entree de barre laterale.
@@ -245,6 +245,36 @@
     found.list.appendChild(clone);
   }
 
+  // Native SENAITE 2.6 navigation markup, including its minimized layout.
+  function addInventoryEntry() {
+    if (!CONFIG.inventory || document.getElementById("trimeta-inventory-link")) return;
+    var list = document.querySelector("#sidebar ul.nav.navbar-nav");
+    if (!list) return;
+    var active = window.location.pathname.replace(/\/$/, "") ===
+      new URL(CONFIG.inventory, window.location.href).pathname;
+    var stock = document.createElement("li");
+    stock.id = "trimeta-inventory-link";
+    stock.className = "nav-item section-trimeta-inventory" + (active ? " active" : "");
+    var link = document.createElement("a");
+    link.className = "nav-link" + (active ? " active" : "");
+    link.href = CONFIG.inventory;
+    link.title = "Stock et inventaire";
+    link.setAttribute("aria-label", link.title);
+    if (active) link.setAttribute("aria-current", "page");
+    link.innerHTML = '<span class="node-icon" aria-hidden="true">' +
+      '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linejoin="round">' +
+      '<path d="M5 1h6v6H5z M1 9h6v6H1z M9 9h6v6H9z"/>' +
+      '<path d="M8 1v2.5M4 9v2.5M12 9v2.5" stroke-width="2"/></svg></span>' +
+      '<span class="node-title">Stock et inventaire</span>';
+    stock.appendChild(link);
+    var dashboard = document.getElementById(MARKER);
+    if (dashboard && dashboard.parentNode === list) {
+      list.insertBefore(stock, dashboard.nextSibling);
+    } else {
+      list.appendChild(stock);
+    }
+  }
+
   // ------------------------------------------------------------------
   // 2. Infobulles d'en-tete
   // ------------------------------------------------------------------
@@ -309,6 +339,11 @@
       addSidebarEntry();
     } catch (error) {
       log("entree de barre laterale non ajoutee", error);
+    }
+    try {
+      addInventoryEntry();
+    } catch (error) {
+      log("entree de stock non ajoutee", error);
     }
     try {
       addHeaderTooltips();

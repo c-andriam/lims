@@ -6,6 +6,13 @@
 
   <browser:page
       for="Products.CMFPlone.interfaces.IPloneSiteRoot"
+      name="trimeta-inventory"
+      class=".inventory.Inventory"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
+
+  <browser:page
+      for="Products.CMFPlone.interfaces.IPloneSiteRoot"
       name="trimeta-selected-samples"
       class=".sample_excel.SelectedSamplesExcel"
       permission="zope2.View"

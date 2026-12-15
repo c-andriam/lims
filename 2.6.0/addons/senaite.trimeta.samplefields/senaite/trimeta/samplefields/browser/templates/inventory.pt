@@ -1,0 +1,169 @@
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      metal:use-macro="context/main_template/macros/master">
+<metal:main fill-slot="main">
+<div id="trimeta-stock" tal:define="tab view/tab; item view/item">
+  <h1 class="documentFirstHeading">Stock et inventaire</h1>
+  <nav class="nav nav-tabs mb-3" aria-label="Stock">
+    <a tal:repeat="entry view/tabs" tal:content="python:entry[1]"
+       tal:attributes="href python:view.url+'?tab='+entry[0]; class python:'nav-link active' if tab==entry[0] else 'nav-link'"></a>
+  </nav>
+  <form method="get" class="form-inline mb-3" tal:condition="python:tab in ('list','journal')">
+    <input type="hidden" name="tab" tal:attributes="value tab" />
+    <input name="search" class="form-control mr-2" maxlength="100" aria-label="Recherche"
+           tal:attributes="value view/search; placeholder python:'Code ou emplacement' if tab=='journal' else 'Code, nom, lot, lieu, type…'" />
+    <select name="family" class="form-control mr-2" aria-label="Famille" tal:condition="python:tab=='list'">
+      <option value="">Toutes les familles</option>
+      <option value="supply" tal:attributes="selected python:view.family=='supply'">Consommables</option>
+      <option value="equipment" tal:attributes="selected python:view.family=='equipment'">Matériel</option>
+    </select>
+    <button class="btn btn-primary">Filtrer</button>
+    <a class="btn btn-link" tal:attributes="href python:view.url+'?tab='+tab">Réinitialiser</a>
+  </form>
+  <tal:list condition="python:tab=='list'">
+    <p><strong tal:content="view/total"></strong> fiche(s) ·
+      <span class="badge badge-danger"><span tal:replace="view/critical"></span> critiques</span>
+      <span class="badge badge-warning"><span tal:replace="view/low"></span> au seuil ou en rupture</span>
+    </p>
+    <details class="mb-3">
+      <summary>Exporter / Importer les mouvements Excel</summary>
+      <p>1 à 50 fiches filtrées. Conservez les lignes et le format texte. Remplissez les cellules jaunes.
+        Codes de mouvement : <b>use</b> (consommer), <b>issue</b> (mettre à disposition), <b>return</b> (retour).
+        <span tal:condition="view/manager">Responsable : <b>receive</b> (entrée), <b>count</b> (quantité disponible constatée), <b>retire</b> (rebut).</span>
+        Les lignes non complétées sont ignorées. Toute erreur annule le lot.</p>
+      <form method="post" enctype="multipart/form-data" tal:attributes="action view/url">
+        <tal:auth replace="structure context/@@authenticator/authenticator" />
+      <input type="hidden" name="proof" tal:attributes="value view/proof" />
+        <input type="hidden" name="family" tal:attributes="value view/family" />
+        <input type="hidden" name="search" tal:attributes="value view/search" />
+        <button class="btn btn-secondary" name="operation" value="export">Exporter le modèle</button>
+        <input type="file" name="book" accept=".xlsx" aria-label="Classeur des mouvements" />
+        <button class="btn btn-primary" name="operation" value="import">Importer</button>
+      </form>
+    </details>
+    <div class="table-responsive">
+    <table class="table table-striped table-hover table-sm">
+      <thead><tr><th>Code / article</th><th>Type / lot</th><th>Criticité</th><th>État / emballage</th>
+        <th>Emplacement</th><th>Initial</th><th>Entrées</th><th>Consommé</th><th>En service</th>
+        <th>Rebut</th><th>Écart cumulé</th><th>Stock final disponible</th><th>Observation</th><th>Actions</th></tr></thead>
+      <tbody><tr tal:repeat="r view/rows">
+        <td><strong tal:content="r/code"></strong><br/><span tal:content="r/name"></span>
+          <div class="text-muted" tal:content="r/supplier"></div></td>
+        <td><span tal:content="r/kind_label"></span> · <span tal:content="r/category"></span><br/>
+          <span tal:content="r/lot"></span><div tal:content="r/expiry"></div></td>
+        <td><span tal:attributes="class python:'badge badge-danger' if r['level']=='required' else 'badge badge-warning'"
+                  tal:content="r/critical"></span></td>
+        <td><span tal:content="r/condition"></span><br/><span tal:content="r/pack"></span></td>
+        <td tal:content="r/place"></td>
+        <td tal:content="r/initial"></td><td tal:content="r/received"></td><td tal:content="r/used"></td>
+        <td tal:content="r/issued"></td><td tal:content="r/retired"></td><td tal:content="r/adjusted"></td>
+        <td><strong><span tal:content="r/balance"></span> <span tal:content="r/unit"></span></strong>
+          <div>Seuil <span tal:content="r/minimum"></span></div>
+          <strong class="text-danger" tal:content="r/warning"></strong></td>
+        <td tal:content="r/note"></td>
+        <td><a class="btn btn-sm btn-primary" tal:attributes="href python:view.url+'?tab=move&amp;code='+r['code']">Mouvement</a>
+          <a tal:condition="view/manager" tal:attributes="href python:view.url+'?tab=edit&amp;code='+r['code']">Modifier</a>
+          <a tal:attributes="href python:view.url+'?tab=journal&amp;search='+r['code']">Historique</a></td>
+      </tr></tbody>
+    </table>
+    </div>
+    <p class="alert alert-info" tal:condition="not:view/rows">Aucune fiche pour cette sélection.</p>
+  </tal:list>
+  <tal:entry condition="python:tab in ('supply','equipment','edit','move')">
+    <h2><span tal:content="view/title"></span> <span tal:content="item/code|nothing"></span></h2>
+    <p tal:condition="item"><strong tal:content="item/name"></strong> · Disponible
+      <span tal:content="item/balance"></span> <span tal:content="item/unit"></span>
+      · En service <span tal:content="item/issued"></span></p>
+    <form method="post" tal:attributes="action view/url">
+      <tal:auth replace="structure context/@@authenticator/authenticator" />
+      <input type="hidden" name="proof" tal:attributes="value view/proof" />
+      <input type="hidden" name="code" tal:condition="item" tal:attributes="value item/code" />
+      <div class="row" tal:condition="python:tab!='move'">
+        <input type="hidden" name="operation" tal:attributes="value python:'update' if item else 'create'" />
+        <input type="hidden" name="kind" tal:attributes="value view/kind" />
+        <label class="col-md-4 mb-3" tal:condition="not:item">Code unique *
+          <input class="form-control" name="code" required="required" maxlength="48" /></label>
+        <label class="col-md-4 mb-3" tal:repeat="f view/fields">
+          <span tal:content="python:f[1]+(' *' if f[3] else '')"></span>
+          <input class="form-control" tal:attributes="name python:f[0]; value python:item.get(f[0],''); list python:f[2] or None; required python:f[3] or None" />
+        </label>
+        <label class="col-md-4 mb-3">Criticité *
+          <select class="form-control" name="level" required="required">
+            <option value="">Choisir</option>
+            <option tal:repeat="v view/levels" tal:attributes="value python:v[0]; selected python:item.get('level')==v[0]" tal:content="python:v[1]"></option>
+          </select></label>
+        <label class="col-md-4 mb-3">Emplacement *
+          <select class="form-control" name="place" required="required"><option value="">Choisir</option>
+            <option tal:repeat="v view/places" tal:attributes="value v/name; selected python:item.get('place')==v['name']" tal:content="v/name"></option>
+          </select></label>
+        <label class="col-md-4 mb-3" tal:condition="not:item">Unité *
+          <input class="form-control" name="unit" required="required" list="unit" /></label>
+        <label class="col-md-4 mb-3">Seuil d’alerte
+          <input class="form-control" inputmode="decimal" name="minimum" tal:attributes="value python:item.get('minimum','0')" /></label>
+        <label class="col-md-4 mb-3">Péremption
+          <input type="date" name="expiry" class="form-control" tal:attributes="value item/expiry|nothing" /></label>
+      </div>
+      <label class="form-group" tal:condition="python:tab=='move'">Mouvement *
+        <select class="form-control" name="operation" required="required"><option value="">Choisir</option>
+          <option tal:repeat="v view/moves" tal:attributes="value python:v[0]" tal:content="python:v[1]"></option>
+        </select></label>
+      <label class="form-group" tal:condition="python:tab!='edit'">
+        <span tal:content="python:'Quantité *' if item else 'Stock initial *'"></span>
+        <input class="form-control" inputmode="decimal" name="amount" required="required" />
+      </label>
+      <p class="text-muted">Saisie manuelle. Pour les litres, arrondi au demi-litre le plus proche (1,2 → 1 · 1,5 → 1,5 · 1,8 → 2). À mi-chemin, arrondi supérieur.
+        Pour l’inventaire physique, saisir le stock disponible constaté. Les nouveaux libellés saisis sont mémorisés.</p>
+      <label class="d-block">Observation facultative
+        <textarea class="form-control" maxlength="512" name="note" tal:content="python:item.get('note','') if tab=='edit' else ''"></textarea></label>
+      <button class="btn btn-primary">Enregistrer</button>
+      <a class="btn btn-link" tal:attributes="href view/url">Annuler</a>
+    </form>
+  </tal:entry>
+  <tal:places condition="python:tab=='places'">
+    <form method="post" tal:condition="view/manager" tal:attributes="action view/url">
+      <tal:auth replace="structure context/@@authenticator/authenticator" />
+      <input type="hidden" name="proof" tal:attributes="value view/proof" />
+      <label class="form-group">Nom nouveau ou existant *
+        <input class="form-control" name="place" required="required" list="placeNames" /></label>
+      <datalist id="placeNames"><option tal:repeat="loc view/places" tal:attributes="value loc/name"></option></datalist>
+      <label class="form-group">Occupation
+        <input class="form-control" name="occupancy" list="occupancy" placeholder="Vide, plein…" /></label>
+      <label class="form-group">Observation facultative
+        <input class="form-control" name="note" maxlength="512" /></label>
+      <button class="btn btn-primary" name="operation" value="location">Ajouter / Mettre à jour</button>
+      <button class="btn btn-outline-danger" name="operation" value="remove">Retirer si non affecté</button>
+    </form>
+    <table class="table table-striped table-sm">
+      <thead><tr><th>Emplacement</th><th>Occupation</th><th>Observation</th></tr></thead>
+      <tbody><tr tal:repeat="loc view/places"><td tal:content="loc/name"></td>
+        <td tal:content="loc/occupancy"></td><td tal:content="loc/note"></td></tr></tbody>
+    </table>
+  </tal:places>
+  <div class="table-responsive" tal:condition="python:tab=='journal'">
+    <table class="table table-striped table-sm">
+      <thead><tr><th>N°</th><th>Date UTC</th><th>Utilisateur</th><th>Code / lieu</th><th>Opération</th>
+        <th>Avant</th><th>Saisi</th><th>Retenu</th><th>Après</th><th>Unité</th><th>Modifications</th><th>Observation</th></tr></thead>
+      <tbody><tr tal:repeat="e view/history">
+        <td tal:content="e/number"></td><td tal:content="e/date"></td>
+        <td tal:content="e/actor"></td><td tal:content="e/identifier"></td>
+        <td tal:content="e/action"></td><td tal:content="e/previous"></td>
+        <td tal:content="e/raw"></td><td tal:content="e/amount"></td>
+        <td tal:content="e/final"></td><td tal:content="e/unit"></td>
+        <td tal:content="e/changes"></td><td tal:content="e/note"></td>
+      </tr></tbody>
+    </table>
+  </div>
+  <form method="get" class="form-inline" tal:condition="python:view.pages &gt; 1">
+    <input type="hidden" name="tab" tal:attributes="value tab" />
+    <input type="hidden" name="family" tal:attributes="value view/family" />
+    <input type="hidden" name="search" tal:attributes="value view/search" />
+    <button class="btn btn-secondary" name="page" tal:condition="python:view.page &gt; 1" tal:attributes="value python:view.page-1">Précédent</button>
+    <span class="mx-2">Page <span tal:content="view/page"></span> / <span tal:content="view/pages"></span></span>
+    <button class="btn btn-secondary" name="page" tal:condition="python:view.page &lt; view.pages" tal:attributes="value python:view.page+1">Suivant</button>
+  </form>
+  <datalist tal:repeat="name python:view.suggestions.keys()" tal:attributes="id name">
+    <option tal:repeat="value python:view.suggestions[name]" tal:attributes="value value"></option>
+  </datalist>
+</div>
+</metal:main>
+</html>
