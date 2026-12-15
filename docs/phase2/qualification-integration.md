@@ -53,3 +53,30 @@ des limites sur la seule fixture signale un seuil absent. Les deux alertes
 sont rendues pour l’analyste, aucune pour le client. Un lot mélangeant
 résultats de routine et contrôle est refusé sans écriture partielle.
 La saisie propre aux contrôles ne passe pas par le modèle CSV de routine.
+
+## 3. Matrice scientifique D16
+
+Résultats du contrôle des trois permissions Trimeta sur la feuille,
+l’échantillon et l’analyse dans d16-c08-native-ajax-verify.py.
+
+| Rôle SENAITE | Vérifier | Approuver | Publier |
+|---|---|---|---|
+| LabClerk | Non | Non | Non |
+| Analyst | Non | Non | Non |
+| Verifier | Oui | Non | Non |
+| LabManager | Non | Oui | Non |
+| Publisher | Non | Non | Oui |
+| RegulatoryInspector | Non | Non | Non |
+| Client | Non | Non | Non |
+
+Les 63 comparaisons passent. Les rôles Client, ClientGuest, Manager et
+Site Administrator associés simultanément aux trois rôles scientifiques
+ne reçoivent aucune capacité du résolveur pour ces opérations. Les 12
+contrôles d’exclusion passent. Le profil d’administration ne vaut pas
+habilitation scientifique.
+
+Une permission reste soumise au périmètre, aux droits natifs, à la
+séparation des intervenants, à la révision et à l’état de l’objet.
+Cette matrice ne certifie pas les droits de toutes les pages Plone,
+les groupes temporaires, la révocation en session ni les permissions
+d’une installation réelle. Les utilisateurs sont synthétiques.

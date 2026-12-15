@@ -1099,6 +1099,51 @@ try:
         request.form.update(old_form)
         setSecurityManager(admin_manager)
 
+    # Check effective scientific permissions independently of workflow state.
+    from senaite.trimeta.samplefields.security.native import read_native_facts
+    from senaite.trimeta.samplefields.security.permissions import (
+        VERIFY_TECHNICAL, APPROVE_FINAL, PUBLISH_COA,
+    )
+    controls = (VERIFY_TECHNICAL, APPROVE_FINAL, PUBLISH_COA)
+    cases = (
+        ("LabClerk", (False, False, False)),
+        ("Analyst", (False, False, False)),
+        ("Verifier", (True, False, False)),
+        ("LabManager", (False, True, False)),
+        ("Publisher", (False, False, True)),
+        ("RegulatoryInspector", (False, False, False)),
+        ("Client", (False, False, False)),
+    )
+    for role, expected in cases:
+        principal = users.get(role) or create_user(role)
+        manager = login(principal, role)
+        try:
+            for obj in (worksheet, sample_a, a):
+                actual = tuple(bool(manager.checkPermission(perm, obj))
+                               for perm in controls)
+                require(actual == expected, "Incorrect role map for " + role)
+            print("[PASS] Effective role " + role)
+        finally:
+            setSecurityManager(admin_manager)
+    for excluded in ("Client", "Manager", "ClientGuest", "Site Administrator"):
+        name = "d16_joint_" + uuid.uuid4().hex[:10]
+        site.portal_membership.addMember(
+            name, uuid.uuid4().hex, [excluded, "Verifier", "LabManager", "Publisher"], [])
+        principal = site.acl_users.getUserById(name).__of__(site.acl_users)
+        newSecurityManager(request, principal)
+        try:
+            require(excluded in getSecurityManager().getUser().getRolesInContext(a),
+                    "Expected exclusion missing: " + excluded)
+            for target, transition, action in (
+                    (a, "verify", "technical_verify"),
+                    (sample_a, None, "final_approve"),
+                    (sample_a, "publish", "publish")):
+                facts = read_native_facts(getSecurityManager(), target, action, transition)
+                require(not facts["capabilities"], "Excluded combined role accepted")
+        finally:
+            setSecurityManager(admin_manager)
+        print("[PASS] Combined role excluded: " + excluded)
+
     # Native quality controls are separate from client results.
     qc_point = transaction.savepoint(optimistic=True)
     try:
