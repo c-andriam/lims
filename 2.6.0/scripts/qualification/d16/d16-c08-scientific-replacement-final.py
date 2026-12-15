@@ -1102,6 +1102,8 @@ try:
 
 
     labmanager = create_user("LabManager")
+    independent = create_user("LabManager")
+    publisher = create_user("Publisher")
 
 
     from senaite.trimeta.samplefields.security.lineage import (
@@ -1612,6 +1614,46 @@ try:
                 )
 
                 print("[PASS] Successive replacement preserved evidence")
+                from senaite.trimeta.samplefields.browser.final_approval import approval_form
+                from senaite.trimeta.samplefields.security.guards import WorkflowGuard
+                from senaite.trimeta.samplefields.security.ledger import current_approval
+
+                native_transition("verify", verifier, "Verifier", uid=retest_uid)
+                require(api.get_workflow_status_of(replacement) == "verified",
+                        "Replacement verification failed")
+                require(api.get_workflow_status_of(sample_a) == "verified",
+                        "Sample verification incomplete")
+                events = read_ledger(sample_a)["technical_verifications"]
+                require(len(events) == 1 and events[0]["analysis_uid"] == retest_uid
+                        and events[0]["actor_id"] == verifier.getId(),
+                        "Incorrect verifier or analysis")
+                login(labmanager, "LabManager")
+                require(approval_form(sample_a) is None,
+                        "Replacement contributor can approve")
+                login(independent, "LabManager")
+                decision = approval_form(sample_a)
+                require(decision, "Independent approval unavailable")
+                view = queryMultiAdapter((sample_a, request), name="trimeta-final-approval")
+                prepare_request({}, csrf=decision["token"])
+                for key in ("uid", "revision", "fingerprint"):
+                    request.form[key] = decision[key]
+                view()
+                require(current_approval(sample_a)["snapshot"] == updated["snapshot"],
+                        "Wrong replacement revision approved")
+                login(publisher, "Publisher")
+                guard = WorkflowGuard(sample_a, resolve_context)
+                require(guard.guard("publish"), "Approved replacement not recognized")
+                require(read_ledger(sample_b) == foreign_before,
+                        "Verification changed another sample")
+                for target in (a, replacement):
+                    drift = transaction.savepoint(optimistic=True)
+                    try:
+                        target.getField("Result").set(target, "99.7")
+                        require(not guard.guard("publish"), "Changed result accepted")
+                    finally:
+                        drift.rollback()
+                require(guard.guard("publish"), "Rollback lost approved lineage")
+                print("[PASS] Independent verification and approval for " + action)
 
 
                 login(analyst, "Analyst")

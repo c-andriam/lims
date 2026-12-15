@@ -2,6 +2,7 @@
 """Scientific analysis replacement lineage."""
 
 from senaite.trimeta.samplefields.security.snapshot import (
+    analysis_graph_fingerprint,
     object_uid,
     collect_analysis_graph,
 )
@@ -115,3 +116,25 @@ def lineage_fingerprint(analyses):
         ]
 
     return scientific_fingerprint(graph)
+
+
+def has_replacement_lineage(analyses):
+
+    for item in analyses:
+        getter = getattr(item, "getRawRetest", None)
+
+        if (
+            item.isRetested()
+            or item.getRetestOf()
+            or (callable(getter) and getter())
+        ):
+            return True
+
+    return False
+
+
+def current_graph_fingerprint(analyses):
+    """Keep ordinary graphs at v3, binding reciprocal replacements at v4."""
+    if has_replacement_lineage(analyses):
+        return lineage_fingerprint(analyses)
+    return analysis_graph_fingerprint(analyses)

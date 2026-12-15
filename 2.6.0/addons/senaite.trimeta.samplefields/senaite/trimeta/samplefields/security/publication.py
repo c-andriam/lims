@@ -18,7 +18,9 @@ from senaite.trimeta.samplefields.security.ledger import (
 )
 from senaite.trimeta.samplefields.security.snapshot import (
     object_uid,
-    analysis_graph_fingerprint,
+)
+from senaite.trimeta.samplefields.security.lineage import (
+    current_graph_fingerprint,
 )
 
 logger = logging.getLogger(
@@ -52,7 +54,7 @@ def publication_approval_valid(
 
         analyses = resolve_sample_analyses(sample)
 
-        fingerprint = analysis_graph_fingerprint(analyses)
+        fingerprint = current_graph_fingerprint(analyses)
 
         if fingerprint != snapshot[2]:
             return False

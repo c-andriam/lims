@@ -106,3 +106,25 @@ publi?e correspondante reste lisible. R?sultat final 13/13.
 Les r?les et permissions de lecture sont simul?s dans cette suite. Aucun
 message SMTP envoy?. Pas de validation structurelle du PDF, de test
 navigateur ni de preuve de remise ? un destinataire dans ce lot.
+
+## Phase 2 ? Contre-analyses sur feuille de travail
+
+Apr?s int?gration de f9f9cb8, le sc?nario ?tendu
+d16-c08-scientific-replacement-final.py a reproduit le rejet de deux
+d?cisions valides, apr?s retract et apr?s retest. La publication recalculait
+une empreinte V3 alors que la r?vision de remplacement ?tait li?e aux
+relations r?ciproques V4. Les trois lecteurs partagent d?sormais le m?me
+choix de sch?ma, sans r??criture de donn?es ni conversion des d?cisions.
+
+Dans senaite-d16-qualification, les deux parcours synth?tiques passent.
+Le v?rificateur valide la nouvelle analyse. Le responsable qui a demand?
+son remplacement ne peut pas l'approuver. Un autre responsable approuve.
+Le garde de publication accepte la r?vision exacte et refuse un changement
+du r?sultat historique ou actif. Le sc?nario sans remplacement conserve
+les refus apr?s d?rive et les transitions publish et republish. Transactions
+annul?es apr?s les tests. Un avertissement natif de position en feuille
+de travail a ?t? observ? durant le sc?nario initial et reste ? examiner.
+
+Limites : pas de diffusion de PDF ni de validation du rendu. Le test avec
+remplacement s'arr?te au garde de publication. Les remplacements successifs,
+analyses calcul?es et reprises compl?tes d'?chantillon restent refus?s.

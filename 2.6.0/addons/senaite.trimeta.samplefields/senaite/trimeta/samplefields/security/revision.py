@@ -27,7 +27,6 @@ from senaite.trimeta.samplefields.security.scientific_scope import (
     resolve_sample_analyses,
 )
 from senaite.trimeta.samplefields.security.snapshot import (
-    analysis_graph_fingerprint,
     object_uid,
 )
 
@@ -37,26 +36,12 @@ from bika.lims import api
 
 from senaite.trimeta.samplefields.security.lineage import (
     resolve_lineage,
-    lineage_fingerprint,
+    current_graph_fingerprint,
+    has_replacement_lineage,
 )
 from senaite.trimeta.samplefields.security.snapshot import (
     collect_analysis,
 )
-
-
-def has_replacement_lineage(analyses):
-
-    for item in analyses:
-        getter = getattr(item, "getRawRetest", None)
-
-        if (
-            item.isRetested()
-            or item.getRetestOf()
-            or (callable(getter) and getter())
-        ):
-            return True
-
-    return False
 
 
 def capture_replacement_history(analyses):
@@ -106,9 +91,7 @@ def protected_scientific_snapshot(sample):
         object_uid(sample),
         tuple(object_uid(item) for item in analyses),
 
-        lineage_fingerprint(analyses)
-        if has_replacement_lineage(analyses)
-        else analysis_graph_fingerprint(analyses),
+        current_graph_fingerprint(analyses),
     )
 
 

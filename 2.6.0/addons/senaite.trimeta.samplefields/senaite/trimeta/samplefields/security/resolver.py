@@ -21,7 +21,6 @@ from senaite.trimeta.samplefields.security.scientific_scope import (
 )
 from senaite.trimeta.samplefields.security.snapshot import (
     object_uid,
-    analysis_graph_fingerprint,
 )
 from senaite.trimeta.samplefields.security.ledger import (
     read_ledger,
@@ -38,7 +37,8 @@ from senaite.trimeta.samplefields.security.publication import (
 
 from senaite.trimeta.samplefields.security.lineage import (
     resolve_lineage,
-    lineage_fingerprint,
+    current_graph_fingerprint,
+    has_replacement_lineage,
 )
 
 
@@ -131,12 +131,7 @@ def _resolve_context(manager, context, transition_id, action):
     facts["scope_allowed"] = True
 
 
-    has_lineage = any(
-        analysis.isRetested()
-        or analysis.getRetestOf()
-        or getattr(analysis, "getRawRetest", lambda: None)()
-        for analysis in analyses
-    )
+    has_lineage = has_replacement_lineage(analyses)
 
     active_analyses = analyses
 
@@ -189,11 +184,7 @@ def _resolve_context(manager, context, transition_id, action):
         return denied_facts()
 
 
-    fingerprint = (
-        lineage_fingerprint(analyses)
-        if has_lineage
-        else analysis_graph_fingerprint(analyses)
-    )
+    fingerprint = current_graph_fingerprint(analyses)
 
     if snapshot[2] != fingerprint:
         return denied_facts()
