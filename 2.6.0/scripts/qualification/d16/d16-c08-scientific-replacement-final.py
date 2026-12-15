@@ -1611,6 +1611,10 @@ try:
                 native_transition(next_action, labmanager, "LabManager", uid=first_uid)
                 retest_uid = first.getRawRetest()
                 replacement = api.get_object_by_uid(retest_uid)
+                event = read_ledger(sample_a)["revisions"][-1]
+                require(event["replacement"] == (next_action, first_uid, retest_uid)
+                        and event["previous_snapshot"] == before_retry["snapshot"],
+                        "Incomplete replacement trail")
                 require(worksheet.get_slot_position_for(replacement) == slot,
                         "Replacement slot changed")
                 # A new page request must resolve the current slot independently

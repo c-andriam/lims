@@ -265,6 +265,7 @@ def replace_analysis(source, action, mutation):
             actor,
             reason="data_change",
             metadata_locks=frozenset(locks),
+            replacement=(action, uid, replacement_uid),
         )
 
         return response, snapshot

@@ -80,3 +80,19 @@ séparation des intervenants, à la révision et à l’état de l’objet.
 Cette matrice ne certifie pas les droits de toutes les pages Plone,
 les groupes temporaires, la révocation en session ni les permissions
 d’une installation réelle. Les utilisateurs sont synthétiques.
+
+## 4. Traçabilité des révisions
+
+Pour les nouvelles révisions, le registre lie l’instantané précédent
+à l’acteur et à l’horodatage. Pour une modification de résultats, il
+conserve les identifiants des analyses et les noms des champs modifiés.
+Pour un remplacement, il conserve l’action, la source et la cible. Aucune
+copie des valeurs brutes n’est ajoutée à ces événements. Les vérifications
+et approbations restent liées à la révision qu’elles concernent.
+
+Le test pur refuse un lien historique contradictoire et un remplacement
+sur le même identifiant. Les scénarios natifs vérifient le détail de la
+saisie CSV, la conservation des anciens résultats, les deux types de
+remplacement et l’annulation du lot lors d’une erreur. Aucune réécriture
+des anciennes révisions. Ce journal ZODB ne constitue ni une signature
+cryptographique ni une preuve de remise du COA.

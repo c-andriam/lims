@@ -1055,6 +1055,12 @@ try:
         require(api.get_workflow_status_of(a) == "assigned", "CSV submitted result")
         require(read_ledger(sample_b) == expected_b, "Blank CSV row changed")
         after_csv = capture()
+        event = read_ledger(sample_a)["revisions"][-1]
+        require(event["actor_id"] == analyst.getId()
+                and event["previous_snapshot"] == baseline_csv["ledgers"][0]["snapshot"]
+                and "stored_result" in dict(event["changes"])[uid_a],
+                "CSV field-level change evidence missing")
+        print("[PASS] CSV actor, analysis, prior revision and changed fields")
         row[6] = "98.1"
         exchange(render_csv(rows))
         require(capture() == after_csv, "Stale template accepted")

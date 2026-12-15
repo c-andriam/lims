@@ -205,6 +205,7 @@ def apply_scientific_mutations(samples, mutation):
         captured = []
         metadata_before = []
         history_before = []
+        data_before = []
         seen = set()
 
         for sample in samples:
@@ -220,17 +221,10 @@ def apply_scientific_mutations(samples, mutation):
             captured.append(item)
 
 
-            history_before.append(
-                capture_replacement_history(
-                    resolve_sample_analyses(sample)
-                )
-            )
-
-            metadata_before.append(
-                capture_metadata_state(
-                    resolve_sample_analyses(sample)
-                )
-            )
+            scope = resolve_sample_analyses(sample)
+            history_before.append(capture_replacement_history(scope))
+            metadata_before.append(capture_metadata_state(scope))
+            data_before.append({object_uid(obj): collect_analysis(obj) for obj in scope})
 
         # All samples must pass validation before any mutation.
         actors = set(item[4] for item in captured)
@@ -255,32 +249,27 @@ def apply_scientific_mutations(samples, mutation):
         ]
 
 
-        for previous, item in zip(history_before, captured):
-
-            current = capture_replacement_history(
-                resolve_sample_analyses(item[0])
-            )
-
-            if previous != current:
-                raise ValueError(
-                    "Historical scientific evidence changed"
-                )
-
-        metadata_locks = [
-            validate_metadata_transition(
-                previous,
-                capture_metadata_state(
-                    resolve_sample_analyses(item[0])
-                ),
-                item[5],
-            )
-            for previous, item in zip(metadata_before, captured)
-        ]
+        details = []
+        for item, previous, metadata, old_data in zip(
+                captured, history_before, metadata_before, data_before):
+            scope = resolve_sample_analyses(item[0])
+            if previous != capture_replacement_history(scope):
+                raise ValueError("Historical scientific evidence changed")
+            locks = validate_metadata_transition(
+                metadata, capture_metadata_state(scope), item[5])
+            # Persist identifiers and field names only, never raw measurements.
+            changes = []
+            for obj in scope:
+                uid = object_uid(obj)
+                new_data = collect_analysis(obj)
+                fields = tuple(sorted(key for key, value in new_data.items()
+                                      if old_data[uid][key] != value))
+                if fields:
+                    changes.append((uid, fields))
+            details.append((locks, tuple(sorted(changes))))
 
         snapshots = []
-
-        for prepared_item, locks in zip(prepared, metadata_locks):
-
+        for prepared_item, (locks, changes) in zip(prepared, details):
             sample, expected, fingerprint, actor = prepared_item
 
             if expected[2] == fingerprint:
@@ -295,6 +284,7 @@ def apply_scientific_mutations(samples, mutation):
                     actor,
                     reason="data_change",
                     metadata_locks=locks,
+                    changes=changes,
                 )
             )
 

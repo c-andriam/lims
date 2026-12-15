@@ -79,6 +79,28 @@ class TestSecurityLedger(unittest.TestCase):
             2,
         )
 
+    def test_revision_history_links_are_not_reconstructed(self):
+        from senaite.trimeta.samplefields.security.provenance import contributors_from_ledger
+        old = read_ledger(self.context)["revisions"][0]
+        changes = (("A-1", ("result", "stored_result")),)
+        advance_revision(self.context, self.snapshot, "b" * 64,
+                         "ANA-002", changes=changes)
+        record = read_ledger(self.context)
+        initial, event = record["revisions"]
+        self.assertEqual(initial, old)
+        self.assertNotIn("previous_snapshot", initial)
+        self.assertEqual(event["changes"], changes)
+        self.assertEqual(event["previous_snapshot"], self.snapshot)
+        self.assertTrue(contributors_from_ledger(record, "SAMPLE-001"))
+        event["previous_snapshot"] = ("SAMPLE-001", 1, "c" * 64)
+        self.assertIsNone(contributors_from_ledger(record, "SAMPLE-001"))
+
+    def test_refuse_inconsistent_replacement_evidence(self):
+        with self.assertRaises(ValueError):
+            advance_revision(self.context, self.snapshot, "c" * 64,
+                             "ANA-002", replacement=("retest", "A1", "A1"))
+        self.assertEqual(read_ledger(self.context)["snapshot"], self.snapshot)
+
     def test_stale_revision_denied(self):
         self.change()
 

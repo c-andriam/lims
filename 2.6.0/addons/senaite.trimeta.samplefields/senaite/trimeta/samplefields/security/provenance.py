@@ -58,6 +58,10 @@ def contributors_from_ledger(record, sample_uid):
         if not valid_identity(actor):
             return None
 
+        # Older events predate explicit links. Do not backfill their history.
+        if "previous_snapshot" in event and event["previous_snapshot"] != previous:
+            return None
+
         if number == 1:
             if reason != "initialize":
                 return None

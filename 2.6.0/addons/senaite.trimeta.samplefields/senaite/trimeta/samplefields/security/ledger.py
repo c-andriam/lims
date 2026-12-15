@@ -135,7 +135,7 @@ def require_current(context, expected_snapshot):
 def advance_revision(
         context, expected_snapshot,
         fingerprint, actor_id, reason="data_change",
-        metadata_locks=None):
+        metadata_locks=None, changes=(), replacement=None):
 
     record = require_current(
         context, expected_snapshot
@@ -166,7 +166,25 @@ def advance_revision(
         "actor_id": actor_id,
         "reason": reason,
         "timestamp": utc_timestamp(),
+        "previous_snapshot": expected_snapshot,
     }
+    if changes:
+        if not isinstance(changes, tuple) or replacement is not None:
+            raise ValueError("Invalid scientific change details")
+        seen = set()
+        for analysis_uid, fields in changes:
+            if (not valid_identity(analysis_uid) or analysis_uid in seen
+                    or not isinstance(fields, tuple) or not fields
+                    or not all(valid_identity(field) for field in fields)):
+                raise ValueError("Invalid scientific change details")
+            seen.add(analysis_uid)
+        event["changes"] = changes
+    if replacement is not None:
+        action, source, target = replacement
+        if (action not in ("retract", "retest") or source == target
+                or not valid_identity(source) or not valid_identity(target)):
+            raise ValueError("Invalid scientific replacement details")
+        event["replacement"] = (action, source, target)
 
     if metadata_locks is not None:
 
