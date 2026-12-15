@@ -28,7 +28,7 @@
           <input type="hidden" name="revision" tal:attributes="value decision/revision" />
           <input type="hidden" name="fingerprint" tal:attributes="value decision/fingerprint" />
           <button type="submit" class="btn btn-primary">
-            Approuver les r?sultats / Approve results
+            Approuver les résultats / Approve results
             (v<span tal:content="decision/revision">1</span>)
           </button>
         </form>

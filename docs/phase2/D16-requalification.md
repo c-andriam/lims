@@ -1,130 +1,130 @@
-# D16 ? Requalification du 15 d?cembre 2026
+# D16 — Requalification du 15 décembre 2026
 
-## P?rim?tre et tra?abilit?
+## Périmètre et traçabilité
 
-Le commit 2e0c0d2 conserve le travail du 11 d?cembre sur les remplacements
-scientifiques. Les scripts sont des sources de qualification. Leur pr?sence
-ne prouve pas leur r?ussite. Les trois fichiers JSON produits localement
-restent sur le serveur et ne doivent pas ?tre utilis?s comme preuves de
-publication de COA ni comme entr?es universelles de recette.
+Le commit 2e0c0d2 conserve le travail du 11 décembre sur les remplacements
+scientifiques. Les scripts sont des sources de qualification. Leur présence
+ne prouve pas leur réussite. Les trois fichiers JSON produits localement
+restent sur le serveur et ne doivent pas être utilisés comme preuves de
+publication de COA ni comme entrées universelles de recette.
 
 L'ancien manifeste local (SHA-256
 `5ae3d1d5221367ac550d96deb7ae5e70c61d684bf2e234f9a40fd5faf3572344`)
-a ?t? sauvegard? s?par?ment. Il r?f?ren?ait 38 scripts et trois sorties JSON.
-L'empreinte de d16-c08-http-preview-integrated.py correspond ? la version
-1512718. Le changement a84eade cr?e des ?chantillons synth?tiques neufs et
-v?rifie la version des verrous. Son empreinte correspond au script actuel.
+a été sauvegardé séparément. Il référençait 38 scripts et trois sorties JSON.
+L'empreinte de d16-c08-http-preview-integrated.py correspond à la version
+1512718. Le changement a84eade crée des échantillons synthétiques neufs et
+vérifie la version des verrous. Son empreinte correspond au script actuel.
 Les 48 autres scripts manquaient dans la liste.
 
-Depuis 2.6.0, ex?cuter `sh scripts/check-d16-manifest.sh`. Le manifeste
-couvre les 86 scripts Python du r?pertoire, sans les sorties de tests.
-Le contr?le ?choue si une source est modifi?e, ajout?e ou absente. Apr?s
-revue d'un changement volontaire, r?g?n?rer depuis scripts/qualification/d16
+Depuis 2.6.0, exécuter `sh scripts/check-d16-manifest.sh`. Le manifeste
+couvre les 86 scripts Python du répertoire, sans les sorties de tests.
+Le contrôle échoue si une source est modifiée, ajoutée ou absente. Après
+revue d'un changement volontaire, régénérer depuis scripts/qualification/d16
 avec `export LC_ALL=C` puis `sha256sum -- *.py > SHA256SUMS` et examiner
-le diff. Cette v?rification de coh?rence exige une r?f?rence Git fiable.
+le diff. Cette vérification de cohérence exige une référence Git fiable.
 
-## R?sultats initiaux
+## Résultats initiaux
 
-- 38e1384, int?gration Phase 2, 590 tests purs et sept suites JavaScript
-  r?ussis avec Node 22. Le conteneur de test ?tait isol? du r?seau.
-- 2e0c0d2, D16, 616 tests purs r?ussis sur les sources pr?serv?es.
-- Le parcours natif, la validation ind?pendante des r?les, les PDF, la
-  restauration et le d?ploiement restent ? qualifier s?par?ment.
+- 38e1384, intégration Phase 2, 590 tests purs et sept suites JavaScript
+  réussis avec Node 22. Le conteneur de test était isolé du réseau.
+- 2e0c0d2, D16, 616 tests purs réussis sur les sources préservées.
+- Le parcours natif, la validation indépendante des rôles, les PDF, la
+  restauration et le déploiement restent à qualifier séparément.
 
-## V?rification technique native
+## Vérification technique native
 
-Sur senaite-d16-qualification sans r?seau, bin/instance run avec le paquet
-Trimeta dans PYTHONPATH, d16-c08-native-ajax-verify.py reproduisait un ?tat
-verified sans ?v?nement scientifique. Les abonn?s DCWorkflow contr?lent
-d?sormais l'autorisation avant la transition et ?crivent la d?cision apr?s
-succ?s. Une erreur d'?criture interdit la validation de la transaction.
+Sur senaite-d16-qualification sans réseau, bin/instance run avec le paquet
+Trimeta dans PYTHONPATH, d16-c08-native-ajax-verify.py reproduisait un état
+verified sans événement scientifique. Les abonnés DCWorkflow contrôlent
+désormais l'autorisation avant la transition et écrivent la décision après
+succès. Une erreur d'écriture interdit la validation de la transaction.
 
-Le sc?nario synth?tique sur feuille de travail a produit un seul ?v?nement
-pour le bon v?rificateur, la bonne analyse et la r?vision attendue. R?sultat,
-empreinte et second ?chantillon pr?serv?s. Transaction annul?e en fin de test.
-La persistance apr?s red?marrage, les v?rifications multiples et les conflits
-concurrents ne sont pas ?tablis par ce test.
+Le scénario synthétique sur feuille de travail a produit un seul événement
+pour le bon vérificateur, la bonne analyse et la révision attendue. Résultat,
+empreinte et second échantillon préservés. Transaction annulée en fin de test.
+La persistance après redémarrage, les vérifications multiples et les conflits
+concurrents ne sont pas établis par ce test.
 
 ## Approbation finale explicite
 
-Le formulaire de l'en-t?te propose une d?cision sur la r?vision courante
-? l'utilisateur autoris?. Le serveur recalcule les droits et compare UID,
-r?vision et empreinte avant de consigner l'approbation. Aucune publication
-ni migration d'anciennes d?cisions ne d?coule de cette action.
+Le formulaire de l'en-tête propose une décision sur la révision courante
+à l'utilisateur autorisé. Le serveur recalcule les droits et compare UID,
+révision et empreinte avant de consigner l'approbation. Aucune publication
+ni migration d'anciennes décisions ne découle de cette action.
 
-Le sc?nario d16-c08-native-ajax-verify.py ex?cute dans la m?me transaction
-synth?tique la soumission, la v?rification puis l'appel ? la vue Plone
-par un LabManager distinct. Refus v?rifi?s pour le v?rificateur, GET,
-absence de jeton, r?vision obsol?te et seconde approbation. Le formulaire
-accepte un jeton Plone valide. Le garde du Publisher reconna?t ensuite la
-r?vision approuv?e. ?tat final verified, sans envoi. Annulation en fin de test.
+Le scénario d16-c08-native-ajax-verify.py exécute dans la même transaction
+synthétique la soumission, la vérification puis l'appel à la vue Plone
+par un LabManager distinct. Refus vérifiés pour le vérificateur, GET,
+absence de jeton, révision obsolète et seconde approbation. Le formulaire
+accepte un jeton Plone valide. Le garde du Publisher reconnaît ensuite la
+révision approuvée. état final verified, sans envoi. Annulation en fin de test.
 
-Compilation TAL r?ussie dans le conteneur SENAITE. Les 616 tests purs et
-huit scripts JavaScript sous Node 22 sont pass?s. Restent ? v?rifier le
-rendu en navigateur, les transactions distinctes, les r?vocations, les
-r?visions avec remplacement et la cha?ne de diffusion de chaque PDF.
-Aucune d?cision sur le statut d'un rapport historique n'a ?t? cr??e.
+Compilation TAL réussie dans le conteneur SENAITE. Les 616 tests purs et
+huit scripts JavaScript sous Node 22 sont passés. Restent à vérifier le
+rendu en navigateur, les transactions distinctes, les révocations, les
+révisions avec remplacement et la chaîne de diffusion de chaque PDF.
+Aucune décision sur le statut d'un rapport historique n'a été créée.
 
 ## Persistance et concurrence du registre
 
-Dans senaite-d16-qualification sans r?seau, ex?cuter
+Dans senaite-d16-qualification sans réseau, exécuter
 scripts/test-scientific-ledger-zodb.py avec parts/instance/bin/interpreter
 et le paquet Trimeta dans PYTHONPATH. Les 14 tests passent. Deux connexions
-ind?pendantes simulent des ?critures concurrentes. Deux approbateurs ne
-peuvent pas ?craser la d?cision gagnante. Une approbation et une r?vision
-simultan?es produisent un conflit dans les deux ordres de validation.
-Une nouvelle r?vision apr?s relecture conserve la d?cision ant?rieure.
+indépendantes simulent des écritures concurrentes. Deux approbateurs ne
+peuvent pas écraser la décision gagnante. Une approbation et une révision
+simultanées produisent un conflit dans les deux ordres de validation.
+Une nouvelle révision après relecture conserve la décision antérieure.
 
-Un FileStorage temporaire synth?tique, ferm? puis rouvert deux fois,
+Un FileStorage temporaire synthétique, fermé puis rouvert deux fois,
 conserve les deux preuves techniques et scientifiques. Elles cessent
-d'?tre courantes apr?s r?vision. Ces essais du registre emploient des
-identit?s simul?es. Ils ne d?montrent ni reprise apr?s panne ?lectrique
+d'être courantes après révision. Ces essais du registre emploient des
+identités simulées. Ils ne démontrent ni reprise après panne électrique
 ni comportement de deux navigateurs concurrents.
 
 ## Transitions natives de publication
 
-Sur le site synth?tique sans r?seau, d16-c08-native-ajax-verify.py a
-confirm? le refus de publish avant approbation finale. Pour publish et
-republish, le changement temporaire du r?sultat de 12.5 ? 99.7 entra?ne
-un refus sans changement d'?tat ni du registre. Apr?s retour au point de
-sauvegarde, la version approuv?e passe les deux transitions natives.
-La d?cision et le registre du deuxi?me ?chantillon sont pr?serv?s.
-Transaction annul?e ? la fin du sc?nario. Ce contr?le du workflow ne
+Sur le site synthétique sans réseau, d16-c08-native-ajax-verify.py a
+confirmé le refus de publish avant approbation finale. Pour publish et
+republish, le changement temporaire du résultat de 12.5 à 99.7 entraîne
+un refus sans changement d'état ni du registre. Après retour au point de
+sauvegarde, la version approuvée passe les deux transitions natives.
+La décision et le registre du deuxième échantillon sont préservés.
+Transaction annulée à la fin du scénario. Ce contrôle du workflow ne
 certifie pas le contenu, la diffusion, ni la remise d'un PDF particulier.
 
 ## Preuves par PDF et contenu vide
 
-La suite test_coa_delivery ex?cut?e avec l'interpr?teur SENAITE sur des
-objets synth?tiques et une ZODB en m?moire passe de 11 ? 13 tests.
-Avant correction, require_current_attachment acceptait un fichier de z?ro
-octet avec une empreinte correspondante. Le test ?chouait sur l'absence
-de refus. Le stockage et le contr?le avant envoi refusent d?sormais un
-PDF vide. Le contr?le de lecture externe refuse les rapports sans preuve
-de publication, les octets substitu?s et le client diff?rent. La version
-publi?e correspondante reste lisible. R?sultat final 13/13.
+La suite test_coa_delivery exécutée avec l'interpréteur SENAITE sur des
+objets synthétiques et une ZODB en mémoire passe de 11 à 13 tests.
+Avant correction, require_current_attachment acceptait un fichier de zéro
+octet avec une empreinte correspondante. Le test échouait sur l'absence
+de refus. Le stockage et le contrôle avant envoi refusent désormais un
+PDF vide. Le contrôle de lecture externe refuse les rapports sans preuve
+de publication, les octets substitués et le client différent. La version
+publiée correspondante reste lisible. Résultat final 13/13.
 
-Les r?les et permissions de lecture sont simul?s dans cette suite. Aucun
-message SMTP envoy?. Pas de validation structurelle du PDF, de test
-navigateur ni de preuve de remise ? un destinataire dans ce lot.
+Les rôles et permissions de lecture sont simulés dans cette suite. Aucun
+message SMTP envoyé. Pas de validation structurelle du PDF, de test
+navigateur ni de preuve de remise à un destinataire dans ce lot.
 
-## Phase 2 ? Contre-analyses sur feuille de travail
+## Phase 2 — Contre-analyses sur feuille de travail
 
-Apr?s int?gration de f9f9cb8, le sc?nario ?tendu
+Après intégration de f9f9cb8, le scénario étendu
 d16-c08-scientific-replacement-final.py a reproduit le rejet de deux
-d?cisions valides, apr?s retract et apr?s retest. La publication recalculait
-une empreinte V3 alors que la r?vision de remplacement ?tait li?e aux
-relations r?ciproques V4. Les trois lecteurs partagent d?sormais le m?me
-choix de sch?ma, sans r??criture de donn?es ni conversion des d?cisions.
+décisions valides, après retract et après retest. La publication recalculait
+une empreinte V3 alors que la révision de remplacement était liée aux
+relations réciproques V4. Les trois lecteurs partagent désormais le même
+choix de schéma, sans réécriture de données ni conversion des décisions.
 
-Dans senaite-d16-qualification, les deux parcours synth?tiques passent.
-Le v?rificateur valide la nouvelle analyse. Le responsable qui a demand?
+Dans senaite-d16-qualification, les deux parcours synthétiques passent.
+Le vérificateur valide la nouvelle analyse. Le responsable qui a demandé
 son remplacement ne peut pas l'approuver. Un autre responsable approuve.
-Le garde de publication accepte la r?vision exacte et refuse un changement
-du r?sultat historique ou actif. Le sc?nario sans remplacement conserve
-les refus apr?s d?rive et les transitions publish et republish. Transactions
-annul?es apr?s les tests. Un avertissement natif de position en feuille
-de travail a ?t? observ? durant le sc?nario initial et reste ? examiner.
+Le garde de publication accepte la révision exacte et refuse un changement
+du résultat historique ou actif. Le scénario sans remplacement conserve
+les refus après dérive et les transitions publish et republish. Transactions
+annulées après les tests. Un avertissement natif de position en feuille
+de travail a été observé durant le scénario initial et reste à examiner.
 
 Limites : pas de diffusion de PDF ni de validation du rendu. Le test avec
-remplacement s'arr?te au garde de publication. Les remplacements successifs,
-analyses calcul?es et reprises compl?tes d'?chantillon restent refus?s.
+remplacement s'arrête au garde de publication. Les remplacements successifs,
+analyses calculées et reprises complètes d'échantillon restent refusés.
