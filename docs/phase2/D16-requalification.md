@@ -64,3 +64,19 @@ huit scripts JavaScript sous Node 22 sont pass?s. Restent ? v?rifier le
 rendu en navigateur, les transactions distinctes, les r?vocations, les
 r?visions avec remplacement et la cha?ne de diffusion de chaque PDF.
 Aucune d?cision sur le statut d'un rapport historique n'a ?t? cr??e.
+
+## Persistance et concurrence du registre
+
+Dans senaite-d16-qualification sans r?seau, ex?cuter
+scripts/test-scientific-ledger-zodb.py avec parts/instance/bin/interpreter
+et le paquet Trimeta dans PYTHONPATH. Les 14 tests passent. Deux connexions
+ind?pendantes simulent des ?critures concurrentes. Deux approbateurs ne
+peuvent pas ?craser la d?cision gagnante. Une approbation et une r?vision
+simultan?es produisent un conflit dans les deux ordres de validation.
+Une nouvelle r?vision apr?s relecture conserve la d?cision ant?rieure.
+
+Un FileStorage temporaire synth?tique, ferm? puis rouvert deux fois,
+conserve les deux preuves techniques et scientifiques. Elles cessent
+d'?tre courantes apr?s r?vision. Ces essais du registre emploient des
+identit?s simul?es. Ils ne d?montrent ni reprise apr?s panne ?lectrique
+ni comportement de deux navigateurs concurrents.

@@ -203,6 +203,36 @@ class TestLedgerZODB(unittest.TestCase):
         )
 
 
+    def test_concurrent_approvers_cannot_overwrite_winner(self):
+        other = self.conn2.root()["sample"]
+        first = self.approve_record(self.sample)
+        approve(other, self.snapshot, **dict(self.facts, actor_id="LAB-002"))
+        self.tm1.commit()
+        with self.assertRaises(ConflictError):
+            self.tm2.commit()
+        self.tm2.abort()
+        self.conn2.sync()
+        self.assertEqual(read_ledger(other)["approvals"], (first,))
+        with self.assertRaises(ValueError):
+            self.approve_record(other)
+
+    def test_approval_wins_then_change_requires_new_review(self):
+        other = self.conn2.root()["sample"]
+        first = self.approve_record(self.sample)
+        self.change(other)
+        self.tm1.commit()
+        with self.assertRaises(ConflictError):
+            self.tm2.commit()
+        self.tm2.abort()
+        self.conn2.sync()
+        self.change(other)
+        self.tm2.commit()
+        self.conn1.sync()
+        self.assertIsNone(current_approval(self.sample))
+        self.assertEqual(read_ledger(self.sample)["approvals"], (first,))
+        with self.assertRaises(ValueError):
+            self.approve_record(self.sample)
+
     def test_ghost_ledger_read(self):
         self.sample._p_deactivate()
 
@@ -230,6 +260,61 @@ class TestLedgerZODB(unittest.TestCase):
             read_ledger(self.sample)["snapshot"],
             self.snapshot
         )
+
+
+class TestLedgerFileStorage(unittest.TestCase):
+
+    def test_decisions_survive_reopen_and_stay_historical(self):
+        import os
+        import tempfile
+        import shutil
+        from ZODB.FileStorage import FileStorage
+        from persistent.mapping import PersistentMapping
+        from senaite.trimeta.samplefields.security.ledger import (
+            record_technical_verification, current_technical_verifiers)
+
+        directory = tempfile.mkdtemp(prefix="trimeta-ledger-")
+        self.addCleanup(shutil.rmtree, directory)
+        path = os.path.join(directory, "synthetic.fs")
+        for phase in ("approve", "revise", "audit"):
+            db = DB(FileStorage(path))
+            tm = transaction.TransactionManager()
+            conn = db.open(transaction_manager=tm)
+            try:
+                root = conn.root()
+                if phase == "approve":
+                    sample = root["sample"] = PersistentMapping()
+                    snapshot = initialize(sample, "S1", "a" * 64, "ANA")
+                    event = record_technical_verification(
+                        sample, snapshot, "A1", "TECH")
+                    tm.commit()
+                    decision = approve(
+                        sample, snapshot, actor_id="LAB",
+                        capabilities=("approve_final",), authenticated=True,
+                        native_allowed=True, scope_allowed=True,
+                        state_allowed=True, contributors=("ANA",),
+                        technical_verifiers=("TECH",))
+                    tm.commit()
+                    continue
+                sample = root["sample"]
+                record = read_ledger(sample)
+                self.assertEqual(record["approvals"], (decision,))
+                self.assertEqual(record["technical_verifications"], (event,))
+                verifiers = current_technical_verifiers(
+                    sample, ("A1",), {"A1": 1})
+                if phase == "revise":
+                    self.assertEqual(current_approval(sample), decision)
+                    self.assertEqual(verifiers, ("TECH",))
+                    revised = advance_revision(sample, snapshot, "b" * 64, "ANA")
+                    tm.commit()
+                else:
+                    self.assertEqual(record["snapshot"], revised)
+                    self.assertIsNone(current_approval(sample))
+                    self.assertIsNone(verifiers)
+            finally:
+                tm.abort()
+                conn.close()
+                db.close()
 
 
 if __name__ == "__main__":
