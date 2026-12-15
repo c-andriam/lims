@@ -18,6 +18,66 @@ from senaite.trimeta.samplefields.compat import string_types, to_text
 logger = logging.getLogger("senaite.trimeta.samplefields")
 
 
+def assign_contact(analysis, value, revision):
+    field = analysis.getField(analysts.FIELD)
+    sample = analysis.getRequest()
+
+    for obj in (analysis, sample):
+        base = aq_base(obj)
+        if base._p_jar is not None:
+            base._p_jar.readCurrent(base)
+
+    if not analysts.can_assign(analysis):
+        raise ValueError("Affectation interdite.")
+    if revision != analysts.revision(analysis):
+        raise ValueError("L'affectation a change. Rechargez la page.")
+    if not isinstance(value, string_types):
+        raise ValueError("Choisissez un seul contact du laboratoire.")
+    available = set(
+        api.get_uid(contact)
+        for contact in analysts.eligible_analysts()
+    )
+
+    if value and value not in available:
+        raise ValueError(
+            "Ce contact ne possede pas le profil Analyste."
+        )
+
+    from AccessControl import getSecurityManager
+    from senaite.trimeta.samplefields.security.revision import (
+        capture_revision,
+        prepare_revision,
+    )
+
+    manager = getSecurityManager()
+
+    for obj in (analysis, sample):
+        if not manager.checkPermission("View", obj):
+            raise Unauthorized("Scientific access denied")
+
+    if not field.checkPermission("set", analysis):
+        raise Unauthorized("Analyst field editing denied")
+
+    captured = capture_revision(sample)
+
+    field.set(analysis, value)
+    analysis.reindexObject()
+    notify(ObjectModifiedEvent(analysis))
+    selected = field.getRaw(analysis) or ""
+
+    if selected != value:
+        raise ValueError("Affectation non confirmee.")
+
+    prepared = prepare_revision(captured)
+
+    if prepared[2] != captured[3]:
+        raise ValueError(
+            "Unexpected scientific change during assignment"
+        )
+
+    return selected
+
+
 class AssignAnalystView(BrowserView):
     index = ViewPageTemplateFile("templates/analyst.pt")
 
@@ -37,62 +97,9 @@ class AssignAnalystView(BrowserView):
             previous = self.selected
             checkpoint = transaction.savepoint(optimistic=True)
             try:
-                sample = self.context.getRequest()
-
-                for obj in (self.context, sample):
-                    base = aq_base(obj)
-                    if base._p_jar is not None:
-                        base._p_jar.readCurrent(base)
-
-                if not analysts.can_assign(self.context):
-                    raise ValueError("Affectation interdite.")
-                if self.request.form.get("revision") != self.token:
-                    raise ValueError("L'affectation a change. Rechargez la page.")
-                value = self.request.form.get("lab_analyst", "")
-                if not isinstance(value, string_types):
-                    raise ValueError("Choisissez un seul contact du laboratoire.")
-                available = set(
-                    api.get_uid(contact)
-                    for contact in analysts.eligible_analysts()
-                )
-
-                if value and value not in available:
-                    raise ValueError(
-                        "Ce contact ne possede pas le profil Analyste."
-                    )
-
-                from AccessControl import getSecurityManager
-                from senaite.trimeta.samplefields.security.revision import (
-                    capture_revision,
-                    prepare_revision,
-                )
-
-                manager = getSecurityManager()
-
-                for obj in (self.context, sample):
-                    if not manager.checkPermission("View", obj):
-                        raise Unauthorized("Scientific access denied")
-
-                if not field.checkPermission("set", self.context):
-                    raise Unauthorized("Analyst field editing denied")
-
-                captured = capture_revision(sample)
-
-                field.set(self.context, value)
-                self.context.reindexObject()
-                notify(ObjectModifiedEvent(self.context))
-                self.selected = field.getRaw(self.context) or ""
-
-                if self.selected != value:
-                    raise ValueError("Affectation non confirmee.")
-
-                prepared = prepare_revision(captured)
-
-                if prepared[2] != captured[3]:
-                    raise ValueError(
-                        "Unexpected scientific change during assignment"
-                    )
-
+                self.selected = assign_contact(
+                    self.context, self.request.form.get("lab_analyst", ""),
+                    self.request.form.get("revision"))
                 self.token = analysts.revision(self.context)
                 self.saved = True
             except ValueError as error:

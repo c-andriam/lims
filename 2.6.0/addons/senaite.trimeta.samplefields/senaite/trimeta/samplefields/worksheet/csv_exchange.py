@@ -51,11 +51,18 @@ def render_csv(rows):
     return data
 
 
+def internal(context):
+    roles = set(getSecurityManager().getUser().getRolesInContext(context))
+    return ('Authenticated' in roles and not roles.intersection(
+        {'Anonymous', 'Client', 'ClientGuest', 'RegulatoryInspector'}))
+
+
 class ExchangeControls(ViewletBase):
     index = ViewPageTemplateFile("templates/csv_exchange.pt")
 
     def render(self):
-        if not getSecurityManager().checkPermission(EditResults, self.context):
+        if not internal(self.context) or not getSecurityManager().checkPermission(
+                EditResults, self.context):
             return ""
         return self.index()
 
@@ -88,6 +95,8 @@ class WorksheetCSV(BrowserView):
                     item.getResultOptions() or item.getDetectionLimitOperand()):
                 continue
             sample = checker._check_analysis(item)
+            if not internal(sample) or not internal(item):
+                raise Unauthorized("External role")
             checker._check_field(item, "Result")
             if not item.getField("Result").checkPermission("set", item):
                 raise Unauthorized("Result field unavailable")
@@ -151,6 +160,8 @@ class WorksheetCSV(BrowserView):
         listing = getMultiAdapter((self.context, self.request),
                                   name=self.listing_name)
         listing._check_scientific_request()
+        if not internal(self.context):
+            raise Unauthorized("Internal staff only")
         action = self.request.form.get("csv_action")
         if action not in ("export", "import"):
             raise Unauthorized("Invalid CSV operation")
@@ -158,13 +169,24 @@ class WorksheetCSV(BrowserView):
         response.setHeader("Cache-Control", "no-store")
         checkpoint = transaction.savepoint(optimistic=True)
         try:
-            result = self._exchange(listing, action)
+            excel = self.request.form.get("format_bulk") == "xlsx"
+            if excel:
+                from .analysis_book import exchange_book
+                result = exchange_book(self, listing, action)
+            else:
+                result = self._exchange(listing, action)
+            if excel and action == "export":
+                response.setHeader("Content-Type",
+                                   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                response.setHeader("Content-Disposition",
+                                   'attachment; filename="Trimeta-analyses.xlsx"')
+                return result
             if action == "export":
                 response.setHeader("Content-Type", "text/csv; charset=utf-8")
                 response.setHeader("Content-Disposition",
                                    'attachment; filename="Trimeta-resultats.csv"')
                 return result
-            message = u"%d résultat(s) enregistré(s), sans soumission." % result
+            message = u"%d analyse(s) mise(s) à jour, sans soumission." % result
             level = "info"
         except Exception as exc:
             try:
@@ -174,7 +196,7 @@ class WorksheetCSV(BrowserView):
                 raise
             if not isinstance(exc, (ValueError, InvalidOperation)):
                 raise
-            message = u"CSV refusé. Aucune écriture. Réexportez le modèle à jour."
+            message = u"Fichier refusé. Aucune écriture. Réexportez le modèle à jour."
             if isinstance(exc, PreviewError):
                 if exc.reason == "no_editable_rows":
                     message = u"Aucune analyse numérique modifiable à votre nom."
@@ -205,6 +227,8 @@ class FieldCSV(LabCSV):
 class SampleControls(ExchangeControls):
     def render(self):
         manager = getSecurityManager()
+        if not internal(self.context):
+            return ""
         scopes = []
         for point, permission, title in (
                 ("lab", EditResults, u"Laboratoire / Lab"),

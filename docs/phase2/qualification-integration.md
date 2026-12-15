@@ -169,3 +169,26 @@ deux UID de recette, le refus sans modification après désélection d'une
 fiche, puis la relecture de la provenance après import complet.
 Les 635 tests unitaires ont réussi. Le routage utilise les cases uids:list
 de senaite.app.listing 2.6.0. Le clic dans le navigateur reste à qualifier.
+
+## 10. Colonnes d’analyse Excel
+
+Le [guide d’import des analyses](import-tableaux-analyses.md) décrit les
+modèles, les colonnes et les exclusions. Recette synthétique SENAITE 2.6.0
+du 15 décembre 2026, transactions annulées en fin de scénario.
+
+- d16-c08-native-ajax-verify.py valide la méthode autorisée, l’unité g/L,
+  le brouillon numérique 15,25, le rejet du changement de mot-clé et du rejeu.
+  Les essais des fiches et des résultats CSV passent dans la même exécution.
+- d16-c08-dynamic-repetitions.py refuse une modification directe de la
+  moyenne. Modifier R3 de 18 à 21 pour les mesures 12, 15, 18 recalcule 16.
+- d16-c08-analyst-endpoint.py rejette le faux contact, accepte le contact
+  éligible et conserve le compte de workflow. Une erreur injectée après
+  affectation et avant les mesures rétablit le contact et le registre.
+  L'exception volontaire du test d'affectation individuelle est journalisée.
+- Manifeste de 86 scripts vérifié. 635 tests unitaires réussis. Les huit
+  suites JavaScript passent sous Node 22 isolé, dont dix cas de routage.
+  Le Node 12 du serveur ne fournit pas Blob au test PDF existant.
+
+Restent à qualifier sur les rôles cibles le terrain, les options de texte
+et de choix, instruments, remarques, visibilité, incertitudes, volumes
+limites et l’aller-retour Excel depuis le navigateur. Aucun déploiement.

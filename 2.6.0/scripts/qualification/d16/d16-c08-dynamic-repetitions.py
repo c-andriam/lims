@@ -249,6 +249,39 @@ try:
 
     require(listing is not None, "Missing native listing")
 
+    from io import BytesIO
+    from plone.protect import createToken
+    from senaite.trimeta.samplefields.browser.sample_book import read_book, write_book
+
+    def exchange_columns(data=None):
+        request.set("REQUEST_METHOD", "POST")
+        request.form.update(format_bulk="xlsx", _authenticator=createToken(),
+                            csv_action="import" if data else "export")
+        if data:
+            request.form["worksheet_file"] = BytesIO(data)
+        endpoint = queryMultiAdapter((sample, request),
+                                     name="trimeta-" + analysis.getPointOfCapture() + "-csv")
+        return endpoint()
+
+    trial = transaction.savepoint(optimistic=True)
+    previous_form = request.form.copy()
+    try:
+        grid = read_book(exchange_columns())
+        index = grid[1].index
+        grid[2][index("Result")] = "99"
+        exchange_columns(write_book(grid, [[]]))
+        require(Decimal(str(analysis.getResult())) == Decimal("15"), "Calculated edit")
+        grid = read_book(exchange_columns())
+        grid[2][index("Mesure.R3")] = "21"
+        exchange_columns(write_book(grid, [[]]))
+        require(Decimal(str(analysis.getResult())) == Decimal("16"), "Excel mean")
+        print("[PASS] XLSX repetition recalculation and calculated result lock")
+    finally:
+        trial.rollback()
+        request.form.clear()
+        request.form.update(previous_form)
+        request.response.setStatus(200)
+
     uid = api.get_uid(analysis)
     before = read_ledger(sample)
 

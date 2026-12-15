@@ -1219,6 +1219,49 @@ try:
         finally:
             trial.rollback()
         require(capture() == baseline_csv, "Sample test isolation")
+        from senaite.trimeta.samplefields.browser.sample_book import read_book, write_book
+
+        def analyses_xlsx(data=None):
+            prepare_request({}, "POST", createToken())
+            request.form.update(format_bulk="xlsx", csv_action="import" if data else "export")
+            if data:
+                request.form["worksheet_file"] = io.BytesIO(data)
+            try:
+                return queryMultiAdapter((worksheet, request), name="trimeta-worksheet-csv")()
+            finally:
+                request.form.pop("format_bulk", None)
+
+        trial = transaction.savepoint(optimistic=True)
+        try:
+            sheet = read_book(analyses_xlsx())
+            index = sheet[1].index
+            entry = next(r for r in sheet[2:] if r[0] == uid_a)
+            meta = transaction.savepoint(optimistic=True)
+            try:
+                entry[index("Method")] = method_uid
+                entry[index("Unit")] = "g/L"
+                analyses_xlsx(write_book(sheet, [[], []]))
+                require(a.getRawMethod() == method_uid and a.getUnit() == "g/L",
+                        "Excel method or unit")
+                print("[PASS] XLSX allowed method and unit")
+            finally:
+                meta.rollback()
+            sheet = read_book(analyses_xlsx())
+            entry = next(r for r in sheet[2:] if r[0] == uid_a)
+            entry[index("Result")] = "15,25"
+            bad = deepcopy(sheet)
+            bad[-1][index("Analyse")] = "invalid"
+            analyses_xlsx(write_book(bad, [[], []]))
+            require(capture() == baseline_csv, "Changed analysis accepted")
+            book = write_book(sheet, [[], []])
+            analyses_xlsx(book)
+            require(Decimal(str(a.getResult())) == Decimal("15.25"), "Excel draft")
+            saved = capture()
+            analyses_xlsx(book)
+            require(capture() == saved, "Excel replay")
+            print("[PASS] XLSX worksheet draft, column protection and stale file")
+        finally:
+            trial.rollback()
         expected_b = read_ledger(sample_b)
         exported = exchange()
         rows = [list(row) for line, row in _rows(exported, ";")]

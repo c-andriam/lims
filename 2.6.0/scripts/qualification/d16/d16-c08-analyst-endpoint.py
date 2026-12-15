@@ -284,6 +284,58 @@ try:
 
     request.set("REQUEST_METHOD", "POST")
 
+    from io import BytesIO
+    from plone.protect import createToken
+    from senaite.trimeta.samplefields.browser.sample_book import read_book, write_book
+
+    def exchange_columns(data=None):
+        request.set("REQUEST_METHOD", "POST")
+        request.form.update(format_bulk="xlsx", _authenticator=createToken(),
+                            csv_action="import" if data else "export")
+        if data:
+            request.form["worksheet_file"] = BytesIO(data)
+        endpoint = queryMultiAdapter((sample, request),
+                                     name="trimeta-" + analysis.getPointOfCapture() + "-csv")
+        return endpoint()
+
+    trial = transaction.savepoint(optimistic=True)
+    previous_form = request.form.copy()
+    try:
+        grid = read_book(exchange_columns())
+        index = grid[1].index
+        grid[2][index("ContactUID")] = "0" * 32
+        exchange_columns(write_book(grid, [[]]))
+        require(not field.getRaw(analysis), "Invalid contact accepted")
+        grid[2][index("ContactUID")] = selected
+        grid[2][index("Mesure.R1")] = "12"
+        from senaite.trimeta.samplefields.worksheet import analysis_book
+        original_apply = analysis_book.apply_ajax_save_queue
+        observed = []
+
+        def stop_after_contact(listing, queue):
+            observed.append(field.getRaw(analysis))
+            raise ValueError("Simulated batch interruption")
+        try:
+            analysis_book.apply_ajax_save_queue = stop_after_contact
+            exchange_columns(write_book(grid, [[]]))
+        finally:
+            analysis_book.apply_ajax_save_queue = original_apply
+        require(observed == [selected] and not field.getRaw(analysis),
+                "Partial XLSX contact write")
+        require(read_ledger(sample) == baseline, "XLSX rollback changed ledger")
+        print("[PASS] XLSX contact rolled back on subsequent measurement failure")
+        grid = read_book(exchange_columns())
+        grid[2][index("ContactUID")] = selected
+        exchange_columns(write_book(grid, [[]]))
+        require(field.getRaw(analysis) == selected, "Valid contact rejected")
+        require(analysis.getAnalyst() == native_analyst, "Workflow user changed")
+        print("[PASS] XLSX contact validation and native analyst preserved")
+    finally:
+        trial.rollback()
+        request.form.clear()
+        request.form.update(previous_form)
+        request.response.setStatus(200)
+
     def assign(value, token):
         request.form.clear()
         request.form.update({
