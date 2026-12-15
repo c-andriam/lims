@@ -1003,6 +1003,102 @@ try:
         "Unit": unit,
     })
 
+    import io
+    from senaite.trimeta.samplefields.worksheet.csv_exchange import (
+        COLUMNS, render_csv,
+    )
+    from senaite.trimeta.samplefields.worksheet.csv_preview import _rows
+
+    def exchange(data=None, method="POST", csrf=True):
+        prepare_request({}, method, createToken() if csrf else None)
+        request.form["csv_action"] = "export" if data is None else "import"
+        if data is not None:
+            request.form["worksheet_file"] = io.BytesIO(data)
+        csv_view = queryMultiAdapter((worksheet, request), name="trimeta-worksheet-csv")
+        require(csv_view is not None, "Missing CSV view")
+        return csv_view()
+
+    csv_checkpoint = transaction.savepoint(optimistic=True)
+    old_form = dict(request.form)
+    try:
+        login(analyst, "Analyst")
+        from senaite.trimeta.samplefields.worksheet.csv_exchange import ExchangeControls
+        from Products.Five.browser import BrowserView
+        controls = ExchangeControls(worksheet, request, BrowserView(worksheet, request), None)
+        html = controls.render()
+        require("trimeta-worksheet-csv" in html and "_authenticator" in html,
+                "Missing CSV controls for analyst")
+        print("[PASS] Worksheet controls render with form authenticator")
+        baseline_csv = capture()
+        expected_b = read_ledger(sample_b)
+        exported = exchange()
+        rows = [list(row) for line, row in _rows(exported, ";")]
+        require(tuple(rows[0]) == COLUMNS and len(rows) == 3, "CSV structure")
+        exchange(exported)
+        require(capture() == baseline_csv, "Blank template changed results")
+        row = next(item for item in rows if item[7] == "A-" + uid_a)
+        row[6] = "12,50"
+        partial = render_csv(rows)
+        expect_denial(lambda: exchange(partial, csrf=False), baseline_csv)
+        expect_denial(lambda: exchange(partial, method="GET"), baseline_csv)
+        damaged = deepcopy(rows)
+        damaged[-1][4] = "changed unit"
+        exchange(render_csv(damaged))
+        require(capture() == baseline_csv, "Changed context accepted")
+        damaged = deepcopy(rows)
+        damaged[1][-1] = "T1-invalid"
+        exchange(render_csv(damaged))
+        require(capture() == baseline_csv, "Invalid template proof accepted")
+        print("[PASS] CSV blank, wrong unit, invalid template, method and CSRF")
+        exchange(partial)
+        require(Decimal(str(a.getResult())) == Decimal("12.5"), "Partial CSV failed")
+        require(api.get_workflow_status_of(a) == "assigned", "CSV submitted result")
+        require(read_ledger(sample_b) == expected_b, "Blank CSV row changed")
+        after_csv = capture()
+        row[6] = "98.1"
+        exchange(render_csv(rows))
+        require(capture() == after_csv, "Stale template accepted")
+        save({"Result": "13.75"})
+        require(Decimal(str(a.getResult())) == Decimal("13.75"),
+                "Manual editing after import failed")
+        print("[PASS] Partial CSV saved, replay refused and native edit allowed")
+        login(analyst, "Analyst")
+        refreshed = exchange()
+        before_blank = capture()
+        exchange(refreshed)
+        require(capture() == before_blank, "Blank import erased existing value")
+        complete = [list(r) for line, r in _rows(refreshed, ";")]
+        for item in complete[1:]:
+            item[6] = "14.5" if item[7] == "A-" + uid_a else "0"
+        from senaite.trimeta.samplefields.worksheet import csv_exchange
+        native_apply = csv_exchange.apply_ajax_save_queue
+
+        def simulated_failure(listing, queue):
+            native_apply(listing, queue)
+            require(Decimal(str(a.getResult())) == Decimal("14.5"),
+                    "Injected failure happened before the write")
+            raise ValueError("Synthetic post-write failure")
+
+        try:
+            csv_exchange.apply_ajax_save_queue = simulated_failure
+            exchange(render_csv(complete))
+        finally:
+            csv_exchange.apply_ajax_save_queue = native_apply
+        require(capture() == before_blank, "Failed CSV left partial changes")
+        print("[PASS] CSV post-write failure rolled back both samples")
+        exchange(render_csv(complete))
+        require(Decimal(str(a.getResult())) == Decimal("14.5")
+                and Decimal(str(b.getResult())) == Decimal("0"),
+                "Complete CSV failed")
+        require(all(api.get_workflow_status_of(item) == "assigned"
+                    for item in (a, b)), "CSV changed workflow")
+        print("[PASS] Existing measurement preserved, complete CSV and zero saved")
+    finally:
+        csv_checkpoint.rollback()
+        request.form.clear()
+        request.form.update(old_form)
+        setSecurityManager(admin_manager)
+
     print("===== NATIVE SUBMIT COMPATIBILITY =====")
 
     reference = capture_preview()
