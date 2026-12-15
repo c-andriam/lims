@@ -223,8 +223,11 @@ def export_samples(context, request, ids):
     return write_book(rows, editable)
 
 
-def import_samples(context, request, data):
+def import_samples(context, request, data, selected=None):
     incoming = read_book(data)
+    if selected is not None:
+        check([row[1] for row in incoming[2:]] == selected,
+              u'La sélection ne correspond pas au classeur.')
     samples, layouts, rows, editable, extra = snapshot(
         context, request, [r[0] for r in incoming[2:]])
     token = incoming[0][0]
@@ -278,27 +281,60 @@ def import_samples(context, request, data):
 
 
 class SampleExcel(BrowserView):
+    selected = None
+
+    def selection(self):
+        if not allowed(self.context):
+            raise Unauthorized('Sample access denied')
+        return self.context, [self.context.getId()] + to_text(
+            self.request.form.get('samples')).split()
+
     def __call__(self):
         request = self.request
-        if request.get('REQUEST_METHOD') != 'POST' or not allowed(self.context):
+        if request.get('REQUEST_METHOD') != 'POST':
             raise Unauthorized('POST and internal sample permission required')
         CheckAuthenticator(request)
         response = request.response
         response.setHeader('Cache-Control', 'private, no-store')
         form = request.form
+        target = self.context
         try:
+            target, ids = self.selection()
             if form.get('task') == 'export':
-                ids = [self.context.getId()] + to_text(form.get('samples')).split()
-                data = export_samples(self.context, request, ids)
+                data = export_samples(target, request, ids)
                 response.setHeader('Content-Type',
                                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
                 response.setHeader('Content-Disposition', 'attachment; filename="Trimeta.xlsx"')
                 return data
             upload = form.get('workbook')
             check(form.get('task') == 'import' and hasattr(upload, 'read'))
-            count = import_samples(self.context, request, upload.read(MAX_BYTES+1))
+            count = import_samples(target, request, upload.read(MAX_BYTES+1), self.selected)
             IStatusMessage(request).addStatusMessage(
                 u'%d fiche(s) mise(s) à jour.' % count, type='info')
         except Invalid as error:
             IStatusMessage(request).addStatusMessage(error.args[0], type='error')
-        return response.redirect(self.context.absolute_url(), status=303)
+        return response.redirect(target.absolute_url(), status=303)
+
+
+class SelectedSamplesExcel(SampleExcel):
+    """Current page selection only. Sorting makes a UI re-sort harmless."""
+
+    def selection(self):
+        raw = to_text(self.request.form.get('selection'))
+        check(len(raw) <= 33 * MAX_ROWS)
+        uids = sorted(raw.split())
+        check(0 < len(uids) <= MAX_ROWS and len(set(uids)) == len(uids),
+              u'Sélectionner 1 à 50 échantillons différents.')
+        items = []
+        for uid in uids:
+            check(re.match(r'^[a-fA-F0-9]{32}\Z', uid))
+            obj = api.get_object_by_uid(str(uid), None)
+            if (not IAnalysisRequest.providedBy(obj) or not allowed(obj)
+                    or obj.UID() != uid):
+                raise Unauthorized('Selection unavailable')
+            if items:
+                check(obj.getClient().UID() == items[0].getClient().UID(),
+                      u'Sélectionner un seul client.')
+            items.append(obj)
+        self.selected = uids
+        return items[0], [obj.getId() for obj in items]

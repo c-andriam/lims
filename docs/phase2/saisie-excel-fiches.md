@@ -84,3 +84,15 @@ avec la configuration finale, les restrictions des sélecteurs de références,
 les échantillons partitionnés et les changements d'état. Tester 50 lignes,
 les requêtes concurrentes, la perte réseau et l'historique après commit.
 La recette synthétique annule ses transactions et ne démontre pas ces points.
+
+## Depuis la liste des échantillons
+
+Cocher de 1 à 50 fiches visibles du même client. Ouvrir « Importer » et
+exporter le modèle Excel de la sélection. Pour importer, recocher exactement
+ces fiches sur la page visible. Le tri de la liste peut changer. L'ordre des
+lignes dans le fichier doit rester intact. Le serveur trie les UID du lot,
+réévalue les accès et vérifie la correspondance intégrale avec le modèle.
+Une fiche manquante, étrangère ou en double bloque la demande. Les éléments
+hors page ne sont pas inclus. Après import, la première fiche dans l'ordre
+des UID s'ouvre. La fiche individuelle garde son accès par identifiants.
+Le tableau de bord de consultation et les exports PDF n'offrent pas d'import.

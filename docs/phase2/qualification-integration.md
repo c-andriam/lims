@@ -161,3 +161,11 @@ autre fiche et la feuille, puis refus du rejeu. Le test de panne CSV
 confirme le retour arrière sur deux fiches. 635 tests unitaires et huit
 cas de routage JavaScript réussis. À vérifier sur navigateur avec les deux
 points de capture effectivement renseignés et les changements de page React.
+
+## 9. Liste des échantillons
+
+Le scénario XLSX de d16-c08-native-ajax-verify.py valide l'export depuis
+deux UID de recette, le refus sans modification après désélection d'une
+fiche, puis la relecture de la provenance après import complet.
+Les 635 tests unitaires ont réussi. Le routage utilise les cases uids:list
+de senaite.app.listing 2.6.0. Le clic dans le navigateur reste à qualifier.
