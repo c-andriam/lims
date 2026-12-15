@@ -32,6 +32,57 @@ from senaite.trimeta.samplefields.security.snapshot import (
 )
 
 
+
+from bika.lims import api
+
+from senaite.trimeta.samplefields.security.lineage import (
+    resolve_lineage,
+    lineage_fingerprint,
+)
+from senaite.trimeta.samplefields.security.snapshot import (
+    collect_analysis,
+)
+
+
+def has_replacement_lineage(analyses):
+
+    for item in analyses:
+        getter = getattr(item, "getRawRetest", None)
+
+        if (
+            item.isRetested()
+            or item.getRetestOf()
+            or (callable(getter) and getter())
+        ):
+            return True
+
+    return False
+
+
+def capture_replacement_history(analyses):
+
+    if not has_replacement_lineage(analyses):
+        return (), {}
+
+    active, historical, links = resolve_lineage(analyses)
+
+    evidence = {}
+
+    for item in historical:
+
+        state = api.get_workflow_status_of(item)
+
+        if state not in ("retracted", "verified"):
+            raise ValueError("Invalid historical analysis state")
+
+        evidence[object_uid(item)] = (
+            collect_analysis(item),
+            state,
+        )
+
+    return links, evidence
+
+
 def protected_scientific_snapshot(sample):
     """Read a qualified scientific graph with conflict protection."""
 
@@ -46,9 +97,6 @@ def protected_scientific_snapshot(sample):
 
         protect_read(analysis)
 
-        if analysis.isRetested() or analysis.getRetestOf():
-            raise ValueError("Analysis retests are not qualified")
-
         calculation = analysis.getCalculation()
 
         if calculation is not None:
@@ -57,7 +105,10 @@ def protected_scientific_snapshot(sample):
     return (
         object_uid(sample),
         tuple(object_uid(item) for item in analyses),
-        analysis_graph_fingerprint(analyses),
+
+        lineage_fingerprint(analyses)
+        if has_replacement_lineage(analyses)
+        else analysis_graph_fingerprint(analyses),
     )
 
 
@@ -170,6 +221,7 @@ def apply_scientific_mutations(samples, mutation):
     try:
         captured = []
         metadata_before = []
+        history_before = []
         seen = set()
 
         for sample in samples:
@@ -183,6 +235,13 @@ def apply_scientific_mutations(samples, mutation):
 
             seen.add(uid)
             captured.append(item)
+
+
+            history_before.append(
+                capture_replacement_history(
+                    resolve_sample_analyses(sample)
+                )
+            )
 
             metadata_before.append(
                 capture_metadata_state(
@@ -211,6 +270,18 @@ def apply_scientific_mutations(samples, mutation):
             prepare_revision(item)
             for item in captured
         ]
+
+
+        for previous, item in zip(history_before, captured):
+
+            current = capture_replacement_history(
+                resolve_sample_analyses(item[0])
+            )
+
+            if previous != current:
+                raise ValueError(
+                    "Historical scientific evidence changed"
+                )
 
         metadata_locks = [
             validate_metadata_transition(

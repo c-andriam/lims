@@ -35,6 +35,13 @@ from senaite.trimeta.samplefields.security.publication import (
     publication_approval_valid,
 )
 
+
+from senaite.trimeta.samplefields.security.lineage import (
+    resolve_lineage,
+    lineage_fingerprint,
+)
+
+
 logger = logging.getLogger(
     "senaite.trimeta.samplefields.security"
 )
@@ -123,17 +130,49 @@ def _resolve_context(manager, context, transition_id, action):
 
     facts["scope_allowed"] = True
 
+
+    has_lineage = any(
+        analysis.isRetested()
+        or analysis.getRetestOf()
+        or getattr(analysis, "getRawRetest", lambda: None)()
+        for analysis in analyses
+    )
+
+    active_analyses = analyses
+
+    if has_lineage:
+
+        active_analyses, historical, links = resolve_lineage(
+            analyses
+        )
+
+        historical_uids = set(
+            object_uid(item) for item in historical
+        )
+
+        for item in historical:
+
+            if api.get_workflow_status_of(item) not in (
+                "retracted", "verified"
+            ):
+                return denied_facts()
+
+        for item in active_analyses:
+
+            if any(
+                object_uid(dependency) in historical_uids
+                for dependency in item.getDependencies()
+            ):
+                return denied_facts()
+
     states = {}
 
-    for analysis in analyses:
+    for analysis in active_analyses:
 
         uid = object_uid(analysis)
         state = api.get_workflow_status_of(analysis)
 
         if state in ("cancelled", "retracted", "rejected"):
-            return denied_facts()
-
-        if analysis.isRetested() or analysis.getRetestOf():
             return denied_facts()
 
         states[uid] = state
@@ -149,8 +188,16 @@ def _resolve_context(manager, context, transition_id, action):
     if snapshot[0] != sample_uid:
         return denied_facts()
 
-    if snapshot[2] != analysis_graph_fingerprint(analyses):
+
+    fingerprint = (
+        lineage_fingerprint(analyses)
+        if has_lineage
+        else analysis_graph_fingerprint(analyses)
+    )
+
+    if snapshot[2] != fingerprint:
         return denied_facts()
+
 
     contributors = contributors_from_ledger(
         record, sample_uid
@@ -161,7 +208,7 @@ def _resolve_context(manager, context, transition_id, action):
 
     facts["contributors"] = contributors
 
-    requirements = required_verification_counts(analyses)
+    requirements = required_verification_counts(active_analyses)
 
     sample_state = api.get_workflow_status_of(sample)
 

@@ -184,6 +184,125 @@ class ScientificListingMixin(object):
             "redirects": {},
         }
 
+
+    def _scientific_replacement_response(self, payload):
+
+        import json
+
+        from Acquisition import aq_base
+        from AccessControl import Unauthorized, getSecurityManager
+        from ZPublisher.HTTPRequest import HTTPRequest
+        from bika.lims import api
+        from bika.lims.interfaces import IAnalysisRequest, IWorksheet
+
+        from senaite.core.permissions import (
+            ManageAnalysisRequests,
+            ViewResults,
+        )
+
+        from senaite.trimeta.samplefields.security.lifecycle import (
+            authenticated_actor,
+        )
+        from senaite.trimeta.samplefields.security.replacement import (
+            replace_analysis,
+        )
+        from senaite.trimeta.samplefields.security.resolver import (
+            protect_read,
+        )
+
+        if not isinstance(self.request, HTTPRequest):
+            raise Unauthorized("Scientific HTTP request required")
+
+        if self.scientific_readonly:
+            raise Unauthorized("Scientific listing is read-only")
+
+        manager = getSecurityManager()
+
+        authenticated_actor(manager, self.context)
+        protect_read(self.context)
+
+        if not manager.checkPermission("View", self.context):
+            raise Unauthorized("Scientific context access denied")
+
+        uids = payload.get("uids")
+        chained = payload.get("chained_uids")
+        action = payload.get("transition")
+
+        if not isinstance(uids, list) or len(uids) != 1:
+            raise ValueError("Replacement requires one analysis")
+
+        if not isinstance(chained, list):
+            raise ValueError("Invalid chained UIDs")
+
+        for uid in uids + chained:
+            if not isinstance(uid, basestring) or not api.is_uid(uid):
+                raise ValueError("Invalid scientific UID")
+
+        self._check_capture_scope({uids[0]: {}})
+
+        source = api.get_object_by_uid(uids[0])
+
+        if source is None or api.get_portal_type(source) != "Analysis":
+            raise Unauthorized("Unsupported replacement scope")
+
+        if IAnalysisRequest.providedBy(self.context):
+
+            permission = ManageAnalysisRequests
+
+            if aq_base(source.getRequest()) is not aq_base(self.context):
+                raise Unauthorized("Analysis outside sample context")
+
+        elif IWorksheet.providedBy(self.context):
+
+            permission = ViewResults
+            worksheet = source.getWorksheet()
+
+            if worksheet is None or (
+                aq_base(worksheet) is not aq_base(self.context)
+            ):
+                raise Unauthorized("Analysis outside worksheet context")
+
+        else:
+            raise Unauthorized("Unsupported replacement context")
+
+        if not manager.checkPermission(permission, self.context):
+            raise Unauthorized("Scientific listing access denied")
+
+        def invoke():
+
+            response = super(
+                ScientificListingMixin, self
+            ).ajax_do_action_for()
+
+            data = json.loads(response)
+
+            if not isinstance(data, dict):
+                raise ValueError("Invalid replacement response")
+
+            if data.get("errors") != {}:
+                raise ValueError("Native replacement returned errors")
+
+            replacement_uid = source.getRawRetest()
+
+            if not replacement_uid:
+                raise ValueError("Native replacement missing")
+
+            expected = set([uids[0], replacement_uid])
+
+            if set(data.get("uids", [])) != expected:
+                raise ValueError("Unexpected replacement response scope")
+
+            return response
+
+        response, snapshot = replace_analysis(
+            source,
+            action,
+            invoke,
+        )
+
+        return response
+
+
     def ajax_do_action_for(self):
 
         import transaction
@@ -207,6 +326,10 @@ class ScientificListingMixin(object):
 
         if not isinstance(payload, dict):
             raise ValueError("Invalid transition payload")
+
+
+        if payload.get("transition") in ("retract", "retest"):
+            return self._scientific_replacement_response(payload)
 
         if payload.get("transition") != "submit":
             return super(
