@@ -13,6 +13,12 @@ from senaite.trimeta.samplefields.qualitydata.presentation import (
 class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
     template = ViewPageTemplateFile("templates/sampleheader.pt")
 
+    def excel_token(self):
+        from plone.protect import createToken
+        from .sample_excel import allowed
+        if allowed(self.context):
+            return createToken()
+
     def final_approval_form(self):
         from .final_approval import approval_form
         return approval_form(self.context)

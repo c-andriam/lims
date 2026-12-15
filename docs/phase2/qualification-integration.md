@@ -117,3 +117,28 @@ La prévisualisation CSV sur cinq passages donne des médianes de 1,7,
 17,2 et 75,7 ms pour 100, 1 000 et 5 000 lignes fictives.
 Ces mesures excluent le navigateur, le catalogue, le disque et le réseau.
 Elles ne dimensionnent pas la production.
+
+## 7. Saisie Excel des fiches
+
+Voir [le guide et les limites](saisie-excel-fiches.md). Le 15 décembre 2026,
+d16-c08-native-ajax-verify.py a exécuté dans SENAITE 2.6.0 isolé les
+scénarios suivants, sur deux fiches fictives et avec annulation finale.
+
+- Rendu du formulaire, refus GET, export POST avec 93 champs en plus des
+  deux identifiants dans la configuration testée. Réimport inchangé sans
+  écriture, lecture seule du client et modification des remarques autorisée.
+- Refus du fichier illisible, d'une formule, d'un en-tête changé, de lignes
+  retirées ou dupliquées, d'une modification du client, du type, de l'UID
+  ou du signataire. Refus de la date invalide, de la précision excessive,
+  du mauvais type de contact, d'une conformité inconnue et du code dupliqué.
+- Panne simulée à l'ouverture du deuxième gestionnaire d'écriture.
+  Retour à l'état initial vérifié par comparaison des données et acceptation
+  du modèle précédent. Plone choisit une clé dans son trousseau, donc deux
+  jetons valides ne sont pas nécessairement identiques.
+- Import POST partiel. Relecture de 0012, case cochée, poids à 13.56,
+  remarques accentuées, date, NOK, préparateur et validateur technique.
+  Cellule jaune vide sans écrasement et rejet du modèle devenu obsolète.
+  La suite native se termine par la republication de recette et le refus
+  après modification des résultats. 635 tests unitaires réussis séparément.
+  Les essais Excel utilisent le compte de recette Manager et des classeurs
+  générés par Python. La qualification sur poste reste ouverte.

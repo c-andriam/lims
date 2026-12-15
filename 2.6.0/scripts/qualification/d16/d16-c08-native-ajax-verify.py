@@ -221,6 +221,141 @@ try:
     for sample in samples:
         receive_sample(sample)
 
+    def verify_excel():
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from plone.protect import createToken
+        from senaite.trimeta.samplefields.browser.sample_excel import (
+            export_samples, import_samples, Invalid, read_book, write_book)
+        from senaite.trimeta.samplefields.browser.sampleheader import (
+            TrimetaSampleHeaderViewlet)
+
+        first = samples[0]
+        ids = [s.getId() for s in samples]
+        endpoint = queryMultiAdapter((first, request), name="trimeta-sample-excel")
+        header = TrimetaSampleHeaderViewlet(first, request, endpoint, None)
+        require("trimeta-sample-excel" in header.render(), "Missing Excel form")
+        request.set("REQUEST_METHOD", "POST")
+        request.form.update(task="export", samples=ids[1], _authenticator=createToken())
+        request.set("REQUEST_METHOD", "GET")
+        try:
+            endpoint()
+        except Unauthorized:
+            pass
+        else:
+            raise AssertionError("GET accepted")
+        request.set("REQUEST_METHOD", "POST")
+        data = endpoint()
+        rows = read_book(data)
+        require(import_samples(first, request, data) == 0, "Not idempotent")
+        require(len(rows[0]) >= 95, "Incomplete sample template")
+        index = rows[0].index
+        excel = load_workbook(BytesIO(data))
+        ws = excel.active
+        require(ws.cell(3, index("Client")+1).protection.locked and
+                not ws.cell(3, index("NokRemarks")+1).protection.locked,
+                "Wrong Excel protection")
+
+        def reject(payload):
+            try:
+                import_samples(first, request, payload)
+            except Invalid:
+                return
+            raise AssertionError("Invalid Excel accepted")
+
+        ws.cell(4, index("NokRemarks")+1).value = "=1+1"
+        bad = BytesIO()
+        excel.save(bad)
+        reject(bad.getvalue())
+        reject(b"not a workbook")
+        rows[1][3] = "Bad header"
+        reject(write_book(rows, [[], []]))
+        rows = read_book(data)
+        rows[2][index("ClientSampleID")] = u"0012"
+        for name, value in (("Client", ""), ("SampleType", "changed"),
+                            ("UID", "wrong"), ("FinalValidator", "forbidden"),
+                            ("SolventConformity", "maybe"),
+                            ("TransmissionDate", "2026-02-30"),
+                            ("ReceptionWeight", "1,234"),
+                            ("TechnicalValidator", first.UID())):
+            old = rows[3][index(name)]
+            rows[3][index(name)] = value
+            reject(write_book(rows, [[], []]))
+            rows[3][index(name)] = old
+        reject(write_book(rows[:3], [[]]))
+        reject(write_book(rows[:3]+[rows[2]], [[], []]))
+        require(read_book(export_samples(first, request, ids))[1:] == read_book(data)[1:]
+                and import_samples(first, request, data) == 0,
+                "Rejected batch wrote data")
+        rows[2][index("SampleCode")] = "FICTIF-0001"
+        rows[3][index("SampleCode")] = "FICTIF-0001"
+        reject(write_book(rows, [[], []]))
+        rows[3][index("SampleCode")] = "FICTIF-0002"
+        print("[PASS] XLSX locks, formula, invalid cells and incomplete batch")
+
+        for name, value in (("Priority", "2"), ("DateSampled", "2026-12-14 14:30"),
+                            ("CCEmails", "example@example.invalid"),
+                            ("CodeArticle", "V-GNN"), ("Composite", "1"),
+                            ("PackagingCondition", "Sachet zip")):
+            rows[2][index(name)] = value
+        folder = site.unrestrictedTraverse("setup/labcontacts", None)
+        if folder is None:
+            folder = site.unrestrictedTraverse("bika_setup/bika_labcontacts")
+        actor = api.create(folder, "LabContact", title="Excel D16")
+        actor.reindexObject()
+        rows[3][index("TechnicalValidator")] = actor.UID()
+        rows[2][index("AnalysisPreparer")] = actor.UID()
+        rows[3][index("SolventConformity")] = "NOK"
+        rows[3][index("TransmissionDate")] = "2026-12-15"
+        rows[3][index("ReceptionWeight")] = "13,56"
+        rows[3][index("NokRemarks")] = u"Fictif \u00e9"
+        from senaite.trimeta.samplefields.browser import sample_excel
+        original = sample_excel.IDataManager
+        def fail_second(obj):
+            if obj.UID() == samples[1].UID():
+                raise RuntimeError("simulated interruption")
+            return original(obj)
+        try:
+            sample_excel.IDataManager = fail_second
+            try:
+                import_samples(first, request, write_book(rows, [[], []]))
+            except RuntimeError as exc:
+                require(str(exc) == "simulated interruption", "Unexpected fault")
+            else:
+                raise AssertionError("Missing interruption")
+        finally:
+            sample_excel.IDataManager = original
+        require(read_book(export_samples(first, request, ids))[1:] == read_book(data)[1:]
+                and import_samples(first, request, data) == 0,
+                "Incomplete XLSX rollback")
+        print("[PASS] XLSX second write interruption rolled back")
+        request.form.update(task="import", workbook=BytesIO(write_book(rows, [[], []])))
+        endpoint()
+        actual = read_book(export_samples(first, request, ids))
+        require(actual[2][index("ClientSampleID")] == "0012" and
+                actor.UID() in actual[3][index("TechnicalValidator")] and
+                actor.UID() in actual[2][index("AnalysisPreparer")] and
+                actual[2][index("Composite")] == "1" and
+                actual[3][index("SolventConformity")] == "NOK" and
+                actual[3][index("NokRemarks")] == u"Fictif \u00e9" and
+                actual[3][index("TransmissionDate")] == "2026-12-15" and
+                actual[3][index("ReceptionWeight")] == "13.56", "XLSX readback")
+        reject(data)
+        actual[3][index("NokRemarks")] = ""
+        require(import_samples(first, request, write_book(actual, [[], []])) == 0,
+                "Blank overwrote existing value")
+        print("[PASS] XLSX POST, partial two-sample import, NOK and stale model")
+
+    point = transaction.savepoint(optimistic=True)
+    old_form = request.form.copy()
+    try:
+        verify_excel()
+    finally:
+        point.rollback()
+        request.form.clear()
+        request.form.update(old_form)
+        request.response.setStatus(200)
+
     analyses = [
         resolve_sample_analyses(sample)[0]
         for sample in samples

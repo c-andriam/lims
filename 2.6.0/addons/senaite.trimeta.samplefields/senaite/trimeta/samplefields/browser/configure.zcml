@@ -6,6 +6,14 @@
 
   <browser:page
       for="bika.lims.interfaces.IAnalysisRequest"
+      name="trimeta-sample-excel"
+      class=".sample_excel.SampleExcel"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
+  <browser:page
+      for="bika.lims.interfaces.IAnalysisRequest"
       name="trimeta-final-approval"
       class=".final_approval.FinalApprovalView"
       permission="senaite.trimeta.ApproveFinal"

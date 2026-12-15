@@ -1,0 +1,131 @@
+# -*- coding: utf-8 -*-
+"""Bounded XLSX interchange. Import reads cell data only, never evaluates Excel."""
+from __future__ import unicode_literals
+import re
+from io import BytesIO
+from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
+
+from lxml import etree
+from openpyxl import Workbook
+from openpyxl.styles import PatternFill, Protection
+from openpyxl.utils import get_column_letter, column_index_from_string
+
+MAX_BYTES = 2 * 1024 * 1024
+MAX_ROWS = 50
+MAX_COLUMNS = 200
+NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+PARTS = frozenset(('[Content_Types].xml', '_rels/.rels', 'docProps/app.xml',
+                   'docProps/core.xml', 'xl/workbook.xml', 'xl/styles.xml',
+                   'xl/sharedStrings.xml', 'xl/theme/theme1.xml',
+                   'xl/_rels/workbook.xml.rels', 'xl/worksheets/sheet1.xml'))
+
+
+class Invalid(Exception):
+    pass
+
+
+def check(ok, error='Classeur invalide. Refaire un export.'):
+    if not ok:
+        raise Invalid(error)
+
+
+def write_book(rows, editable):
+    book = Workbook()
+    ws = book.active
+    ws.title = 'Trimeta'
+    ws.freeze_panes = 'C3'
+    ws.protection.sheet = True
+    for i, row in enumerate(rows, 1):
+        for j, value in enumerate(row, 1):
+            check(len(value) <= 8192, 'Valeur trop longue pour le modèle.')
+            cell = ws.cell(i, j, value)
+            cell.data_type = 's'
+            cell.number_format = '@'
+            unlocked = i > 2 and j in editable[i-3]
+            cell.protection = Protection(locked=not unlocked)
+            color = 'B8E0DA' if i <= 2 else ('FFF2C6' if unlocked else 'E2E8EF')
+            cell.fill = PatternFill('solid', fgColor=color)
+            if i == 2:
+                ws.column_dimensions[get_column_letter(j)].width = 32
+    buf = BytesIO()
+    book.save(buf)
+    data = buf.getvalue()
+    check(len(data) <= MAX_BYTES)
+    return data
+
+
+def parts(data):
+    check(0 < len(data) <= MAX_BYTES, 'Limite de 2 Mio.')
+    result = {}
+    budget = 8 * MAX_BYTES
+    with ZipFile(BytesIO(data)) as z:
+        for info in z.infolist():
+            name = info.filename
+            check(name in PARTS and name not in result and
+                  info.compress_type in (ZIP_STORED, ZIP_DEFLATED) and
+                  not info.flag_bits & 1 and info.file_size <= budget)
+            budget -= info.file_size
+            raw = z.read(info)
+            check(len(raw) == info.file_size and b'\0' not in raw and
+                  b'<!DOCTYPE' not in raw and b'<!ENTITY' not in raw)
+            root = etree.fromstring(raw, etree.XMLParser(
+                no_network=True, load_dtd=False, resolve_entities=False))
+            check(not root.getroottree().docinfo.doctype)
+            for el in root.iter():
+                check(el.get('TargetMode') is None and el.tag not in
+                      (NS+'f', NS+'definedName', NS+'mergeCell', NS+'hyperlink'),
+                      'Formules, liens et fusions interdits.')
+            result[name] = root
+    return result
+
+
+def plain(node):
+    if node is None:
+        return ''
+    check(all(ch.tag == NS+'t' for ch in node) and len(node) <= 1)
+    return node.findtext(NS+'t') or ''
+
+
+def read_book(data):
+    try:
+        files = parts(data)
+        sheets = files['xl/workbook.xml'].findall('.//'+NS+'sheet')
+        check(len(sheets) == 1 and sheets[0].get('name') == 'Trimeta')
+        strings = [plain(si) for si in files.get('xl/sharedStrings.xml', [])]
+        sheet = files['xl/worksheets/sheet1.xml']
+        grid = {}
+        width = height = total = 0
+        for row in sheet.find(NS+'sheetData'):
+            check(row.tag == NS+'row' and int(row.get('r')) == height+1)
+            height += 1
+            check(height <= MAX_ROWS+2)
+            for c in row:
+                addr = re.match(r'^([A-Z]{1,3})([1-9][0-9]{0,2})\Z', c.get('r'))
+                check(c.tag == NS+'c' and addr and int(addr.group(2)) == height)
+                j = column_index_from_string(addr.group(1))
+                check(j <= MAX_COLUMNS and (height, j) not in grid)
+                width = max(width, j)
+                kind = c.get('t', 'n')
+                check(len(c) <= 1)
+                if kind == 'inlineStr':
+                    check(not len(c) or c[0].tag == NS+'is')
+                    text = plain(c.find(NS+'is'))
+                elif kind == 's':
+                    index = int(c.findtext(NS+'v'))
+                    check(0 <= index < len(strings))
+                    text = strings[index]
+                else:
+                    check(kind == 'n' and len(c) == 0,
+                          'Conserver le format Texte du modèle.')
+                    text = ''
+                total += len(text)
+                check(len(text) <= 8192 and total <= MAX_BYTES)
+                grid[height, j] = text
+        check(height >= 3 and width >= 3 and
+              len(grid) == len(sheet.findall('.//'+NS+'c')))
+        return [[grid.get((i, j), '') for j in range(1, width+1)]
+                for i in range(1, height+1)]
+    except Invalid:
+        raise
+    except Exception:
+        raise Invalid('Format XLSX illisible ou non pris en charge.')

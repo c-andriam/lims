@@ -26,6 +26,21 @@
         — Vérifiez les contrôles qualité avant approbation.
         / Review quality checks before approval.
       </div>
+      <details class="mb-2" tal:define="token python:view.excel_token()"
+               tal:condition="token">
+        <summary>Saisie Excel par lot / Bulk entry</summary>
+        <form method="post" enctype="multipart/form-data"
+              tal:attributes="action string:${context/absolute_url}/@@trimeta-sample-excel">
+          <input type="hidden" name="_authenticator" tal:attributes="value token" />
+          <label for="trimeta-samples">Autres identifiants du même client, séparés par des espaces (49 max.)</label>
+          <textarea id="trimeta-samples" name="samples" rows="2" class="form-control"></textarea>
+          <button class="btn btn-secondary my-2" type="submit" name="task" value="export">Exporter / Export .xlsx</button>
+          <p>Fiche courante incluse. Modifier uniquement les cellules jaunes au format texte.
+             Une cellule jaune vide conserve la valeur. Toute erreur annule le lot.</p>
+          <input type="file" name="workbook" accept=".xlsx" aria-label="Classeur Excel" />
+          <button class="btn btn-primary" type="submit" name="task" value="import">Importer / Import</button>
+        </form>
+      </details>
       <tal:approval define="decision python:view.final_approval_form()"
                     condition="decision">
         <form method="post" tal:attributes="action decision/url">

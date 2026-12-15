@@ -38,6 +38,8 @@ setup(
     install_requires=[
         "setuptools",
         "senaite.core",
+        "openpyxl>=2.6.4",
+        "lxml",
         "archetypes.schemaextender",
         # Fournit les indexeurs nommes. Deja present dans tout site
         # Plone, mais declare ici car l'add-on ne peut pas s'en passer.
