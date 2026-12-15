@@ -47,4 +47,11 @@
       class=".csv_exchange.ExchangeControls"
       permission="senaite.core.permissions.ViewResults"
       layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
+  <browser:viewlet
+      for="bika.lims.interfaces.IWorksheet"
+      name="trimeta.worksheet.quality"
+      manager="plone.app.layout.viewlets.interfaces.IAboveContent"
+      class=".quality_view.WorksheetQuality"
+      permission="senaite.core.permissions.ViewResults"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
 </configure>

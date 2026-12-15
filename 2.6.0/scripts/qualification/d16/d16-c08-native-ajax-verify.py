@@ -1099,6 +1099,73 @@ try:
         request.form.update(old_form)
         setSecurityManager(admin_manager)
 
+    # Native quality controls are separate from client results.
+    qc_point = transaction.savepoint(optimistic=True)
+    try:
+        qc_before = capture()
+        source_slot = worksheet.get_slot_position_for(a)
+        duplicate = worksheet.add_duplicate_analysis(a, 3)
+        require(duplicate is not None and
+                api.get_uid(duplicate.getAnalysis()) == uid_a and
+                worksheet.get_slot_position_for(duplicate) != source_slot,
+                "Invalid duplicate source or position")
+        print("[PASS] Duplicate linked to original in separate slot")
+        supplier = api.create(site.setup.suppliers, "Supplier", Name="Synthetic QC supplier")
+        reference = api.create(
+            supplier, "ReferenceSample", title="Synthetic QC",
+            ExpiryDate=DateTime() + 30,
+            ReferenceResults=[dict(uid=api.get_uid(service), result="10",
+                                   min="9", max="11")])
+        require(reference.isValid(), "Invalid reference fixture")
+        control = worksheet.add_reference_analysis(reference, service, 4)
+        require(control is not None and
+                api.get_uid(control.getSample()) == api.get_uid(reference),
+                "Invalid reference association")
+        print("[PASS] Native synthetic reference attached")
+        login(analyst, "Analyst")
+        listing = resolve(worksheet, "analyses_classic_view")
+        from senaite.trimeta.samplefields.security.ajax import apply_ajax_save_queue
+        for quality in (duplicate, control):
+            try:
+                apply_ajax_save_queue(listing, {
+                    uid_a: {"Result": "19.75"},
+                    api.get_uid(quality): {"Result": "11"},
+                })
+            except (ValueError, Unauthorized):
+                pass
+            else:
+                raise RuntimeError("Routine and quality writes were mixed")
+            require(capture() == qc_before, "QC changed a routine analysis")
+            require(not quality.getResult(), "QC was modified")
+        print("[PASS] Both mixed QC batches refused atomically")
+        from senaite.trimeta.samplefields.worksheet.quality_view import (
+            WorksheetQuality, visible_checks)
+        from senaite.trimeta.samplefields.worksheet.quality import evaluate
+        setSecurityManager(admin_manager)
+        a.setResult("10")
+        a.setDuplicateVariation("5")
+        duplicate.setResult("10.5")
+        control.setResult("9")
+        require(evaluate(duplicate, a) == "ok" and evaluate(control, reference) == "ok",
+                "Inclusive native thresholds not respected")
+        duplicate.setResult("10.6")
+        control.setResult("12")
+        require(evaluate(duplicate, a) == "nok" and evaluate(control, reference) == "nok",
+                "Native tolerance violation missed")
+        login(analyst, "Analyst")
+        quality = WorksheetQuality(worksheet, request, BrowserView(worksheet, request), None)
+        require(quality.render().count("NOK") == 2, "Worksheet quality alerts missing")
+        login(users["Client"], "Client")
+        require(not visible_checks(worksheet, getSecurityManager()),
+                "External quality details exposed")
+        setSecurityManager(admin_manager)
+        reference.setReferenceResults([])
+        require(evaluate(control, reference) == "missing", "Missing limits not identified")
+        print("[PASS] QC native limits, alerts, external exclusion and missing limits")
+    finally:
+        setSecurityManager(admin_manager)
+        qc_point.rollback()
+
     print("===== NATIVE SUBMIT COMPATIBILITY =====")
 
     reference = capture_preview()

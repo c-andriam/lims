@@ -29,3 +29,27 @@ Chaque scénario annule sa transaction. Aucun envoi de rapport.
   autorisée sur la base initiale. Une analyse indépendante reste intacte.
 - Le remplacement direct d’une analyse participant à un calcul reste
   interdit. La réaffectation de ses dépendances n’est pas qualifiée.
+
+## 2. Contrôle qualité dans la feuille de travail
+
+La décision métier du 15 décembre 2026 retient les tolérances de SENAITE
+seules, le signalement des limites absentes et les NOK non bloquants.
+Le récapitulatif, en lecture seule au chargement, affiche la position,
+le mot-clé et l’état pour les contrôles accessibles aux utilisateurs internes
+habilités. Il ne change ni autorisation, ni seuil, ni valeur, ni workflow.
+
+Les duplicatas utilisent getResultsRange du duplicata et la variation
+de l’analyse initiale. SENAITE 2.6.0 déclare 0.00 par défaut sur le champ
+DuplicateVariation. Le bandeau précise qu’un zéro peut être cette valeur
+par défaut. Une variation absente n'est jamais remplacée par zéro par
+Trimeta. Pour les références, les bornes proviennent du service dans
+l’échantillon de référence. Absence de borne, inversion des limites,
+référence périmée, attente et résultat non comparable sont distingués.
+
+Cinq tests purs et le scénario natif d16-c08-native-ajax-verify.py passent.
+Avec une source à 10 et une variation à 5 %, 10,5 est inclus et 10,6 est NOK.
+Pour une référence de 9 à 11, 9 est inclus et 12 est NOK. La suppression
+des limites sur la seule fixture signale un seuil absent. Les deux alertes
+sont rendues pour l’analyste, aucune pour le client. Un lot mélangeant
+résultats de routine et contrôle est refusé sans écriture partielle.
+La saisie propre aux contrôles ne passe pas par le modèle CSV de routine.

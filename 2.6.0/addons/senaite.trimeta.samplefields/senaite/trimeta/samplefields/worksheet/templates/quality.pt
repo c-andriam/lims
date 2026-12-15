@@ -1,0 +1,12 @@
+<section class="mb-2">
+  <strong>Contrôles qualité / Quality checks</strong>
+  <ul>
+    <li tal:repeat="row view/rows">
+      <span tal:content="row/kind"></span>
+      · Position <span tal:content="row/slot"></span>
+      · <span tal:content="row/keyword"></span>
+      · <span tal:attributes="class python:'text-warning font-weight-bold' if row['status'] not in ('ok', 'pending') else ''"
+              tal:content="row/note"></span>
+    </li>
+  </ul>
+</section>
