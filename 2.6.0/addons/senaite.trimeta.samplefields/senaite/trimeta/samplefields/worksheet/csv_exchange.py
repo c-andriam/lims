@@ -15,7 +15,8 @@ from bika.lims import api
 from plone.app.layout.viewlets.common import ViewletBase
 from plone.protect import createToken
 from plone.protect.authenticator import AuthenticatorView
-from senaite.core.permissions import EditResults, ViewResults
+from senaite.core.permissions import EditFieldResults, EditResults, ViewResults
+from senaite.trimeta.samplefields.security.scientific_scope import resolve_sample_analyses
 from zope.component import getMultiAdapter
 
 from senaite.trimeta.samplefields.compat import to_text
@@ -61,6 +62,14 @@ class ExchangeControls(ViewletBase):
 
 class WorksheetCSV(BrowserView):
 
+    point = None
+    states = ("assigned",)
+    listing_name = "analyses_classic_view"
+    destination = "/manage_results"
+
+    def analyses(self):
+        return self.context.getAnalyses()
+
     def _projection(self):
         manager = getSecurityManager()
         actor = manager.getUser().getId()
@@ -68,9 +77,9 @@ class WorksheetCSV(BrowserView):
         protect_read(self.context)
         snapshots = {}
         rows = []
-        for item in self.context.getAnalyses():
+        for item in self.analyses():
             if (item.portal_type != "Analysis" or
-                    api.get_workflow_status_of(item) != "assigned" or
+                    api.get_workflow_status_of(item) not in self.states or
                     not manager.checkPermission("View", item) or
                     not manager.checkPermission(ViewResults, item) or
                     item.getAnalyst() != actor or
@@ -93,7 +102,9 @@ class WorksheetCSV(BrowserView):
         if not rows:
             raise PreviewError("no_editable_rows")
         rows.sort(key=lambda row: row[7])
-        payload = json.dumps([object_uid(self.context), snapshots, rows],
+        states = [(row[7], api.get_workflow_status_of(api.get_object_by_uid(str(row[7][2:]))))
+                  for row in rows]
+        payload = json.dumps([object_uid(self.context), self.point, states, snapshots, rows],
                              sort_keys=True, ensure_ascii=True)
         extra = "trimeta-worksheet-v1:" + hashlib.sha256(payload.encode("ascii")).hexdigest()
         return rows, extra
@@ -124,19 +135,21 @@ class WorksheetCSV(BrowserView):
         queue = {str(key[2:]): {"Result": str(value)} for key, value in batch}
         if not queue:
             return 0
+        previous = {uid: api.get_workflow_status_of(api.get_object_by_uid(uid))
+                    for uid in queue}
         listing._check_capture_scope(queue)
         apply_ajax_save_queue(listing, queue)
         for uid, fields in queue.items():
             analysis = api.get_object_by_uid(uid)
             stored = analysis.getField("Result").get(analysis)
-            if (api.get_workflow_status_of(analysis) != "assigned" or
+            if (api.get_workflow_status_of(analysis) != previous[uid] or
                     Decimal(to_text(stored).replace(",", ".")) != Decimal(fields["Result"])):
                 raise ValueError("Unexpected stored measurement")
         return len(queue)
 
     def __call__(self):
         listing = getMultiAdapter((self.context, self.request),
-                                  name="analyses_classic_view")
+                                  name=self.listing_name)
         listing._check_scientific_request()
         action = self.request.form.get("csv_action")
         if action not in ("export", "import"):
@@ -169,4 +182,33 @@ class WorksheetCSV(BrowserView):
                     message += u" Ligne %d." % exc.line
             level = "error"
         IStatusMessage(self.request).addStatusMessage(message, type=level)
-        return response.redirect(self.context.absolute_url() + "/manage_results", status=303)
+        return response.redirect(self.context.absolute_url() + self.destination, status=303)
+
+
+class LabCSV(WorksheetCSV):
+    point = "lab"
+    states = ("assigned", "unassigned")
+    listing_name = "table_lab_analyses"
+    destination = ""
+
+    def analyses(self):
+        return [a for a in resolve_sample_analyses(self.context)
+                if a.getPointOfCapture() == self.point]
+
+
+class FieldCSV(LabCSV):
+    point = "field"
+    states = ("assigned", "unassigned", "registered")
+    listing_name = "table_field_analyses"
+
+
+class SampleControls(ExchangeControls):
+    def render(self):
+        manager = getSecurityManager()
+        scopes = []
+        for point, permission, title in (
+                ("lab", EditResults, u"Laboratoire / Lab"),
+                ("field", EditFieldResults, u"Terrain / Field")):
+            if manager.checkPermission(permission, self.context):
+                scopes.append((point, title))
+        return self.index(scopes=scopes) if scopes else ""

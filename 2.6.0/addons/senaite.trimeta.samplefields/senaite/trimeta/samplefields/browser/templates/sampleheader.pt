@@ -26,7 +26,7 @@
         — Vérifiez les contrôles qualité avant approbation.
         / Review quality checks before approval.
       </div>
-      <details class="mb-2" tal:define="token python:view.excel_token()"
+      <details id="trimeta-import-samples" class="mb-2" tal:define="token python:view.excel_token()"
                tal:condition="token">
         <summary>Saisie Excel par lot / Bulk entry</summary>
         <form method="post" enctype="multipart/form-data"

@@ -1165,6 +1165,40 @@ try:
                 "Missing CSV controls for analyst")
         print("[PASS] Worksheet controls render with form authenticator")
         baseline_csv = capture()
+        from senaite.trimeta.samplefields.worksheet.csv_exchange import SampleControls
+        controls = SampleControls(sample_a, request, BrowserView(sample_a, request), None)
+        point_name = a.getPointOfCapture()
+        path = "trimeta-" + point_name + "-csv"
+        require(path in controls.render(), "No sample results import control")
+
+        def sample_exchange(obj, data=None, route=path):
+            prepare_request({}, "POST", createToken())
+            request.form["csv_action"] = "import" if data else "export"
+            if data:
+                request.form["worksheet_file"] = io.BytesIO(data)
+            return queryMultiAdapter((obj, request), name=route)()
+
+        trial = transaction.savepoint(optimistic=True)
+        try:
+            draft = sample_exchange(sample_a)
+            cells = [list(row) for line, row in _rows(draft, ";")]
+            require(len(cells) == 2 and cells[1][7] == "A-" + uid_a, "Sample scope")
+            cells[1][6] = "18,75"
+            payload = render_csv(cells)
+            sample_exchange(sample_b, payload)
+            sample_exchange(sample_a, payload, "trimeta-" + (
+                "lab" if point_name == "field" else "field") + "-csv")
+            exchange(payload)
+            require(capture() == baseline_csv, "Foreign scope accepted")
+            sample_exchange(sample_a, payload)
+            require(Decimal(str(a.getResult())) == Decimal("18.75"), "Sample draft")
+            saved = capture()
+            sample_exchange(sample_a, payload)
+            require(capture() == saved, "Sample replay")
+            print("[PASS] Sample import, wrong table, worksheet, foreign sample and replay")
+        finally:
+            trial.rollback()
+        require(capture() == baseline_csv, "Sample test isolation")
         expected_b = read_ledger(sample_b)
         exported = exchange()
         rows = [list(row) for line, row in _rows(exported, ";")]

@@ -142,3 +142,22 @@ scénarios suivants, sur deux fiches fictives et avec annulation finale.
   après modification des résultats. 635 tests unitaires réussis séparément.
   Les essais Excel utilisent le compte de recette Manager et des classeurs
   générés par Python. La qualification sur poste reste ouverte.
+
+## 8. Import au niveau des tableaux de résultats
+
+Les tableaux laboratoire et terrain utilisent chacun un modèle CSV distinct.
+La colonne Feuille représente l'identifiant de la fiche dans les deux
+tableaux d'un échantillon. Les vues classique et transposée d'une même
+feuille partagent un seul modèle. Utiliser « Importer » puis « Exporter le
+modèle ». Le CSV de consultation natif ne remplace pas le modèle authentifié.
+Seule la colonne Resultat est saisissable, uniquement pour les résultats
+numériques directs attribués à l'utilisateur. Les calculs, options, seuils
+de détection et contrôles qualité restent exclus. Les cellules vides ne
+remplacent aucune mesure. Aucun envoi en vérification.
+
+Rejeu synthétique d16-c08-native-ajax-verify.py sur le point de capture
+de la fixture. Import de 18,75, rejet sur l'autre point de capture, une
+autre fiche et la feuille, puis refus du rejeu. Le test de panne CSV
+confirme le retour arrière sur deux fiches. 635 tests unitaires et huit
+cas de routage JavaScript réussis. À vérifier sur navigateur avec les deux
+points de capture effectivement renseignés et les changements de page React.
