@@ -30,6 +30,20 @@ class TestQualityPresentation(unittest.TestCase):
         return [name for _sid, _title, names in result["quality_sections"]
                 for name in names]
 
+    def test_warning_reads_only_visible_quality_checks(self):
+        from senaite.trimeta.samplefields.qualitydata.presentation import (
+            visible_nonconformities)
+        values = {"HPLCBlankCheck": "NOK", "BalanceConformity": "OK",
+                  "SolventConformity": "NOK"}
+        sections = self.partition(list(values) + ["NokRemarks"])["quality_sections"]
+        self.assertEqual(visible_nonconformities(
+            sections, INSTRUMENT_CHECKS, values.__getitem__),
+            ("HPLCBlankCheck", "SolventConformity"))
+        values["SolventConformity"] = ""
+        values["HPLCBlankCheck"] = "OK"
+        self.assertEqual(visible_nonconformities(
+            sections, INSTRUMENT_CHECKS, values.__getitem__), ())
+
     def test_all_41_fields_once_in_schema_order(self):
         result = self.partition()
         self.assertEqual(len(self.names), 41)

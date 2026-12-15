@@ -144,3 +144,12 @@ Ces essais exercent les accesseurs des champs à la réception. Ils ne
 définissent pas le traitement scientifique d'un NOK, les dérogations,
 les droits d'édition ultérieurs ou le workflow des objets de référence
 et duplicatas. Les règles applicables restent à confirmer avec le laboratoire.
+
+## Décision métier sur les NOK
+
+Le 15 décembre 2026, le laboratoire a retenu une alerte sans modification
+des règles d'approbation. Le bandeau bilingue de la fiche récapitule
+uniquement les NOK visibles, au chargement de la fiche. Les champs masqués
+ne sont ni lus ni comptés. Le test de présentation vérifie les états
+OK, NOK et vide ainsi que les exclusions. Compilation du gabarit TAL
+réussie dans SENAITE 2.6.0. Rendu navigateur à vérifier.

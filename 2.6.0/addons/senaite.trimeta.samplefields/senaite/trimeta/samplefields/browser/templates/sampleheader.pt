@@ -20,6 +20,12 @@
   <div class="row">
     <div class="col-sm-12">
 
+      <div class="alert alert-warning" role="alert"
+           tal:condition="python:config.get('nok_count', 0)">
+        <strong>NOK (<span tal:content="config/nok_count">1</span>)</strong>
+        — Vérifiez les contrôles qualité avant approbation.
+        / Review quality checks before approval.
+      </div>
       <tal:approval define="decision python:view.final_approval_form()"
                     condition="decision">
         <form method="post" tal:attributes="action decision/url">

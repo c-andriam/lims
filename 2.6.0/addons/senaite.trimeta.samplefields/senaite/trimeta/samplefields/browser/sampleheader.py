@@ -6,7 +6,8 @@ from senaite.trimeta.samplefields.browser.sample_decimal import (
     SAMPLE_DECIMAL_FIELDS, display_decimal, normalize_sample_decimal)
 from senaite.core.browser.viewlets.sampleheader import SampleHeaderViewlet
 from senaite.trimeta.samplefields.qualitydata.extender import get_section_map, INSTRUMENT_CHECKS
-from senaite.trimeta.samplefields.qualitydata.presentation import partition_quality_fields, instrument_rows
+from senaite.trimeta.samplefields.qualitydata.presentation import (
+    partition_quality_fields, instrument_rows, visible_nonconformities)
 
 
 class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
@@ -64,4 +65,7 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
         checks = [(prefix, translate(label, context=self.request))
                   for prefix, label in INSTRUMENT_CHECKS]
         config["instrument_rows"] = instrument_rows(checks, names)
+        config["nok_count"] = len(visible_nonconformities(
+            config["quality_sections"], checks,
+            lambda name: fields[name].get(self.context)))
         return config
