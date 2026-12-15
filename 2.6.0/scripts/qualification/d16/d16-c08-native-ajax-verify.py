@@ -1145,7 +1145,25 @@ try:
 
     from senaite.trimeta.samplefields.browser.final_approval import approval_form
     from senaite.trimeta.samplefields.security.ledger import current_approval
+    publisher = create_user("Publisher")
     manager_user = create_user("LabManager")
+
+    def require_publication_denied(transition):
+        state = api.get_workflow_status_of(sample_a)
+        before = read_ledger(sample_a)
+        try:
+            site.portal_workflow.doActionFor(sample_a, transition)
+        except Unauthorized:
+            pass
+        else:
+            raise RuntimeError("Unexpected publication")
+        require(api.get_workflow_status_of(sample_a) == state
+                and read_ledger(sample_a) == before,
+                "Denied workflow changed the sample")
+
+    login(publisher, "Publisher")
+    require_publication_denied("publish")
+    print("[PASS] Native publication denied before final approval")
     login(verifier, "Verifier")
     require(approval_form(sample_a) is None, "Verifier can approve")
     login(manager_user, "LabManager")
@@ -1188,14 +1206,32 @@ try:
     require(api.get_workflow_status_of(sample_a) == "verified",
             "Approval published the sample")
     print("[PASS] Native final approval and denied requests")
-    setSecurityManager(admin_manager)
-    publisher = create_user("Publisher")
     login(publisher, "Publisher")
     from senaite.trimeta.samplefields.security.guards import WorkflowGuard
     from senaite.trimeta.samplefields.security.resolver import resolve_context
     require(WorkflowGuard(sample_a, resolve_context).guard("publish"),
             "Publisher cannot use the approved revision")
     print("[PASS] Publisher policy recognizes the exact approved revision")
+    for transition in ("publish", "republish"):
+        checkpoint = transaction.savepoint(optimistic=True)
+        try:
+            # Simulate scientific drift in the synthetic fixture only.
+            a.getField("Result").set(a, "99.7")
+            require(str(a.getResult()) != "12.5", "No scientific drift")
+            require_publication_denied(transition)
+        finally:
+            checkpoint.rollback()
+        require(str(a.getResult()) == "12.5", "Rollback failed")
+        require(WorkflowGuard(sample_a, resolve_context).guard(transition),
+                "Original approved revision no longer eligible")
+        site.portal_workflow.doActionFor(sample_a, transition)
+        require(api.get_workflow_status_of(sample_a) == "published",
+                "Unexpected publication state")
+        require(current_approval(sample_a) == evidence,
+                "Publication altered the decision")
+        require(read_ledger(sample_b) == foreign_before,
+                "Publication altered a different sample")
+        print("[PASS] Native " + transition + " and refusal after drift")
 
 
 finally:

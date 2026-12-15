@@ -80,3 +80,14 @@ conserve les deux preuves techniques et scientifiques. Elles cessent
 d'?tre courantes apr?s r?vision. Ces essais du registre emploient des
 identit?s simul?es. Ils ne d?montrent ni reprise apr?s panne ?lectrique
 ni comportement de deux navigateurs concurrents.
+
+## Transitions natives de publication
+
+Sur le site synth?tique sans r?seau, d16-c08-native-ajax-verify.py a
+confirm? le refus de publish avant approbation finale. Pour publish et
+republish, le changement temporaire du r?sultat de 12.5 ? 99.7 entra?ne
+un refus sans changement d'?tat ni du registre. Apr?s retour au point de
+sauvegarde, la version approuv?e passe les deux transitions natives.
+La d?cision et le registre du deuxi?me ?chantillon sont pr?serv?s.
+Transaction annul?e ? la fin du sc?nario. Ce contr?le du workflow ne
+certifie pas le contenu, la diffusion, ni la remise d'un PDF particulier.
