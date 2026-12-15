@@ -238,5 +238,35 @@ record=$(docker run --rm --network none --volumes-from "$TARGET:ro" --entrypoint
     "$IMAGE" /data/.trimeta-restore-in-progress)
 rescue="${record#*  }"
 RECOVER=yes CONFIRM=yes FILE="$BACKUP_DIR/$rescue" sh "$SOURCE/restore.sh"
+# Ne pas se limiter au code retour de restore.sh. Relire le contenu via ZODB.
+docker run --rm -i --network none --read-only --tmpfs /tmp \
+    --volumes-from "$TARGET:ro" \
+    --entrypoint /home/senaite/senaitelims/bin/zopepy "$IMAGE" /dev/stdin "$MODIFIED_HASH" <<'PYVERIFY'
+import hashlib
+import os
+import sys
+import transaction
+from ZODB import DB
+from ZODB.FileStorage import FileStorage
+
+path = "/data/filestorage/Data.fs"
+if os.path.lexists("/data/.trimeta-restore-in-progress"):
+    raise RuntimeError("Recovery marker remains")
+with open(path, "rb") as data:
+    if hashlib.sha256(data.read()).hexdigest() != sys.argv[1]:
+        raise RuntimeError("Wrong recovered database")
+db = DB(FileStorage(path, blob_dir="/data/blobstorage", read_only=True))
+conn = db.open()
+try:
+    if conn.root()["description"] != "modified":
+        raise RuntimeError("Wrong recovered record")
+    with conn.root()["attachment"].open("r") as blob:
+        if blob.read() != b"synthetic attachment":
+            raise RuntimeError("Wrong recovered attachment")
+finally:
+    transaction.abort()
+    conn.close()
+    db.close()
+PYVERIFY
 echo "Blob manquant refuse et sauvegarde de secours restauree : OK"
 echo "MP02-H04 - 5/5 tests principaux valides"

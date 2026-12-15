@@ -33,6 +33,7 @@ jobs:
           python3 scripts/test-storage-lock.py
           python3 scripts/test-backup-retention.py
           sh scripts/test-backup-robustness.sh
+          sh scripts/test-scheduled-backup.sh
           sh scripts/test-backup-remote-retry.sh
           sh scripts/test-bootstrap-guards.sh
           sh scripts/test-redeploy-protection.sh

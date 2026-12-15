@@ -96,3 +96,13 @@ saisie CSV, la conservation des anciens résultats, les deux types de
 remplacement et l’annulation du lot lors d’une erreur. Aucune réécriture
 des anciennes révisions. Ce journal ZODB ne constitue ni une signature
 cryptographique ni une preuve de remise du COA.
+
+## 5. MP02 sur la branche intégrée
+
+Rejeu isolé le 15 décembre 2026 des scripts test-scheduled-backup,
+test-backup, test-storage-lock, test-backup-retention, test-backup-robustness,
+test-backup-remote-retry et test-receiver-mixed réussi. test-restore-recovery
+réussit 5/5 scénarios principaux et refuse le blob manquant avec retour à
+la sauvegarde de secours. Voir qualification-mp02-2026-12-15.md.
+Aucune mise à niveau des scripts installés. Le cycle planifié réel,
+le site distant et la coupure physique restent hors de cette vérification.
