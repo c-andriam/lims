@@ -30,7 +30,8 @@ def format_measure(value, decimalmark="."):
                            original.adjusted() + 4)
             rounded = original.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         if prefix and rounded != original:
-            return text
+            # Localize the separator without rounding a detection limit.
+            return text.replace(".", ",") if decimalmark == "," else text.replace(",", ".")
         if not rounded:
             rounded = abs(rounded)
         result = (prefix or "") + format(rounded, "f")

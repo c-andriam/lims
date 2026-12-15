@@ -103,6 +103,20 @@ class TestToNumber(unittest.TestCase):
 
 class TestInRange(unittest.TestCase):
 
+    def test_close_decimals_do_not_cross_bounds(self):
+        self.assertFalse(in_range("1.00000000000000001", maximum="1"))
+        self.assertFalse(in_range("0,99999999999999999", minimum="1"))
+        self.assertTrue(in_range("1.00000000000000001",
+                                 minimum="1,00000000000000001"))
+        self.assertTrue(to_number("1e-400") > 0)
+
+    def test_malformed_bound_does_not_remove_filter(self):
+        for bad in ("NaN", "1_0", "1,000.0", "<5", "invalid", "Inf"):
+            self.assertFalse(in_range("1", minimum=bad))
+            self.assertFalse(in_range("1", minimum="0", maximum=bad))
+            self.assertEqual(sample_ids_in_range(None, "VAN", maximum=bad), [])
+        self.assertIsNone(sample_ids_in_range(None, "VAN", " ", None))
+
     def test_between_two_bounds(self):
         self.assertTrue(in_range("5", 1, 10))
         self.assertFalse(in_range("15", 1, 10))

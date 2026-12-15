@@ -50,11 +50,18 @@ ne le verrait.
 
 import logging
 import math
+import re
+import sys
+from decimal import Decimal, InvalidOperation
 
 from senaite.trimeta.samplefields.compat import string_types
 from senaite.trimeta.samplefields.compat import to_text
 
 logger = logging.getLogger("senaite.trimeta.samplefields")
+
+
+_NUMBER = re.compile(r"^[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]+)?$")
+_MAX_RESULT = Decimal.from_float(sys.float_info.max)
 
 
 def to_number(value):
@@ -67,13 +74,25 @@ def to_number(value):
     if value is None:
         return None
     text = to_text(value).strip().replace(",", ".")
-    if not text:
+    if not _NUMBER.match(text):
         return None
     try:
-        number = float(text)
-        return None if math.isnan(number) or math.isinf(number) else number
-    except (TypeError, ValueError, OverflowError):
+        # Keep the old upper limit without rounding the measured value.
+        number = Decimal(text)
+        if number.is_finite() and number.copy_abs() <= _MAX_RESULT:
+            return number
+    except (InvalidOperation, TypeError, ValueError, OverflowError):
+        pass
+    return None
+
+
+def _bounds(minimum, maximum):
+    """An empty pair disables filtering. None indicates invalid input."""
+    low, high = to_number(minimum), to_number(maximum)
+    if ((low is None and to_text(minimum).strip()) or
+            (high is None and to_text(maximum).strip())):
         return None
+    return low, high
 
 
 def in_range(value, minimum=None, maximum=None):
@@ -84,11 +103,14 @@ def in_range(value, minimum=None, maximum=None):
     (vide, texte, limite de detection) est hors intervalle des qu'une
     borne est posee.
     """
+    bounds = _bounds(minimum, maximum)
+    return bounds is not None and _matches(value, *bounds)
+
+
+def _matches(value, low, high):
     number = to_number(value)
     if number is None:
         return False
-    low = to_number(minimum)
-    high = to_number(maximum)
     if low is not None and number < low:
         return False
     if high is not None and number > high:
@@ -218,7 +240,10 @@ def sample_ids_in_range(catalog, keyword, minimum=None, maximum=None):
         (aucun filtrage a appliquer -- a distinguer d'une liste vide,
         qui signifie "aucun echantillon ne correspond").
     """
-    if to_number(minimum) is None and to_number(maximum) is None:
+    bounds = _bounds(minimum, maximum)
+    if bounds is None:
+        return []
+    if bounds == (None, None):
         return None
 
     keywords = [keyword] if isinstance(keyword, string_types) \
@@ -230,4 +255,4 @@ def sample_ids_in_range(catalog, keyword, minimum=None, maximum=None):
     grouped = group_by_sample(brains, keywords)
     return sorted(
         sample_id for sample_id, per_sample in grouped.items()
-        if in_range(pick_result(per_sample, keywords), minimum, maximum))
+        if _matches(pick_result(per_sample, keywords), *bounds))

@@ -22,6 +22,12 @@ class TestCoaPrecisionPure(unittest.TestCase):
                               ("0,001", "0,00"), ("-0,001", "0,00")):
             self.assertEqual(format_coa_number(raw, ","), expected)
 
+    def test_qualified_limits_keep_precision_in_both_languages(self):
+        self.assertEqual(format_coa_number("<0.005", ","), "<0,005")
+        self.assertEqual(format_coa_number(">0,005", "."), ">0.005")
+        self.assertEqual(format_coa_number("<= 0.0010", ","), "<= 0,0010")
+        self.assertEqual(format_coa_number(">=1,2e-5", "."), ">=1.2e-5")
+
     def test_decimal_point(self):
         self.assertEqual(format_coa_number("0.5"), "0.50")
 
