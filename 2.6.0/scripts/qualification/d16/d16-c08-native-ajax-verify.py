@@ -1143,6 +1143,60 @@ try:
     print("[PASS] Technical evidence matches verifier, analysis and revision")
     print("[PASS] Native AJAX verification qualified")
 
+    from senaite.trimeta.samplefields.browser.final_approval import approval_form
+    from senaite.trimeta.samplefields.security.ledger import current_approval
+    manager_user = create_user("LabManager")
+    login(verifier, "Verifier")
+    require(approval_form(sample_a) is None, "Verifier can approve")
+    login(manager_user, "LabManager")
+    decision = approval_form(sample_a)
+    require(decision, "Lab manager cannot approve")
+    view = queryMultiAdapter((sample_a, request), name="trimeta-final-approval")
+    require(view is not None, "Missing approval view")
+    for key in ("uid", "revision", "fingerprint"):
+        request.form[key] = decision[key]
+
+    def deny_approval():
+        try:
+            view()
+        except (Unauthorized, Forbidden):
+            return
+        raise RuntimeError("Unexpected approval")
+
+    login(verifier, "Verifier")
+    prepare_request({}, csrf=createToken())
+    deny_approval()
+    login(manager_user, "LabManager")
+    prepare_request({}, method="GET", csrf=createToken())
+    deny_approval()
+    prepare_request({})
+    deny_approval()
+    prepare_request({})
+    request.form["_authenticator"] = decision["token"]
+    request.form["revision"] = "0"
+    deny_approval()
+    request.form["revision"] = decision["revision"]
+    require(current_approval(sample_a) is None, "Invalid approval persisted")
+    view()
+    evidence = current_approval(sample_a)
+    require(evidence["actor_id"] == manager_user.getId()
+            and evidence["snapshot"] == ledger_before["snapshot"]
+            and evidence["technical_verifiers"] == (verifier.getId(),),
+            "Invalid approval evidence")
+    deny_approval()
+    require(current_approval(sample_a) == evidence, "Duplicate approval")
+    require(api.get_workflow_status_of(sample_a) == "verified",
+            "Approval published the sample")
+    print("[PASS] Native final approval and denied requests")
+    setSecurityManager(admin_manager)
+    publisher = create_user("Publisher")
+    login(publisher, "Publisher")
+    from senaite.trimeta.samplefields.security.guards import WorkflowGuard
+    from senaite.trimeta.samplefields.security.resolver import resolve_context
+    require(WorkflowGuard(sample_a, resolve_context).guard("publish"),
+            "Publisher cannot use the approved revision")
+    print("[PASS] Publisher policy recognizes the exact approved revision")
+
 
 finally:
 

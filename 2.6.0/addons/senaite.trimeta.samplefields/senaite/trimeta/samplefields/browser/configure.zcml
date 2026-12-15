@@ -4,6 +4,14 @@
     xmlns:browser="http://namespaces.zope.org/browser"
     i18n_domain="senaite.trimeta.samplefields">
 
+  <browser:page
+      for="bika.lims.interfaces.IAnalysisRequest"
+      name="trimeta-final-approval"
+      class=".final_approval.FinalApprovalView"
+      permission="senaite.trimeta.ApproveFinal"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
   <!-- Sert le dossier resources/ sous
        ++resource++senaite.trimeta.samplefields.static -->
   <browser:resourceDirectory

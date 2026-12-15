@@ -20,6 +20,19 @@
   <div class="row">
     <div class="col-sm-12">
 
+      <tal:approval define="decision python:view.final_approval_form()"
+                    condition="decision">
+        <form method="post" tal:attributes="action decision/url">
+          <input type="hidden" name="_authenticator" tal:attributes="value decision/token" />
+          <input type="hidden" name="uid" tal:attributes="value decision/uid" />
+          <input type="hidden" name="revision" tal:attributes="value decision/revision" />
+          <input type="hidden" name="fingerprint" tal:attributes="value decision/fingerprint" />
+          <button type="submit" class="btn btn-primary">
+            Approuver les r?sultats / Approve results
+            (v<span tal:content="decision/revision">1</span>)
+          </button>
+        </form>
+      </tal:approval>
       <!-- SAMPLE HEADER FORM -->
       <tal:comment condition="python:False">
         <!--

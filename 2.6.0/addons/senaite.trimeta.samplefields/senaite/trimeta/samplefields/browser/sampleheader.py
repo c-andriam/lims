@@ -12,6 +12,10 @@ from senaite.trimeta.samplefields.qualitydata.presentation import partition_qual
 class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
     template = ViewPageTemplateFile("templates/sampleheader.pt")
 
+    def final_approval_form(self):
+        from .final_approval import approval_form
+        return approval_form(self.context)
+
     def get_field_value(self, field, form):
         value = super(TrimetaSampleHeaderViewlet, self).get_field_value(field, form)
         return normalize_sample_decimal(field.getName(), value)

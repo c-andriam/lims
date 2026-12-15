@@ -44,3 +44,23 @@ pour le bon v?rificateur, la bonne analyse et la r?vision attendue. R?sultat,
 empreinte et second ?chantillon pr?serv?s. Transaction annul?e en fin de test.
 La persistance apr?s red?marrage, les v?rifications multiples et les conflits
 concurrents ne sont pas ?tablis par ce test.
+
+## Approbation finale explicite
+
+Le formulaire de l'en-t?te propose une d?cision sur la r?vision courante
+? l'utilisateur autoris?. Le serveur recalcule les droits et compare UID,
+r?vision et empreinte avant de consigner l'approbation. Aucune publication
+ni migration d'anciennes d?cisions ne d?coule de cette action.
+
+Le sc?nario d16-c08-native-ajax-verify.py ex?cute dans la m?me transaction
+synth?tique la soumission, la v?rification puis l'appel ? la vue Plone
+par un LabManager distinct. Refus v?rifi?s pour le v?rificateur, GET,
+absence de jeton, r?vision obsol?te et seconde approbation. Le formulaire
+accepte un jeton Plone valide. Le garde du Publisher reconna?t ensuite la
+r?vision approuv?e. ?tat final verified, sans envoi. Annulation en fin de test.
+
+Compilation TAL r?ussie dans le conteneur SENAITE. Les 616 tests purs et
+huit scripts JavaScript sous Node 22 sont pass?s. Restent ? v?rifier le
+rendu en navigateur, les transactions distinctes, les r?vocations, les
+r?visions avec remplacement et la cha?ne de diffusion de chaque PDF.
+Aucune d?cision sur le statut d'un rapport historique n'a ?t? cr??e.
