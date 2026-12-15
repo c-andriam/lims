@@ -1134,6 +1134,13 @@ try:
     print("[PASS] Scientific result preserved")
     print("[PASS] Scientific revision preserved")
     print("[PASS] Foreign sample preserved")
+    events = read_ledger(sample_a).get("technical_verifications", ())
+    require(len(events) == 1, "Expected exactly one verification")
+    require(events[0]["actor_id"] == verifier.getId()
+            and events[0]["analysis_uid"] == uid_a
+            and events[0]["snapshot"] == ledger_before["snapshot"],
+            "Incorrect verification evidence")
+    print("[PASS] Technical evidence matches verifier, analysis and revision")
     print("[PASS] Native AJAX verification qualified")
 
 

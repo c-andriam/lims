@@ -48,4 +48,10 @@
       provides="bika.lims.interfaces.IWorkflowActionAdapter"
       permission="zope.Public" />
 
+  <subscriber
+      for="bika.lims.interfaces.IAnalysis Products.DCWorkflow.interfaces.IBeforeTransitionEvent"
+      handler=".events.before_verification" />
+  <subscriber
+      for="bika.lims.interfaces.IAnalysis Products.DCWorkflow.interfaces.IAfterTransitionEvent"
+      handler=".events.after_verification" />
 </configure>

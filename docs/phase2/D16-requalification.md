@@ -30,3 +30,17 @@ le diff. Cette v?rification de coh?rence exige une r?f?rence Git fiable.
 - 2e0c0d2, D16, 616 tests purs r?ussis sur les sources pr?serv?es.
 - Le parcours natif, la validation ind?pendante des r?les, les PDF, la
   restauration et le d?ploiement restent ? qualifier s?par?ment.
+
+## V?rification technique native
+
+Sur senaite-d16-qualification sans r?seau, bin/instance run avec le paquet
+Trimeta dans PYTHONPATH, d16-c08-native-ajax-verify.py reproduisait un ?tat
+verified sans ?v?nement scientifique. Les abonn?s DCWorkflow contr?lent
+d?sormais l'autorisation avant la transition et ?crivent la d?cision apr?s
+succ?s. Une erreur d'?criture interdit la validation de la transaction.
+
+Le sc?nario synth?tique sur feuille de travail a produit un seul ?v?nement
+pour le bon v?rificateur, la bonne analyse et la r?vision attendue. R?sultat,
+empreinte et second ?chantillon pr?serv?s. Transaction annul?e en fin de test.
+La persistance apr?s red?marrage, les v?rifications multiples et les conflits
+concurrents ne sont pas ?tablis par ce test.

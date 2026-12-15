@@ -89,3 +89,56 @@ def before_sample_publication(sample, event):
 def before_publication_action(event):
     if getattr(event.object, "portal_type", None) == "AnalysisRequest":
         guard_site_publication(event.object, event.action)
+
+
+def _technical_action(analysis, event):
+    if analysis.portal_type != "Analysis" or event.transition is None:
+        return False
+    if event.transition.id not in ("verify", "multi_verify"):
+        return False
+    return getSiteManager(analysis).queryUtility(
+        ILocalBrowserLayerType, name="senaite.trimeta.samplefields"
+    ) is not None
+
+
+def before_verification(analysis, event):
+    """Authorize the actual workflow transition on a Trimeta site."""
+    from .ledger import read_ledger
+    from .policy import authorize
+    from .snapshot import object_uid
+
+    if not _technical_action(analysis, event):
+        return
+    facts = resolve_context(analysis, event.transition.id, "technical_verify")
+    if not authorize(action="technical_verify", **facts):
+        raise Unauthorized("Independent technical verification required")
+    # DCWorkflow passes the same kwargs to both events. Always overwrite
+    # any supplied value. Never record a decision before native success.
+    event.kwargs["_trimeta_verification"] = (
+        object_uid(analysis), facts["actor_id"],
+        read_ledger(analysis.getRequest())["snapshot"],
+    )
+
+
+def after_verification(analysis, event):
+    """Keep workflow and evidence atomic even if a caller catches an error."""
+    import transaction
+    from AccessControl import getSecurityManager
+    from bika.lims import api
+    from .ledger import record_technical_verification
+    from .snapshot import object_uid
+
+    if not _technical_action(analysis, event):
+        return
+    try:
+        uid, actor, snapshot = event.kwargs.pop("_trimeta_verification")
+        expected = {"verify": "verified", "multi_verify": "to_be_verified"}
+        if (object_uid(analysis) != uid or
+                getSecurityManager().getUser().getId() != actor or
+                api.get_workflow_status_of(analysis) != expected[event.transition.id]):
+            raise Unauthorized("Unexpected technical transition")
+        record_technical_verification(
+            analysis.getRequest(), snapshot, uid, actor)
+    except Exception:
+        transaction.doom()
+        raise
