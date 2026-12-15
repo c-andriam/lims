@@ -8,6 +8,7 @@ from bika.lims import api
 from senaite.impress.publishview import PublishView
 from senaite.impress.storage import PdfReportStorageAdapter
 
+from senaite.trimeta.samplefields.coa.pdf import get_pdf
 from senaite.trimeta.samplefields.security.events import enforce_transition
 from senaite.trimeta.samplefields.security.ledger import read_ledger
 
@@ -42,6 +43,8 @@ class FinalReportStorage(PdfReportStorageAdapter):
                 raise Unauthorized("Unexpected report scope")
             wrapper = wrappers[0]
             binary = wrapper.pdf
+            if not binary:
+                raise Unauthorized("Empty final report")
             report = api.create(sample, "ARReport", AnalysisRequest=uid,
                                 ContainedAnalysisRequests=[uid], Pdf=binary,
                                 Html=wrapper.html, Metadata=wrapper.get_metadata(
@@ -58,7 +61,7 @@ def require_current_attachment(report):
     proof = getattr(aq_base(report), "_trimeta_final_evidence", None)
     if (not proof or tuple(report.getContainedAnalysisRequests()) != (sample,)):
         raise Unauthorized("Reissue the approved report before sending")
-    data = report.getPdf().data
-    if proof != (snapshot, hashlib.sha256(data).hexdigest()):
+    pdf = get_pdf(report)
+    if pdf is None or proof != (snapshot, hashlib.sha256(pdf.data).hexdigest()):
         raise Unauthorized("Report content or scientific revision changed")
     return (api.get_uid(report), api.get_uid(sample.getClient()), proof)

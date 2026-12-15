@@ -171,6 +171,65 @@ class TestCoaDelivery(unittest.TestCase):
             storage.require_current_attachment(self.one)
         self.assert_pdfs_unchanged()
 
+    def test_empty_pdf_cannot_be_sent_even_with_matching_digest(self):
+        import hashlib
+        from AccessControl import Unauthorized
+        from senaite.trimeta.samplefields.coa import storage
+        sample = self.two
+        sample.getClient = lambda: sample
+        self.one.getAnalysisRequest = lambda: sample
+        self.one.getContainedAnalysisRequests = lambda: [sample]
+        snapshot = (sample.uid, 1, "a" * 64)
+        self.patch(storage, "require_publishable", lambda unused: snapshot)
+        self.one.pdf = Pdf(b"", "empty.pdf")
+        self.one._trimeta_final_evidence = (snapshot, hashlib.sha256(b"").hexdigest())
+        with self.assertRaises(Unauthorized):
+            storage.require_current_attachment(self.one)
+        self.assert_pdfs_unchanged()
+
+    def test_external_read_requires_exact_published_pdf_and_client(self):
+        import hashlib
+        import AccessControl
+        from AccessControl import Unauthorized
+        from bika.lims import api
+
+        class ClientUser(object):
+            def getUser(self):
+                return self
+
+            def getRolesInContext(self, obj):
+                return ("Client",)
+
+            def checkPermission(self, name, obj):
+                return name == "View"
+
+        self.patch(AccessControl, "getSecurityManager", ClientUser)
+        client = Report("client", "", None)
+        sample = Report("sample", "", None)
+        sample.getClient = lambda: client
+        self.patch(api, "get_current_client", lambda: client)
+        report = self.one
+        report.getAnalysisRequest = lambda: sample
+        report.getContainedAnalysisRequests = lambda: [sample]
+        read = download.readable_report_pdf
+        with self.assertRaises(Unauthorized):
+            read(report)
+        proof = ((sample.uid, 1, "a" * 64),
+                 hashlib.sha256(report.pdf.data).hexdigest())
+        report._trimeta_final_evidence = proof
+        with self.assertRaises(Unauthorized):
+            read(report)
+        report._trimeta_published_evidence = (report.uid, client.uid, proof)
+        self.assertIs(read(report), report.pdf)
+        report.pdf = self.two.pdf
+        with self.assertRaises(Unauthorized):
+            read(report)
+        report.pdf = self.root["one"]
+        self.patch(api, "get_current_client", lambda: self.two)
+        with self.assertRaises(Unauthorized):
+            read(report)
+        self.assert_pdfs_unchanged()
+
     def test_single_download_preserves_bytes_and_quotes_name(self):
         download.TrimetaDownloadView(self.one, self.request)()
         self.assertEqual(self.request.response.body, self.one.pdf.data)

@@ -91,3 +91,18 @@ sauvegarde, la version approuv?e passe les deux transitions natives.
 La d?cision et le registre du deuxi?me ?chantillon sont pr?serv?s.
 Transaction annul?e ? la fin du sc?nario. Ce contr?le du workflow ne
 certifie pas le contenu, la diffusion, ni la remise d'un PDF particulier.
+
+## Preuves par PDF et contenu vide
+
+La suite test_coa_delivery ex?cut?e avec l'interpr?teur SENAITE sur des
+objets synth?tiques et une ZODB en m?moire passe de 11 ? 13 tests.
+Avant correction, require_current_attachment acceptait un fichier de z?ro
+octet avec une empreinte correspondante. Le test ?chouait sur l'absence
+de refus. Le stockage et le contr?le avant envoi refusent d?sormais un
+PDF vide. Le contr?le de lecture externe refuse les rapports sans preuve
+de publication, les octets substitu?s et le client diff?rent. La version
+publi?e correspondante reste lisible. R?sultat final 13/13.
+
+Les r?les et permissions de lecture sont simul?s dans cette suite. Aucun
+message SMTP envoy?. Pas de validation structurelle du PDF, de test
+navigateur ni de preuve de remise ? un destinataire dans ce lot.
