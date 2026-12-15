@@ -594,6 +594,27 @@ try:
 
     print("===== DEPENDENCY VALIDATION AND ROLLBACK =====")
 
+    # Unsaved changes must pass through the native recalculation path.
+    original_form = adapter.get_form_value
+    for target in (a, d):
+        def modified_result(field, uid, default=None):
+            if field == "Result" and uid == object_uid(target):
+                return "999"
+            return default
+        adapter.get_form_value = modified_result
+        try:
+            try:
+                adapter._submit([target])
+            except Unauthorized as exc:
+                require(str(exc) == "Save and recalculate before submitting",
+                        "Unexpected result change refusal")
+            else:
+                raise RuntimeError("Unsaved graph change accepted")
+        finally:
+            adapter.get_form_value = original_form
+        require(capture() == before, "Rejected change altered calculation")
+    print("[PASS] Unsaved input and calculated result changes refused")
+
     original = adapter._plan_metadata
 
     checked = set()

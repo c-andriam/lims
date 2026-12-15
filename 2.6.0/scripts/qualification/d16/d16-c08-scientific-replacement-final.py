@@ -1167,7 +1167,10 @@ try:
 
     print("[PASS] Unauthorized operations preserved evidence")
 
-    for action in ("retract", "retest"):
+    for action, next_action in (
+        ("retract", "retract"), ("retest", "retest"),
+        ("retract", "retest"), ("retest", "retract"),
+    ):
 
         print("===== NATIVE AJAX {} =====".format(action.upper()))
 
@@ -1573,47 +1576,71 @@ try:
                     resolve_sample_analyses(sample_a)
                 )
 
+                if next_action != action:
+                    try:
+                        native_transition(next_action, labmanager, "LabManager",
+                                          uid=retest_uid)
+                    except Unauthorized as exc:
+                        require(str(exc) == "Mixed replacement chain not qualified",
+                                "Unexpected mixed chain refusal")
+                    else:
+                        raise RuntimeError("Mixed replacement accepted")
+                    require(read_ledger(sample_a) == before_retry and
+                            lineage_fingerprint(resolve_sample_analyses(sample_a)) == scope_before
+                            and api.get_workflow_status_of(replacement) == "to_be_verified"
+                            and read_ledger(sample_b) == foreign_before,
+                            "Mixed replacement changed scientific data")
+                    print("[PASS] Mixed chain refused before mutation: " + action)
+                    continue
+
                 try:
-                    native_transition(
-                        action,
-                        labmanager,
-                        "LabManager",
-                        uid=retest_uid,
-                    )
-
-                except Unauthorized as exc:
-
-                    require(
-                        str(exc) == "Successive replacements not qualified",
-                        "Unexpected successive replacement rejection",
-                    )
-
-                    print("[PASS] Unqualified successive replacement refused")
-
+                    native_transition(next_action, labmanager, "LabManager",
+                                      fail_after=True, uid=retest_uid)
+                except RuntimeError as exc:
+                    require(str(exc) == "Injected replacement failure",
+                            "Unexpected successive replacement error")
                 else:
-                    raise RuntimeError(
-                        "Unqualified successive replacement accepted"
-                    )
-
-                require(
-                    read_ledger(sample_a) == before_retry,
-                    "Successive replacement modified ledger",
-                )
-
-                require(
-                    lineage_fingerprint(
-                        resolve_sample_analyses(sample_a)
-                    ) == scope_before,
-                    "Successive replacement modified fingerprint",
-                )
-
-                require(
-                    api.get_workflow_status_of(replacement)
-                    == "to_be_verified",
-                    "Successive replacement modified workflow",
-                )
-
-                print("[PASS] Successive replacement preserved evidence")
+                    raise RuntimeError("Injected failure accepted")
+                require(read_ledger(sample_a) == before_retry and
+                        lineage_fingerprint(resolve_sample_analyses(sample_a)) == scope_before,
+                        "Second replacement rollback failed")
+                slot = worksheet.get_slot_position_for(replacement)
+                require(slot, "First replacement missing from worksheet")
+                first = replacement
+                first_uid = retest_uid
+                native_transition(next_action, labmanager, "LabManager", uid=first_uid)
+                retest_uid = first.getRawRetest()
+                replacement = api.get_object_by_uid(retest_uid)
+                require(worksheet.get_slot_position_for(replacement) == slot,
+                        "Replacement slot changed")
+                # A new page request must resolve the current slot independently
+                # of the earlier AJAX calls in this synthetic request.
+                fresh = request.clone()
+                try:
+                    alsoProvides(fresh, ISenaiteTrimetaLayer)
+                    listing = queryMultiAdapter((worksheet, fresh),
+                                                name="analyses_classic_view")
+                    require(listing.get_item_slot(retest_uid) == slot,
+                            "Fresh listing cannot display replacement")
+                finally:
+                    fresh.close()
+                    setSite(site)
+                    setRequest(request)
+                    setSecurityManager(admin_manager)
+                active, history, links = resolve_lineage(resolve_sample_analyses(sample_a))
+                require(set(links) == {(uid_a, first_uid), (first_uid, retest_uid)}
+                        and len(history) == 2 and len(active) == 1,
+                        "Second replacement damaged lineage")
+                require(read_ledger(sample_a)["snapshot"][1] ==
+                        before_retry["snapshot"][1] + 1, "Missing replacement revision")
+                save_as(analyst, "Analyst", {retest_uid: {"Result": "14.5"}})
+                updated = read_ledger(sample_a)
+                require(set(get_metadata_locks(updated)) == {uid_a, first_uid, retest_uid},
+                        "Incomplete historical metadata locks")
+                require([str(item.getResult()) for item in (a, first, replacement)]
+                        == ["12.5", "13.5", "14.5"], "Result history changed")
+                native_transition("submit", analyst, "Analyst", uid=retest_uid)
+                print("[PASS] Successive replacement, rollback and historical locks")
                 from senaite.trimeta.samplefields.browser.final_approval import approval_form
                 from senaite.trimeta.samplefields.security.guards import WorkflowGuard
                 from senaite.trimeta.samplefields.security.ledger import current_approval
@@ -1645,7 +1672,7 @@ try:
                 require(guard.guard("publish"), "Approved replacement not recognized")
                 require(read_ledger(sample_b) == foreign_before,
                         "Verification changed another sample")
-                for target in (a, replacement):
+                for target in (a, first, replacement):
                     drift = transaction.savepoint(optimistic=True)
                     try:
                         target.getField("Result").set(target, "99.7")
@@ -1653,7 +1680,7 @@ try:
                     finally:
                         drift.rollback()
                 require(guard.guard("publish"), "Rollback lost approved lineage")
-                print("[PASS] Independent verification and approval for " + action)
+                print("[PASS] Independent verification and approval for " + action + " / " + next_action)
 
 
                 login(analyst, "Analyst")

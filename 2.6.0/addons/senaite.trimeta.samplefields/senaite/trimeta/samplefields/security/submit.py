@@ -474,6 +474,9 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
             if value == current:
                 continue
 
+            if name == "Result" and (
+                    analysis.getCalculation() is not None or analysis.getDependents()):
+                raise Unauthorized("Save and recalculate before submitting")
             self._check_field(analysis, name)
 
             operations.append((setter, value))
@@ -483,6 +486,8 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
             value = interims[uid]
 
             if value != analysis.getInterimFields():
+                if analysis.getCalculation() is not None or analysis.getDependents():
+                    raise Unauthorized("Save calculation inputs before submitting")
 
                 self._check_field(analysis, "InterimFields")
 
@@ -644,6 +649,17 @@ class TrimetaSubmitAdapter(WorkflowActionSubmitAdapter):
 
                 for setter, value in operations:
                     setter(value)
+
+            # Submission must not replace a calculated value or promote
+            # an incomplete graph. Use the same checks as the save queue.
+            from senaite.trimeta.samplefields.security.ajax import (
+                missing_calculation_inputs, validate_calculated_result,
+            )
+            for item in affected:
+                if item.getCalculation() is not None:
+                    if missing_calculation_inputs(item):
+                        raise ValueError("Incomplete scientific calculation")
+                    validate_calculated_result(item)
 
             # Persist scientific revisions before native transitions.
             result, snapshots = apply_scientific_mutations(

@@ -72,8 +72,26 @@ def replace_analysis(source, action, mutation):
         analyses = resolve_sample_analyses(sample)
         active, historical, links = resolve_lineage(analyses)
 
+        if uid not in {object_uid(item) for item in active}:
+            raise Unauthorized("Only an active analysis may be replaced")
+        for item in historical:
+            if api.get_workflow_status_of(item) not in ("retracted", "verified"):
+                raise Unauthorized("Unexpected historical state")
+
+        # Mixed retract/retest chains do not consistently promote the
+        # sample in SENAITE 2.6.0. Limit extension to one proven chain.
         if links:
-            raise Unauthorized("Successive replacements not qualified")
+            parents = dict((child, parent) for parent, child in links)
+            ancestors = set()
+            cursor = uid
+            while cursor in parents:
+                cursor = parents[cursor]
+                ancestors.add(cursor)
+            if len(ancestors) != len(links):
+                raise Unauthorized("Independent replacement chains not qualified")
+            if any(api.get_workflow_status_of(item) != expected_states[action]
+                   for item in historical):
+                raise Unauthorized("Mixed replacement chain not qualified")
 
         before = dict(
             (object_uid(item), item) for item in analyses
@@ -121,6 +139,8 @@ def replace_analysis(source, action, mutation):
 
         locks = set(get_metadata_locks(record))
 
+        if not all(object_uid(item) in locks for item in historical):
+            raise ValueError("Historical metadata lock missing")
         if not locks.issubset(before):
             raise ValueError("Invalid historical metadata locks")
 
@@ -146,6 +166,13 @@ def replace_analysis(source, action, mutation):
             calculation = item.getCalculation()
             if calculation is not None:
                 protect_read(calculation)
+
+        worksheet = source.getWorksheet()
+        if worksheet is not None:
+            protect_read(worksheet)
+            slot = worksheet.get_slot_position_for(source)
+            if not slot:
+                raise ValueError("Missing source worksheet position")
 
         response = mutation()
 
@@ -178,12 +205,17 @@ def replace_analysis(source, action, mutation):
 
         replacement_uid = added.pop()
         replacement = after[replacement_uid]
+        if worksheet is not None:
+            if (aq_base(replacement.getWorksheet()) is not aq_base(worksheet)
+                    or worksheet.get_slot_position_for(replacement) != slot):
+                raise ValueError("Replacement worksheet position changed")
 
         active, historical, links_after = resolve_lineage(
             analyses_after
         )
 
-        if links_after != ((uid, replacement_uid),):
+        expected_links = tuple(sorted(links + ((uid, replacement_uid),)))
+        if links_after != expected_links:
             raise ValueError("Unexpected replacement lineage")
 
         for key in before:
