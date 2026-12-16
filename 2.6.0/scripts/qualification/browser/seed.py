@@ -1,0 +1,83 @@
+# -*- coding: utf-8 -*-
+"""Provision the empty isolated browser fixture once. Never run on an existing LIMS."""
+import os
+import transaction
+from AccessControl.SecurityManagement import newSecurityManager
+from Testing.makerequest import makerequest
+from zope.component.hooks import setSite
+from zope.globalrequest import setRequest
+from zope.interface import alsoProvides
+from DateTime import DateTime
+from bika.lims import api
+from bika.lims.interfaces import IWorksheetFolder
+from bika.lims.utils.analysisrequest import create_analysisrequest, receive_sample
+from senaite.trimeta.samplefields.interfaces import ISenaiteTrimetaLayer
+from senaite.trimeta.samplefields.tests import utils
+from senaite.trimeta.samplefields.security.ledger import read_ledger
+from senaite.trimeta.samplefields.security.scientific_scope import resolve_sample_analyses
+
+if not (os.path.isfile('/data/.recette') and os.path.isfile('/run/qualification/seed-access')
+        and os.environ.get('QA_ONLY') == 'lims-phase2-recette'):
+    raise RuntimeError('Dedicated QA instance required')
+app = makerequest(app)
+site = app['senaite']
+setSite(site)
+request = app.REQUEST
+setRequest(request)
+alsoProvides(request, ISenaiteTrimetaLayer)
+user = app.acl_users.getUserById('admin')
+newSecurityManager(None, user.__of__(app.acl_users))
+site.setupCurrentSkin(request)
+try:
+    if getattr(site, '_trimeta_qa_seed', None):
+        raise RuntimeError('Fixture already provisioned')
+    if site.clients.objectIds('Client'):
+        raise RuntimeError('Empty synthetic client folder required')
+    roles = ('Analyst', 'Verifier', 'LabManager', 'Publisher', 'Client')
+    with open('/run/qualification/seed-access') as inp:
+        for role in roles:
+            uid = 'qa_' + role.lower()
+            site.portal_membership.addMember(uid, inp.readline().strip(), [role], [])
+            if site.acl_users.getUserById(uid) is None:
+                raise RuntimeError('Missing QA actor')
+    typ = utils.create_sampletype(site, 'Vanille fictive', 'QAT')
+    svc = utils.create_analysisservice(site, 'Mesure de recette', 'QAMES')
+    cl = utils.create_client(site, 'RECETTE - Client fictif', 'QADEMO')
+    person = utils.create_contact(cl, 'Contact', 'Fictif')
+    person.setUsername('qa_client')
+    person.reindexObject()
+    cl.manage_setLocalRoles('qa_client', ['Client'])
+    cl.reindexObjectSecurity()
+    contact = utils.create_labcontact(site, 'Analyste', 'Recette')
+    contact.setUsername('qa_analyst')
+    contact.reindexObject()
+    samples, analyses = [], []
+    for n in (1, 2):
+        sample = create_analysisrequest(cl, request, {
+            'Client': cl, 'Contact': person, 'SampleType': typ,
+            'DateSampled': DateTime(), 'SampleCode': 'RECETTE-00%d' % n,
+            'ClientSampleID': 'LOT-FICTIF-%d' % n}, [api.get_uid(svc)])
+        receive_sample(sample)
+        if not read_ledger(sample):
+            raise RuntimeError('Scientific ledger missing')
+        samples.append(sample)
+        analyses.extend(resolve_sample_analyses(sample))
+    folders = [o for o in site.objectValues() if IWorksheetFolder.providedBy(o)]
+    if len(folders) != 1 or len(analyses) != 2:
+        raise RuntimeError('Invalid synthetic scope')
+    ws = api.create(folders[0], 'Worksheet')
+    request['ws_uid'] = api.get_uid(ws)
+    ws.addAnalyses(analyses)
+    for item in analyses:
+        item.setAnalyst('qa_analyst')
+        item.reindexObject()
+    if api.get_workflow_status_of(ws) != 'open' or any(
+            api.get_workflow_status_of(a) != 'assigned' for a in analyses):
+        raise RuntimeError('Unexpected worksheet or analysis state')
+    site._trimeta_qa_seed = True
+    transaction.commit()
+    for obj in samples + [ws]:
+        print('QA_URL ' + '/'.join(obj.getPhysicalPath()))
+finally:
+    transaction.abort()
+    setSite(None)

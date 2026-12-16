@@ -1,0 +1,94 @@
+# Recette navigateur consolidée du 16 décembre 2026
+
+## Périmètre
+
+La version intégrée 82ed13f a été chargée dans un site neuf SENAITE 2.6.0,
+profil 1016 et catalogues contrôlés par apply-profile.py. Le conteneur
+senaite-phase2-recette utilise uniquement le volume senaite_phase2_recette_data
+et un réseau Docker interne dédié. Aucun port publié, aucun montage de données
+du laboratoire. Redémarrage automatique désactivé, 1 CPU, 1400 Mio, journaux
+limités. Les ressources initiales disponibles étaient de 5,6 Go et 4,4 Gio de
+mémoire. Le site est destiné à la recette fonctionnelle avec données fictives.
+
+## Connexion
+
+Depuis une session SSH sur le serveur de recette, contrôler que l'adresse
+appartient toujours au conteneur prévu avec la commande suivante.
+
+```sh
+docker inspect senaite-phase2-recette --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'
+```
+
+Sur le poste utilisateur, ouvrir le tunnel ci-dessous si nécessaire.
+Remplacer l'adresse interne si elle a changé. Fermer la session après usage.
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18081:172.25.0.2:8080 srv@192.168.4.233
+```
+
+- [Tableau de bord](http://127.0.0.1:18081/senaite/trimeta-dashboard)
+- [Stock et inventaire](http://127.0.0.1:18081/senaite/@@trimeta-inventory)
+- [Échantillons](http://127.0.0.1:18081/senaite/samples)
+- [Fiche QAT-0001](http://127.0.0.1:18081/senaite/clients/client-1/QAT-0001)
+- [Feuille WS-001](http://127.0.0.1:18081/senaite/worksheets/WS-001/manage_results)
+
+Utiliser les comptes de recette individuels. Le provisionnement crée des
+identifiants aléatoires propres à cette instance, conservés hors du dépôt
+dans le répertoire serveur protégé. L'administrateur distribue uniquement
+l'accès nécessaire à chaque opérateur. Ne jamais utiliser les comptes réels.
+
+## Reproduction sur un hôte de test vierge
+
+Depuis le répertoire 2.6.0 et une révision Git validée, utiliser
+`sh scripts/qualification/browser/prepare.sh /chemin/paquets`. Le dossier
+des paquets de confiance doit contenir senaite.storage-2.6.0 et
+senaite.databox-1.5.0 décompressés. Vérifier les sources et l'image épinglée
+au préalable. Le script refuse un répertoire ou un conteneur existant.
+Il archive le code de HEAD, initialise des accès de test et contrôle les
+montages avant démarrage. Le compte admin est réservé à l'installation.
+La préparation ne constitue pas une procédure de production.
+
+Le démarrage Docker seul ne garantit pas la disponibilité. Vérifier le
+marqueur RECETTE_READY, la disponibilité HTTP et les fiches QAT-0001 et
+QAT-0002. Le script de préparation consolide les opérations effectuées sur
+le serveur. Il n'a pas été réexécuté de bout en bout sur une seconde
+infrastructure. Les sources externes des deux paquets restent à versionner
+par empreinte avant industrialisation.
+
+## Résultats et écarts
+
+- Chrome avec Playwright, site en français. Les pages stock, tableau de
+  bord, liste, fiche et feuille classique ont répondu. Le menu de stock
+  suit le tableau de bord. La liste utilise le chemin /senaite/samples.
+- La fiche synthétique est modifiable par le responsable de laboratoire.
+  L'analyste voit le stock et les résultats, sans gestion des emplacements.
+  Le vérificateur, le publicateur et le client se voient refuser le stock.
+  Le client ne peut pas consulter la fiche test non publiée. Les refus
+  Plone redirigent vers insufficient-privileges avec un HTTP final 200.
+- Une erreur 500 initiale du compte client venait des rôles locaux créés
+  sous forme de tuple par le générateur. La liste attendue a été mise en
+  place sur le seul client fictif et dans seed.py. Le refus a été rejoué.
+- À l'affectation des deux analyses, SENAITE a tenté deux transitions
+  rollback_to_open alors que WS-001 était déjà ouverte. L'état open a été
+  relu après réouverture de la base. Sept catalogues de langues de
+  senaite.storage ont été compilés avant le redémarrage pour éviter une
+  tentative de compilation sur le montage en lecture seule.
+- Stock QA-ETH-001 créé à 10,5 L dans Chrome. Consommation brute 1,8 L,
+  retenue 2 L, solde 8,5 L. Journal relu. Inventaire physique exporté,
+  enregistré par Microsoft Excel 16.0 sous Windows et réimporté à 8,5 L.
+- Deux lignes et 95 colonnes dont deux identifiants exportés depuis la
+  sélection d'échantillons avec le profil LabManager. Provenances modifiées
+  dans Microsoft Excel 16.0, puis lues dans un nouvel export après import.
+
+- Avec le profil Analyst, export des deux analyses de WS-001, modification
+  de Result dans Microsoft Excel 16.0, import puis réexport. Les valeurs
+  1,25 et 2,50 sont relues sous la forme 1.25 et 2.50, sans soumission.
+
+## Limites de la qualification
+
+Ces essais ne certifient ni les habilitations de production ni tous les
+formats régionaux. Restent notamment la validation scientifique de bout en
+bout sur les comptes cibles, les COA provisoires et historiques, le terrain,
+les profils cumulés, les coupures réseau, les charges maximales, la reprise
+sur sauvegarde consolidée, le retour arrière et la réception métier.
+La production reste exclue de la présente recette.
