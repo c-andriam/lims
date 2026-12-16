@@ -177,7 +177,12 @@
         width: 24%;
         text-align: right;
         white-space: nowrap;
-        content: "Page " counter(page) " <tal:t replace="python:view.coa_text(u'of', u'sur')"/> " counter(pages);
+        <tal:preview condition="model/is_provisional">
+        white-space: pre;
+        font-size: 8pt;
+        font-weight: bold;
+        </tal:preview>
+        content: <tal:preview condition="model/is_provisional">"<tal:t replace="python:view.coa_text(u'PROVISIONAL', u'PROVISOIRE')"/>\A "</tal:preview> "Page " counter(page) " <tal:t replace="python:view.coa_text(u'of', u'sur')"/> " counter(pages);
       }
     }
   </style>

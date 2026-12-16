@@ -37,6 +37,39 @@ try:
     if sorted(origins) != ['Recette A', 'Recette B'] or sorted(results) != [Decimal('1.25'), Decimal('2.5')]:
         raise RuntimeError("Excel data mismatch")
     print('QA_RECOVERY_OK inventory journal origins worksheet results scientific_fingerprints')
+    if os.environ.get("QA_PREVIEW") == "recette":
+        sample = cl["QAT-0002"]
+        from zope.globalrequest import setRequest
+        from zope.interface import alsoProvides
+        from senaite.trimeta.samplefields.interfaces import ISenaiteTrimetaLayer
+        from senaite.trimeta.samplefields.coa.preview import InternalPreview, require_internal_preview
+        from AccessControl import Unauthorized
+        from bika.lims import api
+        req = site.REQUEST
+        setRequest(req)
+        alsoProvides(req, ISenaiteTrimetaLayer)
+        site.setupCurrentSkin(req)
+        user = site.acl_users.getUserById('qa_client')
+        newSecurityManager(None, user.__of__(site.acl_users))
+        try:
+            require_internal_preview(sample)
+        except Unauthorized:
+            print("QA_EXTERNAL_PREVIEW_DENIED")
+        else:
+            raise AssertionError("Client preview")
+        user = site.acl_users.getUserById('qa_labmanager')
+        newSecurityManager(None, user.__of__(site.acl_users))
+        require_internal_preview(sample)
+        for lang, template in [('fr', 'COA-Trimeta.pt'), ('en', 'COA-Trimeta-EN.pt')]:
+            view = InternalPreview(sample, req)
+            reports = view.generate_reports_for(
+                [api.get_uid(sample)], template='senaite.trimeta.samplefields:' + template,
+                report_options={'provisional': True})
+            if len(reports) != 1 or not reports[0].pdf.startswith('%PDF'):
+                raise AssertionError('Invalid PDF')
+            with open('/evidence/' + lang + '.pdf', 'wb') as out:
+                out.write(reports[0].pdf)
+            print("QA_PDF " + lang + " " + str(len(reports[0].pdf)))
 finally:
     transaction.abort()
     setSite(None)

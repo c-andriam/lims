@@ -131,3 +131,35 @@ ne voit aucun des deux raccourcis et l'accès direct à la fiche non publiée
 reste refusé. Le scénario natif d16-c08-native-ajax-verify.py a été rejoué,
 y compris le refus de publication avant approbation et les refus après
 modification. Ces tests n'autorisent pas un déploiement en production.
+
+## D16 — COA provisoires sur la copie restaurée
+
+Sur f20ed84, la deuxième page des deux aperçus ne portait aucune mention
+de leur statut. En français, elle présentait le résultat. Désormais, le
+gabarit ajoute PROVISOIRE ou PROVISIONAL dans la zone de pagination si
+le modèle indique un aperçu provisoire. Aucun PDF archivé n'est réécrit.
+
+Rejouer uniquement avec la copie synthétique restaurée, réseau désactivé,
+dans le même environnement SENAITE 2.6.0 que check-restored.py. Conserver
+QA_RESTORE=recette, ajouter QA_PREVIEW=recette et monter un répertoire
+de sortie neuf accessible en écriture à senaite sur /evidence. Exécuter
+check-restored.py via le contrôle d'instance. Sur l'hôte avec PyMuPDF,
+depuis 2.6.0, lancer le contrôle suivant sur ce répertoire.
+
+```sh
+python3 scripts/qualification/browser/check-preview.py "$evidence"
+```
+
+Résultats sur QAT-0002 et RECETTE-002 le 16 décembre 2026
+
+- Refus du contrôle d'accès pour qa_client. Génération interne par
+  qa_labmanager avec annulation de la transaction en fin de test.
+- Deux pages par langue. Marquage dans la zone inférieure droite et
+  pagination vérifiés sur les quatre pages. Valeurs 2,50 en FR et 2.50 en EN.
+- Suite run_pure.py réussie, 645 tests. L'exécution directe par unittest
+  sur l'hôte sans Bika ne charge pas le module, utiliser le lanceur du projet.
+
+Le test vérifie le texte et les coordonnées de la mention. Il ne qualifie
+ni la publication finale ni les envois, ni la légitimité des anciens ARReport.
+L'identité de laboratoire fictive reste non configurée. La validation visuelle
+avec les coordonnées et signatures de recette reste à effectuer.
