@@ -279,3 +279,36 @@ une sous le seuil et aucune rupture. Contrôles complémentaires sur les filtres
 consommables, matériel et recherche sans résultat. Suite de 645 tests réussie.
 Le profil Chrome temporaire ne reproduit pas l’historique personnel d’un
 navigateur ni les extensions qui imposent leur propre remplissage automatique.
+
+### Stock.xlsx — choix du mouvement en français
+
+Exporter un nouveau modèle. Pour chaque ligne concernée, ouvrir la liste
+en G et choisir le mouvement, puis saisir la quantité en H. L’observation
+en I est facultative. Laisser les trois cellules vides sur les autres
+lignes. Aucun mouvement n’est présélectionné. Pour un inventaire physique,
+H représente le disponible constaté. Conserver le format texte du modèle.
+
+| Article | Analyste | Choix supplémentaires du responsable |
+|---|---|---|
+| Consommable | Consommation | Entrée, Inventaire physique, Réforme / rebut |
+| Matériel | Mise à disposition, Retour | Entrée, Inventaire physique, Réforme / rebut |
+
+Le serveur contrôle à nouveau le type et le rôle même après collage.
+Les anciens codes restent acceptés sur un export encore valide. Toute
+erreur annule le lot. Le jeton et les six colonnes protégées restent contrôlés.
+
+Contrôles du 16 décembre 2026 sur données synthétiques
+
+- 647 tests unitaires réussis. Scénario d16-inventory.py exécuté sous
+  SENAITE 2.6.0 en réseau désactivé, transaction annulée en fin de test.
+  Import en français, compatibilité avec use, restrictions de rôle,
+  mouvement incompatible, annulation du lot, rejeu et concurrence vérifiés.
+- Le premier test de relecture des options par openpyxl 2.6.4 a échoué.
+  Le contrôle automatisé vérifie désormais directement le XML de validation
+  et la protection des cellules. Microsoft Excel 16 a confirmé les listes
+  déroulantes des deux profils pour PIP-001 et QA-ETH-001, le blocage
+  des valeurs invalides configuré et les cellules vides autorisées.
+- Les deux exports enregistrés dans Excel avec Consommation et 1 pour
+  QA-ETH-001, sans observation, passent le lecteur XLSX du serveur.
+  Aucun débit sur les fiches de la recette partagée. Les écritures
+  ont été testées séparément dans le scénario synthétique isolé.

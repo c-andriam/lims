@@ -273,8 +273,10 @@ class Inventory(BrowserView):
         rows = [[r['code'], r['name'], r['lot'], r['place'], r['unit'],
                  inv.fmt(r['balance']), '', '', ''] for r in items]
         stamp = createToken(extra=self.signature(rows))
-        header = [stamp, 'Stock', 'Trimeta', '', '', '', 'Code mouvement', '', '']
-        data = write_book([header, COLUMNS] + rows, [[7, 8, 9] for r in rows])
+        header = [stamp, 'Stock', 'Trimeta', '', '', '', 'Choisir dans la liste', '', '']
+        dropdowns = [(i, 7, [label for _, label in options(r['kind'] == 'equipment', self.manager)])
+                     for i, r in enumerate(items, 3)]
+        data = write_book([header, COLUMNS] + rows, [[7, 8, 9] for r in rows], dropdowns)
         response = self.request.response
         response.setHeader('Content-Type',
                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -284,17 +286,19 @@ class Inventory(BrowserView):
     def batch(self, upload):
         inv.require(hasattr(upload, 'read'), 'Sélectionnez le classeur exporté.')
         rows = read_book(upload.read(MAX_BYTES+1))
-        inv.require(rows[1] == COLUMNS and rows[0][1:] == [
-            'Stock', 'Trimeta', '', '', '', 'Code mouvement', '', ''])
+        inv.require(rows[1] == COLUMNS and rows[0][6] in ('Choisir dans la liste', 'Code mouvement')
+                    and rows[0][1:] == ['Stock', 'Trimeta', '', '', '', rows[0][6], '', ''])
         self.verify(rows[0][0], [row[:6]+['', '', ''] for row in rows[2:]])
         result = []
         for line, row in enumerate(rows[2:], 3):
             if not any(row[6:]):
                 continue
-            action = inv.key(row[6])
             item = self.store['items'].get(row[0])
-            inv.require(item and action in dict(options(item['kind'] == 'equipment', self.manager))
-                        and row[7], 'Mouvement ou quantité invalide ligne %d.' % line)
+            inv.require(item, 'Article inconnu ligne %d.' % line)
+            choices = options(item['kind'] == 'equipment', self.manager)
+            # Pasting can bypass the Excel list. Resolve against current rights only.
+            action = inv.movement_code(row[6], choices, line)
+            inv.require(row[7].strip(), 'Ligne %d : renseignez la quantité en colonne H.' % line)
             result.append((action, dict(code=row[0], amount=row[7], note=row[8])))
         return result
 

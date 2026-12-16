@@ -51,6 +51,16 @@ def key(raw):
                    if not unicodedata.combining(c))
 
 
+def movement_code(raw, choices, line):
+    token = key(raw)
+    require(token, 'Ligne %d : choisissez un mouvement en colonne G.' % line)
+    for action, label in choices:
+        if token in (action, key(label)):
+            return action
+    raise Refused('Ligne %d : mouvement interdit ou inconnu. Choix possibles : %s.' %
+                  (line, ', '.join(label for _, label in choices)))
+
+
 def code(raw):
     value = clean(raw, True, 48).upper()
     require(re.match(r'^[A-Z0-9][A-Z0-9._-]{0,47}\Z', value),

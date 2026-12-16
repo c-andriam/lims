@@ -19,6 +19,17 @@ class TestInventory(unittest.TestCase):
         values.update(changes)
         return inv.change(action, row, values, self.lists, self.places, '2026-12-15')[0]
 
+    def test_movement_labels_and_legacy_codes(self):
+        for code in ('use', 'issue', 'return', 'count', 'retire', 'receive'):
+            label = inv.ACTIONS[code]
+            for value in (code, label, label.upper()):
+                self.assertEqual(inv.movement_code(value, [(code, label)], 4), code)
+        self.assertEqual(inv.movement_code(' entree ', [('receive', 'Entrée')], 4), 'receive')
+
+    def test_movement_cannot_expand_allowed_choices(self):
+        for value in ('Entrée', 'receive', 'issue', 'Retour', '', ' ', 'create', 'x'):
+            self.assertRaises(inv.Refused, inv.movement_code, value, [('use', 'Consommation')], 4)
+
     def test_litre(self):
         for text, expected in [('1.2', '1'), ('1,5', '1.5'), ('1,8', '2'),
                                ('1.249999', '1'), ('1.25', '1.5'), ('1,75', '2'),

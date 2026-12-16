@@ -7,6 +7,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
 from lxml import etree
 from openpyxl import Workbook
+from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.styles import PatternFill, Protection
 from openpyxl.utils import get_column_letter, column_index_from_string
 
@@ -29,7 +30,7 @@ def check(ok, error='Classeur invalide. Refaire un export.'):
         raise Invalid(error)
 
 
-def write_book(rows, editable):
+def write_book(rows, editable, dropdowns=()):
     book = Workbook()
     ws = book.active
     ws.title = 'Trimeta'
@@ -47,6 +48,19 @@ def write_book(rows, editable):
             cell.fill = PatternFill('solid', fgColor=color)
             if i == 2:
                 ws.column_dimensions[get_column_letter(j)].width = 32
+    # Only static application labels are passed here, never user input.
+    for i, j, labels in dropdowns:
+        check(3 <= i <= len(rows) and j in editable[i-3] and labels)
+        check(all(label and not re.search(r'[,;"\r\n]', label) for label in labels))
+        formula = '"' + ','.join(labels) + '"'
+        check(len(formula) <= 255)
+        rule = DataValidation(type='list', formula1=formula, allow_blank=True,
+                              showDropDown=False, showErrorMessage=True,
+                              errorStyle='stop')
+        rule.errorTitle = 'Choix non autorisé'
+        rule.error = 'Choisissez une valeur dans la liste de cette ligne.'
+        ws.add_data_validation(rule)
+        rule.add(ws.cell(i, j))
     buf = BytesIO()
     book.save(buf)
     data = buf.getvalue()

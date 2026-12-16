@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """Run only on the synthetic D16 qualification site."""
 import transaction
 
@@ -62,7 +63,8 @@ try:
             op = values['operation']
             tab = {'create': values.get('kind'), 'update': 'edit', 'location': 'places',
                    'remove': 'places', 'export': 'list', 'import': 'list'}.get(op, 'move')
-            proof = page(tab=tab, code=values.get('code', ''))[0].proof
+            target = values['place'] if op == 'remove' else ''
+            proof = page(tab=tab, code=values.get('code', ''), edit_place=target)[0].proof
         return page("POST", _authenticator=createToken(), proof=proof, **values)[1]
 
     require(STORE not in IAnnotations(site), "Need empty stock fixture")
@@ -109,13 +111,38 @@ try:
     post(proof, operation="issue", code="FICT-002", amount="1")
     require(current()["revision"] == 5, "Forged code")
     print("[PASS] Equipment issued and returned, foreign code denied")
-    sheet = read_book(post(operation="export"))
+    from openpyxl import load_workbook
+
+    def check_export(manager):
+        payload = post(operation="export")
+        ws = load_workbook(BytesIO(payload)).active
+        from senaite.trimeta.samplefields.browser.sample_book import parts, NS
+        xml = parts(payload)['xl/worksheets/sheet1.xml']
+        validations = xml.findall('.//' + NS + 'dataValidation')
+        require(len(validations) == 2, "Missing stock validations")
+        manager_choices = u",Entrée,Inventaire physique,Réforme / rebut" if manager else u""
+        for addr, choices in (("G3", u"Consommation"), ("G4", u"Mise à disposition,Retour")):
+            rule = next(v for v in validations if addr == v.get("sqref"))
+            require(rule.get("type") == "list" and rule.findtext(NS + "formula1") == '"' + choices + manager_choices + '"'
+                    and rule.get("showDropDown") == "0" and rule.get("showErrorMessage") == "1"
+                    and rule.get("allowBlank") == "1",
+                    "Wrong stock dropdown " + repr((rule.attrib, rule.findtext(NS + "formula1"))))
+            require(not ws[addr].protection.locked and ws['A3'].protection.locked,
+                    "Wrong protection")
+        return read_book(payload)
+
+    sheet = check_export(True)
+    sheet[3][6:9] = [u"Consommation", "1", ""]
+    post(operation="import", book=BytesIO(write_book(sheet, [[], []])))
+    require(current()["revision"] == 5, "Consumption of equipment")
+    print("[PASS] Manager lists and rejection of bypassed validation")
     sheet[2][6:9] = ["use", "1,5", "synthetic"]
     sheet[3][6:9] = ["issue", "9", ""]
     post(operation="import", book=BytesIO(write_book(sheet, [[], []])))
     require(current()["revision"] == 5 and current()["items"]["FICT-001"]["balance"] == 8.5,
             "Partial import")
-    sheet[3][7] = "1"
+    sheet[2][6] = u"Consommation"
+    sheet[3][6:9] = [u"Mise à disposition", "1", ""]
     filedata = write_book(sheet, [[], []])
     post(operation="import", book=BytesIO(filedata))
     require(current()["revision"] == 7 and current()["items"]["FICT-001"]["balance"] == 7,
@@ -142,7 +169,14 @@ try:
     login("Analyst")
     require(stock_link().endswith("/@@trimeta-inventory"), "Missing analyst link")
     print("[PASS] Inventory navigation for authorized staff")
-    post(operation="use", code="FICT-001", amount="1.2", note="usage")
+    analyst = check_export(False)
+    analyst[2][6:9] = [u"Entrée", "1", ""]
+    post(operation="import", book=BytesIO(write_book(analyst, [[], []])))
+    require(current()["revision"] == 10, "Analyst receipt")
+    analyst[0][6] = "Code mouvement"
+    analyst[2][6:9] = ["use", "1.2", "usage"]
+    post(operation="import", book=BytesIO(write_book(analyst, [[], []])))
+    print("[PASS] Analyst lists, receipt refused, legacy code accepted")
     require(current()["items"]["FICT-001"]["balance"] == 0.5, "Analyst issue")
     require(current()["journal"][11]["actor"] == "synthetic-stock", "Missing actor")
     try:
