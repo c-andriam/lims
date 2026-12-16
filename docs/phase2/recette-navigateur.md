@@ -204,3 +204,24 @@ présenter 8,5 L. Ce test ne soumet aucune opération.
 - Les imports avec écriture et les mouvements réels ne sont pas rejoués
   dans ce contrôle de présentation. Le rendu mobile a été vérifié par
   redimensionnement dans Chrome de bureau.
+
+### Présentation compacte et suggestions du stock
+
+Mesures dans Chrome au zoom par défaut sur écran large, le 16 décembre 2026.
+Sur QAT-0001, le champ CodeArticle mesure 250 × 31 px et DateSampled-date
+160 × 31 px. Dans le stock, les champs simples et la recherche reprennent
+250 px, la famille 200 px, les dates et quantités 160 px au maximum.
+Les observations sur plusieurs lignes gardent davantage de place.
+
+Les champs libres avec propositions utilisent l’autocomplétion jQuery UI
+1.12.1 fournie par le site, alimentée par les valeurs du formulaire.
+En l’absence du composant ou de JavaScript, la liste du navigateur reste
+disponible et sa couleur dépend alors du poste. Aucun traitement du stock
+ni changement des droits.
+
+Le test check_inventory_ui.py contrôle les sept vues aux largeurs 1840,
+1440, 1024, 901, 727 et 390 px avec le jeu de recette initial. Vérifications
+réussies sur les neuf colonnes et la largeur des filtres. Emplacement et
+conditionnement testés par souris, flèche bas et Entrée, puis saisie libre
+sans enregistrement. Les 645 tests unitaires passent. Les autres navigateurs
+et les catalogues volumineux restent à qualifier.
