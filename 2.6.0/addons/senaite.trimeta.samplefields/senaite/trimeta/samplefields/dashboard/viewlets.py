@@ -144,9 +144,33 @@ class DashboardFiltersViewlet(ViewletBase):
         if not self.is_dashboard():
             return ""
         try:
-            return FilterBar(self.context, self.request).render()
+            filters = FilterBar(self.context, self.request).render()
+            try:
+                return self.shortcuts() + filters
+            except Exception:
+                logger.exception("Raccourcis du tableau de bord indisponibles")
+                return filters
         except Exception:
             # Une page sans barre de filtres reste utilisable; une page
             # qui ne s'affiche plus, non.
             logger.exception("Viewlet du tableau de bord non rendu")
             return ""
+
+    def shortcuts(self):
+        from xml.sax.saxutils import quoteattr
+        from bika.lims import api
+        from ..browser.inventory import access
+        site = api.get_portal()
+        if not access(site):
+            return u""
+        root = site.absolute_url()
+        label = u""
+        if getattr(site, "_trimeta_qa_seed", False):
+            label = u'<span class="badge badge-info mr-2">Recette · données fictives</span>'
+        return (u'<nav class="mb-2" aria-label="Accès rapides du laboratoire">'
+                u'{}<a class="btn btn-sm btn-outline-primary mr-2" href={}>'
+                u'Stock et inventaire</a>'
+                u'<a class="btn btn-sm btn-outline-secondary" href={}>'
+                u'Échantillons · Exporter / Importer Excel</a></nav>').format(
+                    label, quoteattr(root + "/@@trimeta-inventory"),
+                    quoteattr(root + "/samples"))

@@ -114,3 +114,20 @@ du service principal ni de ses timers. Vérifier séparément le mécanisme
 d'arrêt du déploiement cible et les sauvegardes avec pièces jointes.
 La relecture ci-dessus cible les valeurs du scénario documenté et exige
 un volume de restauration de test distinct du site en activité.
+
+## Accès aux commandes depuis les écrans de recette
+
+Dans Chrome, le profil qa_labmanager voit la mention « Recette · données
+fictives » et deux raccourcis sur le tableau de bord. « Stock et inventaire »
+ouvre le registre, où la lecture après redémarrage donne 8,5 L pour
+QA-ETH-001. « Échantillons · Exporter / Importer Excel » ouvre la liste.
+Le bouton Importer de la liste affiche le formulaire de la sélection.
+
+Sur la fiche QAT-0001, le bouton « Exporter / Importer Excel » suit
+« Enregistrer ». Son activation a ouvert le volet en haut de la fiche sans
+changement de page et le téléchargement de Trimeta.xlsx a réussi.
+Enregistrer la fiche avant de lancer un échange. Le compte client de test
+ne voit aucun des deux raccourcis et l'accès direct à la fiche non publiée
+reste refusé. Le scénario natif d16-c08-native-ajax-verify.py a été rejoué,
+y compris le refus de publication avant approbation et les refus après
+modification. Ces tests n'autorisent pas un déploiement en production.

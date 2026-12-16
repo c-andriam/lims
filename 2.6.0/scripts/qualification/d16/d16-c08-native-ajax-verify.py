@@ -234,7 +234,11 @@ try:
         ids = [s.getId() for s in samples]
         endpoint = queryMultiAdapter((first, request), name="trimeta-sample-excel")
         header = TrimetaSampleHeaderViewlet(first, request, endpoint, None)
-        require("trimeta-sample-excel" in header.render(), "Missing Excel form")
+        markup = header.render()
+        require("trimeta-sample-excel" in markup and
+                markup.count('id="trimeta-excel-jump"') == 1 and
+                'aria-controls="trimeta-import-samples"' in markup,
+                "Missing Excel controls")
         request.set("REQUEST_METHOD", "POST")
         request.form.update(task="export", samples=ids[1], _authenticator=createToken())
         request.set("REQUEST_METHOD", "GET")
