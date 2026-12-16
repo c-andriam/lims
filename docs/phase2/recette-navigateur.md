@@ -191,8 +191,8 @@ proche, vers le haut en cas d’égalité. Une erreur annule le lot.
 
 Depuis le tableau de bord de recette ouvert sous qa_labmanager, appeler
 check_inventory(page) du fichier scripts/qualification/browser/check_inventory_ui.py
-avec la page Playwright Python synchrone. La fiche QA-ETH-001 doit encore
-présenter 8,5 L. Ce test ne soumet aucune opération.
+avec la page Playwright Python synchrone. La fiche QA-ETH-001 et sa dernière opération doivent
+être présentes sur la première page de chaque liste. Ce test ne soumet aucune opération.
 
 - Chrome a chargé les sept vues avec succès. La largeur du contenu du stock
   reste dans son conteneur à 390, 727 et 1440 pixels. Une erreur 500 dans
@@ -225,3 +225,32 @@ réussies sur les neuf colonnes et la largeur des filtres. Emplacement et
 conditionnement testés par souris, flèche bas et Entrée, puis saisie libre
 sans enregistrement. Les 645 tests unitaires passent. Les autres navigateurs
 et les catalogues volumineux restent à qualifier.
+
+### Consultation par rôle et gestion des emplacements
+
+Le 16 décembre 2026, le test Chrome des sept vues aux six largeurs a été
+rejoué après de nouveaux mouvements en recette. Les 8,5 L restent la
+valeur historique du premier essai de restauration. Le test de consultation
+compare désormais le disponible de QA-ETH-001 au dernier événement affiché
+pour cette référence. Résultat constaté de 2 L, seuil atteint. Pour PIP-001,
+une pièce disponible et quatre en service. Stock faible regroupe les soldes
+positifs au seuil ou en dessous. Rupture correspond au solde nul.
+
+Les détails des articles et des événements se déploient sur la largeur
+du tableau. Le journal présente les quantités avant et après, les champs
+modifiés et les observations enregistrées. Une absence de quantité est
+affichée par un tiret. Les dates du journal restent en UTC.
+
+Contrôles complémentaires effectués dans Chrome sur les comptes fictifs
+
+- Responsable de laboratoire. Sélection de Placard 1 avec formulaire
+  prérempli, nom en lecture seule et retrait absent car affecté. Tentative
+  d’ajout de placard 1 refusée. Pour Placard 2 non affecté, ouverture de
+  la confirmation sans retrait. Le jeton de modification est lié au nom
+  normalisé de l’emplacement et à la révision du stock.
+- Analyste. Consultation des emplacements sans formulaire de gestion.
+  Consommation pour QA-ETH-001, mise à disposition et retour pour PIP-001.
+- Vérificateur seul et client. Accès direct au registre refusé.
+- Suite unitaire de 645 tests réussie. Les droits des autres combinaisons
+  de rôles, les écritures positives du nouveau formulaire et les messages
+  après succès restent à qualifier séparément. Aucun retrait effectué.

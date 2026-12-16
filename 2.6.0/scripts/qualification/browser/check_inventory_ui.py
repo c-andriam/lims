@@ -14,9 +14,16 @@ def check_inventory(page):
         stock = page.locator("#trimeta-stock")
         assert stock.count() == 1
         page.set_viewport_size({"width": 1840, "height": 960})
-        if tab in ("places", "supply"):
-            name, first, second = (("place", "Paillasse", "Placard 1") if tab == "places"
-                                   else ("pack", "Emballage", "Flacon"))
+        if tab == "places":
+            assert stock.locator("legend").inner_text() == "Nouvel emplacement"
+            assert not stock.locator("button[value=remove]").count()
+            stock.locator("button[value='Placard 1']").click()
+            assert stock.locator("input[name=place]").input_value() == "Placard 1"
+            assert stock.locator("input[name=place]").is_editable() is False
+            assert stock.locator("input[name=occupancy]").input_value()
+            assert not stock.locator("button[value=remove]").count()
+        if tab == "supply":
+            name, first, second = "pack", "Emballage", "Flacon"
             field = stock.locator("input.stock-combo[name=" + name + "]")
             field.click()
             menu = page.locator(".trimeta-stock-options:visible")
@@ -38,10 +45,27 @@ def check_inventory(page):
             assert stock.locator(".stock-items thead th").count() == 9
             stock.locator("summary").first.click()
             assert stock.locator("button[value=import]").is_visible()
-            assert "8,5 L" in stock.inner_text()
-            for summary in stock.locator(".stock-details summary").all():
-                summary.click()
-            assert "Stock initial" in stock.inner_text()
+            eth = stock.locator(".stock-record").filter(has_text="QA-ETH-001").first
+            balance = eth.locator("td.stock-amount strong").inner_text()
+            assert balance.endswith(" L")
+        if tab in ("list", "journal"):
+            record = stock.locator(".stock-record").filter(has_text="QA-ETH-001").first
+            panel = record.locator(".stock-panel")
+            row = record.locator("tr").first
+            assert not panel.is_visible()
+            height = row.bounding_box()["height"]
+            record.locator(".stock-toggle").click()
+            assert panel.is_visible()
+            assert abs(row.bounding_box()["height"] - height) < 2
+            if tab == "list":
+                assert "Stock initial" in panel.inner_text()
+                assert "En service" not in panel.inner_text()
+            else:
+                assert record.locator("[data-label=Après]").inner_text() == balance
+                assert record.locator(".stock-toggle").evaluate(
+                    "el=>getComputedStyle(el,'::before').content") == '""'
+                creation = stock.locator(".stock-record").filter(has_text="Création").first
+                assert creation.locator("[data-label=Avant]").inner_text() == "—"
         if tab in ("supply", "equipment"):
             assert stock.locator("legend").all_inner_texts() == [
                 "Identification", "État et stockage", "Quantités"]

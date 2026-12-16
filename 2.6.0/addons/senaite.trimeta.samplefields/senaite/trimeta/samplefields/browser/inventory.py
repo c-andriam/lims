@@ -105,8 +105,11 @@ def presentation(row, today):
     for k in ('initial', 'received', 'used', 'retired', 'issued', 'adjusted',
               'balance', 'minimum'):
         values[k] = inv.fmt(row[k])
+    alerts = inv.alert(row, today)
+    if row['balance'] and row['balance'] == row['minimum']:
+        alerts = ['Seuil atteint' if a == 'Stock bas' else a for a in alerts]
     values.update(kind_label=inv.KINDS[row['kind']], critical=inv.LEVELS[row['level']],
-                  warning=', '.join(inv.alert(row, today)))
+                  warning=', '.join(alerts), urgent=not row['balance'] or not set(alerts).issubset({'Stock bas', 'Seuil atteint'}))
     return values
 
 
@@ -117,13 +120,28 @@ def describe_event(event):
                   minimum='Seuil', expiry='Péremption', lot='Lot / série', occupancy='Occupation')
     changes = []
     for k in sorted(labels):
-        if k in new and new.get(k) != old.get(k):
-            values = [r.get(k, '') for r in (old, new)]
-            if k == 'level':
-                values = [inv.LEVELS.get(v, '') for v in values]
-            changes.append('%s %s → %s' % (labels[k], values[0], values[1]))
-    return dict(event, changes=' · '.join(changes), unit=new.get('unit', ''),
-                previous=inv.fmt(old.get('balance')), final=inv.fmt(new.get('balance')))
+        if k not in new or new.get(k, '') == old.get(k, ''):
+            continue
+        values = [r.get(k, '') for r in (old, new)]
+        if k == 'level':
+            values = [inv.LEVELS.get(v, '') for v in values]
+        if k == 'minimum':
+            values = [inv.fmt(r.get(k)) for r in (old, new)]
+        changes.append((labels[k], values[0], values[1]))
+    unit = new.get('unit', '')
+    display_date = event['date']
+    if len(display_date) == 19 and display_date[4:5] == display_date[7:8] == '-':
+        display_date = '%s/%s/%s%s' % (display_date[8:10], display_date[5:7],
+                                        display_date[:4], display_date[10:])
+
+    def quantity(value):
+        return ('%s %s' % (value, unit)).strip() if value else '—'
+    return dict(event, changes=changes, unit=unit,
+                previous=quantity(inv.fmt(old.get('balance'))),
+                final=quantity(inv.fmt(new.get('balance'))),
+                retained=quantity(event.get('amount')),
+                article=new.get('name', '') if 'balance' in new else '',
+                display_date=display_date)
 
 
 class Inventory(BrowserView):
@@ -157,7 +175,10 @@ class Inventory(BrowserView):
                     raise
                 IStatusMessage(request).addStatusMessage(
                     'Aucune écriture. ' + to_text(exc.args[0]), type='error')
-                return request.response.redirect(self.url, status=303)
+                destination = self.url
+                if request.form.get('operation') in ('location', 'remove'):
+                    destination += '?tab=places'
+                return request.response.redirect(destination, status=303)
         if method != 'GET':
             raise Unauthorized('Unsupported request')
         try:
@@ -189,7 +210,14 @@ class Inventory(BrowserView):
         elif operation == 'create':
             scope = [form.get('kind'), '']
         elif operation in ('location', 'remove'):
-            scope = ['places', '']
+            target = inv.key(form.get('place', ''))
+            existing = target in self.store['places']
+            scope = ['places', target if existing else '']
+            if not self.manager:
+                raise Unauthorized('Inventory manager required')
+            if existing and operation == 'location' and not form.get('editing'):
+                raise inv.Refused('Cet emplacement existe déjà. Utilisez Modifier.')
+            inv.require(operation != 'remove' or existing)
         else:
             scope = ['list', '']
         self.verify(form.get('proof'), scope)
@@ -210,12 +238,19 @@ class Inventory(BrowserView):
                     raise inv.Refused('Mouvement %d. %s' % (index, exc.args[0]))
                 raise
         IAnnotations(self.context)[STORE] = self.store
-        message = '%d opération(s) enregistrée(s).' % len(actions)
+        if len(actions) == 1:
+            message = '%s · %s — Enregistrement confirmé.' % (last['identifier'], last['action'])
+            if last['after'] and 'balance' in last['after']:
+                message += ' Disponible après opération : %s %s.' % (
+                    inv.fmt(last['after']['balance']), last['after']['unit'])
+        else:
+            message = '%d mouvements enregistrés.' % len(actions)
         if last['raw'] and last['raw'].replace('.', ',') != last['amount']:
             message += ' Dernière quantité retenue : %s %s.' % (
                 last['amount'], last['after']['unit'])
         IStatusMessage(self.request).addStatusMessage(message, type='info')
-        return self.request.response.redirect(self.url, status=303)
+        destination = self.url + '?tab=places' if operation in ('location', 'remove') else self.url
+        return self.request.response.redirect(destination, status=303)
 
     def selection(self):
         data = self.request.form
@@ -279,7 +314,14 @@ class Inventory(BrowserView):
                 raise Unauthorized('Inventory management required')
         elif self.tab not in dict(self.tabs):
             raise Unauthorized('Unknown inventory view')
-        self.proof = createToken(extra=self.signature([self.tab, self.item.get('code', '')]))
+        target = self.item.get('code', '')
+        self.selected_place = {}
+        if self.tab == 'places':
+            target = inv.key(form.get('edit_place', ''))
+            if target:
+                inv.require(self.manager and target in store['places'])
+                self.selected_place = store['places'][target]
+        self.proof = createToken(extra=self.signature([self.tab, target]))
         self.kind = self.item.get('kind', self.tab)
         self.title = inv.KINDS.get(self.kind, '')
         self.suggestions = store['lists']
@@ -304,6 +346,14 @@ class Inventory(BrowserView):
         self.moves = options(self.kind == 'equipment', self.manager)
         self.places = sorted(store['places'].values(),
                              key=lambda r: (len(r['name']), r['name']))
+        if self.tab == 'places':
+            counts = {}
+            for row in store['items'].values():
+                token = inv.key(row['place'])
+                counts[token] = counts.get(token, 0) + 1
+            self.places = [dict(loc, articles=counts.get(inv.key(loc['name']), 0))
+                           for loc in self.places]
+            self.can_remove = bool(target and not counts.get(target))
         self.family = form.get('family', '')
         self.search = inv.clean(form.get('search', ''))
         self.rows = []
@@ -316,7 +366,8 @@ class Inventory(BrowserView):
         if self.tab == 'list':
             items = self.selection()
             self.total = len(items)
-            self.low = sum(r['balance'] <= r['minimum'] for r in items)
+            self.low = sum(0 < r['balance'] <= r['minimum'] for r in items)
+            self.empty_count = sum(not r['balance'] for r in items)
             self.critical = sum(r['level'] == 'required' for r in items)
             self.rows = [presentation(r, self.now[:10]) for r in items[start:start+50]]
         if self.tab == 'journal':
