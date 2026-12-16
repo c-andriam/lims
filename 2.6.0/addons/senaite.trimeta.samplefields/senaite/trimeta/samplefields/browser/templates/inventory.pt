@@ -9,11 +9,23 @@
     #trimeta-stock .stock-bar .form-control { flex:0 1 250px; min-width:0; margin:0; max-width:100%; }
     #trimeta-stock .stock-toolbar { display:flex; align-items:center; gap:.6rem 1.5rem; flex-wrap:wrap; }
     #trimeta-stock .stock-filters { width:100%; max-width:39rem; }
-    #trimeta-stock .stock-summary { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem;
-      padding:.55rem .65rem; border:1px solid #dee2e6; background:#f8f9fa; }
-    #trimeta-stock .stock-summary span { border-right:1px solid #dee2e6; padding-right:.75rem; }
-    #trimeta-stock .stock-summary span:last-child { border:none; }
-    #trimeta-stock .stock-summary strong { margin-left:.25rem; }
+    #trimeta-stock .stock-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+      background:#f8f9fa; border:1px solid #dee2e6; gap:1px; }
+    #trimeta-stock .stock-summary section { padding:.6rem 1rem; border-left:1px solid #dee2e6; }
+    #trimeta-stock .stock-summary section:first-child { border-left:none; }
+    #trimeta-stock .stock-summary h2 { display:flex; gap:.6rem; align-items:baseline;
+      font-size:.9rem; font-weight:600; margin:0 0 .2rem; }
+    #trimeta-stock .stock-summary strong { font-size:1.4rem; font-variant-numeric:tabular-nums; }
+    #trimeta-stock .stock-summary p { margin:0; font-size:.82rem; color:#526273; }
+    #trimeta-stock .stock-summary .stock-low { color:#905500; }
+    @media(max-width:1100px) {
+      #trimeta-stock .stock-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #trimeta-stock .stock-summary section { border:0; padding:.5rem; }
+    }
+    @media(max-width:550px) {
+      #trimeta-stock .stock-summary { grid-template-columns:1fr; }
+      #trimeta-stock .stock-summary section + section { border-top:1px solid #dee2e6; }
+    }
     #trimeta-stock .stock-grid { display:grid; gap:.6rem 1rem;
       grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
     #trimeta-stock label { display:block; margin:0; min-width:0; font-size:.875rem; }
@@ -23,17 +35,6 @@
     #trimeta-stock input[name=unit] { max-width:160px; }
     #trimeta-stock textarea.form-control { max-width:516px; }
     #trimeta-stock fieldset { margin:.75rem 0; padding:.75rem; border:1px solid #dee2e6; max-width:810px; }
-    #trimeta-stock .stock-combo { padding-right:1.5rem; background-repeat:no-repeat;
-      background-position:right .6rem center; background-size:9px 5px;
-      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath fill='%23495057' d='M0 0h10L5 6z'/%3E%3C/svg%3E"); }
-    .ui-autocomplete.trimeta-stock-options { max-height:12rem; overflow-y:auto; overflow-x:hidden;
-      font:inherit; font-size:.875rem; color:#212529; background:white; border:1px solid #ced4da;
-      border-radius:.2rem; z-index:1050; padding:0; list-style:none; }
-    .trimeta-stock-options .ui-menu-item { padding:0; cursor:pointer; overflow-wrap:anywhere; }
-    .trimeta-stock-options .ui-menu-item-wrapper, .trimeta-stock-options .ui-menu-item a {
-      display:block; padding:.3rem .5rem; border:0; margin:0; }
-    .trimeta-stock-options .ui-menu-item:hover, .trimeta-stock-options .ui-state-active,
-    .trimeta-stock-options .ui-state-focus { color:#fff; background:#3987ac; }
     #trimeta-stock legend { font-size:1rem; font-weight:600; width:auto; padding:0 .4rem; margin:0; }
     #trimeta-stock summary { cursor:pointer; color:#176593; }
     #trimeta-stock th, #trimeta-stock td { vertical-align:top; padding:.4rem .5rem; }
@@ -108,9 +109,9 @@
        tal:attributes="href python:view.url+'?tab='+entry[0]; class python:'nav-link active' if tab==entry[0] else 'nav-link'"></a>
   </nav>
   <div class="stock-toolbar mb-2" tal:condition="python:tab in ('list','journal')">
-  <form method="get" class="stock-bar stock-filters" tal:condition="python:tab in ('list','journal')">
-    <input type="hidden" name="tab" tal:attributes="value tab" />
-    <input name="search" class="form-control form-control-sm" maxlength="100" aria-label="Recherche"
+  <form autocomplete="off" method="get" class="stock-bar stock-filters" tal:condition="python:tab in ('list','journal')">
+    <input autocomplete="off" type="hidden" name="tab" tal:attributes="value tab" />
+    <input autocomplete="off" name="search" class="form-control form-control-sm" maxlength="100" aria-label="Recherche"
            tal:attributes="value view/search; placeholder python:'Code ou emplacement' if tab=='journal' else 'Rechercher un article'" />
     <select name="family" class="form-control form-control-sm" aria-label="Famille" tal:condition="python:tab=='list'">
       <option value="">Toutes les familles</option>
@@ -126,21 +127,33 @@
   </div>
   </div>
   <tal:list condition="python:tab=='list'">
-    <div class="mb-2 stock-summary small">
-      <span>Articles trouvés <strong tal:content="view/total"></strong></span>
-      <span>Critiques <strong tal:content="view/critical"></strong></span>
-      <span>Stock faible <strong tal:content="view/low"></strong></span>
-      <span>En rupture <strong tal:content="view/empty_count"></strong></span>
+    <div class="mb-2 stock-summary" role="region" aria-label="Synthèse de la sélection">
+      <section>
+        <h2><strong tal:content="view/total"></strong> Articles trouvés</h2>
+        <p>Consommables <b tal:content="view/supplies"></b> · Matériel <b tal:content="python:view.total-view.supplies"></b></p>
+      </section>
+      <section>
+        <h2><strong tal:attributes="class python:'text-danger' if view.critical else None" tal:content="view/critical"></strong> Articles critiques</h2>
+        <p>Non critiques <b tal:content="python:view.total-view.critical"></b></p>
+      </section>
+      <section>
+        <h2><strong tal:attributes="class python:'stock-low' if view.low else None" tal:content="view/low"></strong> Stock faible</h2>
+        <p>Au seuil <b tal:content="view/at_limit"></b> · Sous le seuil <b tal:content="python:view.low-view.at_limit"></b></p>
+      </section>
+      <section>
+        <h2><strong tal:attributes="class python:'text-danger' if view.empty_count else None" tal:content="view/empty_count"></strong> En rupture</h2>
+        <p>Dont critiques <b tal:content="view/critical_empty"></b></p>
+      </section>
     </div>
     <details class="mb-3">
       <summary>Exporter / Importer les mouvements Excel</summary>
       <form class="stock-bar mt-2" method="post" enctype="multipart/form-data" tal:attributes="action view/url">
         <tal:auth replace="structure context/@@authenticator/authenticator" />
-      <input type="hidden" name="proof" tal:attributes="value view/proof" />
-        <input type="hidden" name="family" tal:attributes="value view/family" />
-        <input type="hidden" name="search" tal:attributes="value view/search" />
+      <input autocomplete="off" type="hidden" name="proof" tal:attributes="value view/proof" />
+        <input autocomplete="off" type="hidden" name="family" tal:attributes="value view/family" />
+        <input autocomplete="off" type="hidden" name="search" tal:attributes="value view/search" />
         <button class="btn btn-sm btn-secondary" name="operation" value="export">Exporter le modèle</button>
-        <input type="file" name="book" accept=".xlsx" aria-label="Classeur des mouvements" />
+        <input autocomplete="off" type="file" name="book" accept=".xlsx" aria-label="Classeur des mouvements" />
         <button class="btn btn-sm btn-primary" name="operation" value="import">Importer</button>
       </form>
     </details>
@@ -192,19 +205,19 @@
     <p tal:condition="item"><strong tal:content="item/name"></strong> · Disponible
       <span tal:content="item/balance"></span> <span tal:content="item/unit"></span>
       · En service <span tal:content="item/issued"></span></p>
-    <form method="post" tal:attributes="action view/url">
+    <form autocomplete="off" method="post" tal:attributes="action view/url">
       <tal:auth replace="structure context/@@authenticator/authenticator" />
-      <input type="hidden" name="proof" tal:attributes="value view/proof" />
-      <input type="hidden" name="code" tal:condition="item" tal:attributes="value item/code" />
+      <input autocomplete="off" type="hidden" name="proof" tal:attributes="value view/proof" />
+      <input autocomplete="off" type="hidden" name="code" tal:condition="item" tal:attributes="value item/code" />
       <fieldset tal:condition="python:tab!='move'"><legend>Identification</legend>
         <div class="stock-grid">
-        <input type="hidden" name="operation" tal:attributes="value python:'update' if item else 'create'" />
-        <input type="hidden" name="kind" tal:attributes="value view/kind" />
+        <input autocomplete="off" type="hidden" name="operation" tal:attributes="value python:'update' if item else 'create'" />
+        <input autocomplete="off" type="hidden" name="kind" tal:attributes="value view/kind" />
         <label class="mb-0" tal:condition="not:item">Code article *
-          <input class="form-control form-control-sm" name="code" required="required" maxlength="48" /></label>
+          <input autocomplete="off" class="form-control form-control-sm" name="code" required="required" maxlength="48" /></label>
         <label class="mb-0" tal:repeat="f python:view.fields[:4]">
           <span tal:content="python:f[1]+(' *' if f[3] else '')"></span>
-          <input class="form-control form-control-sm" tal:attributes="name python:f[0]; value python:item.get(f[0],''); list python:f[2] or None; placeholder python:'Choisir ou saisir' if f[2] else None; required python:f[3] or None" />
+          <input autocomplete="off" class="form-control form-control-sm" tal:attributes="name python:f[0]; value python:item.get(f[0],''); data-stock-list python:f[2] or None; placeholder python:'Choisir ou saisir' if f[2] else None; required python:f[3] or None" />
         </label>
         <label class="mb-0">Criticité *
           <select class="form-control form-control-sm" name="level" required="required">
@@ -217,20 +230,20 @@
         <div class="stock-grid">
         <label class="mb-0" tal:repeat="f python:view.fields[4:]">
           <span tal:content="python:f[1]+(' *' if f[3] else '')"></span>
-          <input class="form-control form-control-sm" tal:attributes="name python:f[0]; value python:item.get(f[0],''); list python:f[2] or None; placeholder python:'Choisir ou saisir' if f[2] else None; required python:f[3] or None" />
+          <input autocomplete="off" class="form-control form-control-sm" tal:attributes="name python:f[0]; value python:item.get(f[0],''); data-stock-list python:f[2] or None; placeholder python:'Choisir ou saisir' if f[2] else None; required python:f[3] or None" />
         </label>
         <label>Emplacement *
           <select class="form-control form-control-sm" name="place" required="required"><option value="">Choisir</option>
             <option tal:repeat="v view/places" tal:attributes="value v/name; selected python:item.get('place')==v['name']" tal:content="v/name"></option>
           </select></label>
         <label>Date de péremption
-          <input type="date" name="expiry" class="form-control form-control-sm" tal:attributes="value item/expiry|nothing" /></label>
+          <input autocomplete="off" type="date" name="expiry" class="form-control form-control-sm" tal:attributes="value item/expiry|nothing" /></label>
         </div>
       </fieldset>
       <fieldset><legend tal:content="python:'Mouvement' if tab=='move' else 'Quantités'"></legend>
         <div class="stock-grid">
         <label tal:condition="not:item">Unité de mesure *
-          <input class="form-control form-control-sm" name="unit" required="required" list="unit" placeholder="L, kg, Pièce(s)…" /></label>
+          <input autocomplete="off" class="form-control form-control-sm" name="unit" required="required" data-stock-list="unit" placeholder="L, kg, Pièce(s)…" /></label>
       <label class="mb-0" tal:condition="python:tab=='move'">Type de mouvement *
         <select class="form-control form-control-sm" name="operation" required="required"><option value="">Choisir</option>
           <option tal:repeat="v view/moves" tal:attributes="value python:v[0]" tal:content="python:v[1]"></option>
@@ -238,22 +251,22 @@
       <label class="mb-0" tal:condition="python:tab!='edit'">
         <span tal:condition="item">Quantité (<span tal:content="item/unit"></span>) *</span>
         <span tal:condition="not:item">Stock initial *</span>
-        <input class="form-control form-control-sm" inputmode="decimal" name="amount" required="required" />
+        <input autocomplete="off" class="form-control form-control-sm" inputmode="decimal" name="amount" required="required" />
       </label>
         <label tal:condition="python:tab!='move'">Seuil d’alerte <span tal:condition="item" tal:content="item/unit"></span>
-          <input class="form-control form-control-sm" inputmode="decimal" name="minimum" tal:attributes="value python:item.get('minimum','0')" /></label>
+          <input autocomplete="off" class="form-control form-control-sm" inputmode="decimal" name="minimum" tal:attributes="value python:item.get('minimum','0')" /></label>
         </div>
       </fieldset>
       <label class="mb-3">Observation
-        <textarea class="form-control form-control-sm" rows="2" maxlength="512" name="note" tal:content="python:item.get('note','') if tab=='edit' else ''"></textarea></label>
+        <textarea autocomplete="off" class="form-control form-control-sm" rows="2" maxlength="512" name="note" tal:content="python:item.get('note','') if tab=='edit' else ''"></textarea></label>
       <button class="btn btn-sm btn-primary">Enregistrer</button>
       <a class="btn btn-sm btn-link" tal:attributes="href view/url">Annuler</a>
     </form>
   </tal:entry>
   <tal:places condition="python:tab=='places'" define="selected view/selected_place">
     <div tal:attributes="class python:'stock-locations' if view.manager else 'stock-readonly'">
-      <form method="get" tal:attributes="action view/url">
-        <input type="hidden" name="tab" value="places" />
+      <form autocomplete="off" method="get" tal:attributes="action view/url">
+        <input autocomplete="off" type="hidden" name="tab" value="places" />
         <table class="table table-striped table-hover table-sm stock-list">
           <thead><tr><th>Emplacement</th><th>Remplissage</th><th>Articles affectés</th>
             <th>Observation</th><th tal:condition="view/manager">Action</th></tr></thead>
@@ -267,20 +280,20 @@
           </tr></tbody>
         </table>
       </form>
-      <form method="post" tal:condition="view/manager" tal:attributes="action view/url">
+      <form autocomplete="off" method="post" tal:condition="view/manager" tal:attributes="action view/url">
         <tal:auth replace="structure context/@@authenticator/authenticator" />
-        <input type="hidden" name="proof" tal:attributes="value view/proof" />
+        <input autocomplete="off" type="hidden" name="proof" tal:attributes="value view/proof" />
         <fieldset>
-          <input type="hidden" name="editing" value="1" tal:condition="selected" />
+          <input autocomplete="off" type="hidden" name="editing" value="1" tal:condition="selected" />
           <legend tal:content="python:'Modifier un emplacement' if selected else 'Nouvel emplacement'"></legend>
           <label>Nom de l’emplacement *
-            <input class="form-control form-control-sm" name="place" maxlength="64" required="required"
+            <input autocomplete="off" class="form-control form-control-sm" name="place" maxlength="64" required="required"
                    tal:attributes="value selected/name|nothing; readonly python:bool(selected) or None" /></label>
           <label>Remplissage *
-            <input class="form-control form-control-sm" name="occupancy" required="required" maxlength="64"
-                   list="occupancy" placeholder="Choisir ou saisir" tal:attributes="value selected/occupancy|nothing" /></label>
+            <input autocomplete="off" class="form-control form-control-sm" name="occupancy" required="required" maxlength="64"
+                   data-stock-list="occupancy" placeholder="Choisir ou saisir" tal:attributes="value selected/occupancy|nothing" /></label>
           <label>Observation
-            <textarea class="form-control form-control-sm" name="note" maxlength="512" rows="2" tal:content="selected/note|nothing"></textarea></label>
+            <textarea autocomplete="off" class="form-control form-control-sm" name="note" maxlength="512" rows="2" tal:content="selected/note|nothing"></textarea></label>
           <div class="stock-bar">
             <button class="btn btn-sm btn-primary" name="operation" value="location"
                     tal:content="python:'Enregistrer' if selected else 'Ajouter'"></button>
@@ -328,15 +341,16 @@
     </table>
     <p class="alert alert-info" tal:condition="not:view/history">Aucune opération.</p>
   </tal:journal>
-  <form method="get" class="form-inline" tal:condition="python:view.pages &gt; 1">
-    <input type="hidden" name="tab" tal:attributes="value tab" />
-    <input type="hidden" name="family" tal:attributes="value view/family" />
-    <input type="hidden" name="search" tal:attributes="value view/search" />
+  <form autocomplete="off" method="get" class="form-inline" tal:condition="python:view.pages &gt; 1">
+    <input autocomplete="off" type="hidden" name="tab" tal:attributes="value tab" />
+    <input autocomplete="off" type="hidden" name="family" tal:attributes="value view/family" />
+    <input autocomplete="off" type="hidden" name="search" tal:attributes="value view/search" />
     <button class="btn btn-sm btn-secondary" name="page" tal:condition="python:view.page &gt; 1" tal:attributes="value python:view.page-1">Précédent</button>
     <span class="mx-2">Page <span tal:content="view/page"></span> / <span tal:content="view/pages"></span></span>
     <button class="btn btn-sm btn-secondary" name="page" tal:condition="python:view.page &lt; view.pages" tal:attributes="value python:view.page+1">Suivant</button>
   </form>
-  <script defer="defer" tal:attributes="src string:${context/portal_url}/++resource++senaite.trimeta.samplefields.static/inventory.js?v=2"></script>
+  <script defer="defer" tal:attributes="src string:${context/portal_url}/++resource++senaite.trimeta.samplefields.static/inventory.js?v=3"></script>
+  <script defer="defer" tal:attributes="src string:${context/portal_url}/++resource++senaite.trimeta.samplefields.static/field_suggestions.js?v=5"></script>
   <datalist tal:repeat="name python:view.suggestions.keys()" tal:attributes="id name">
     <option tal:repeat="value python:view.suggestions[name]" tal:attributes="value value"></option>
   </datalist>

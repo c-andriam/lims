@@ -369,6 +369,9 @@ class Inventory(BrowserView):
             self.low = sum(0 < r['balance'] <= r['minimum'] for r in items)
             self.empty_count = sum(not r['balance'] for r in items)
             self.critical = sum(r['level'] == 'required' for r in items)
+            self.supplies = sum(r['kind'] == 'supply' for r in items)
+            self.at_limit = sum(0 < r['balance'] == r['minimum'] for r in items)
+            self.critical_empty = sum(not r['balance'] and r['level'] == 'required' for r in items)
             self.rows = [presentation(r, self.now[:10]) for r in items[start:start+50]]
         if self.tab == 'journal':
             journal = store['journal']

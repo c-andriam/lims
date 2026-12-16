@@ -254,3 +254,28 @@ Contrôles complémentaires effectués dans Chrome sur les comptes fictifs
 - Suite unitaire de 645 tests réussie. Les droits des autres combinaisons
   de rôles, les écritures positives du nouveau formulaire et les messages
   après succès restent à qualifier séparément. Aucun retrait effectué.
+
+### Synthèse et suggestions communes — 16 décembre 2026
+
+Le bandeau compte les fiches de la sélection avant pagination. Les familles
+et la criticité décrivent les mêmes fiches. Stock faible regroupe les soldes
+strictement positifs inférieurs ou égaux au seuil. Les ruptures correspondent
+aux soldes nuls et précisent le nombre de fiches critiques concernées.
+
+Le stock reprend désormais le rendu de field_suggestions.js des échantillons.
+Cette version remplace l’autocomplétion jQuery UI précédente. Les suggestions
+de type, état, conditionnement, unité et remplissage restent alimentées par
+les listes du stock. Aucun appel à l’API des suggestions d’échantillons
+n’est nécessaire pour ces champs. Le code article doit rester unique et
+ne propose aucune valeur existante. Les champs libres demandent au navigateur
+de désactiver son historique de saisie avec autocomplete="off". Sans JavaScript,
+la saisie libre reste possible sans menu de suggestions.
+
+Contrôles Chrome sur les données fictives. Même rendu pour la désignation
+d’échantillon et le conditionnement, filtre sans correspondance, choix à la
+souris et au clavier, Échap et saisie libre. Les sept vues ont été contrôlées
+aux six largeurs. Le bandeau affiche deux fiches critiques, une au seuil,
+une sous le seuil et aucune rupture. Contrôles complémentaires sur les filtres
+consommables, matériel et recherche sans résultat. Suite de 645 tests réussie.
+Le profil Chrome temporaire ne reproduit pas l’historique personnel d’un
+navigateur ni les extensions qui imposent leur propre remplissage automatique.

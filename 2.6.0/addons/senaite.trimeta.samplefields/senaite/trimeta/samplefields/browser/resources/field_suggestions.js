@@ -81,9 +81,15 @@
              "&_authenticator=" + encodeURIComponent(managementToken));
   }
 
+  function dismiss(menu) {
+    menu.trimetaInput.setAttribute("aria-expanded", "false");
+    menu.trimetaInput.removeAttribute("aria-activedescendant");
+    menu.remove();
+  }
+
   function closeAllDropdowns() {
     document.querySelectorAll(".trimeta-suggest-dropdown").forEach(
-      function (el) { el.remove(); }
+      function (el) { dismiss(el); }
     );
   }
 
@@ -94,17 +100,18 @@
   function closeDropdownsNotFor(active) {
     document.querySelectorAll(".trimeta-suggest-dropdown").forEach(
       function (el) {
-        if (el.trimetaInput !== active) { el.remove(); }
+        if (el.trimetaInput !== active) { dismiss(el); }
       }
     );
   }
 
   function buildDropdown(input, fieldname) {
-    fetchSuggestions(fieldname, function (items) {
-      closeAllDropdowns();
+    var stockList = input.getAttribute("data-stock-list");
+    function render(items) {
       if (document.activeElement !== input) {
         return;
       }
+      closeAllDropdowns();
       var needle = (input.value || "").toLowerCase();
       var filtered = items.filter(function (v) {
         return v.toLowerCase().indexOf(needle) !== -1;
@@ -114,6 +121,10 @@
       dropdown.className = "trimeta-suggest-dropdown";
       dropdown.setAttribute("data-field", fieldname);
       dropdown.trimetaInput = input;
+      dropdown.id = "trimeta-suggestion-list";
+      dropdown.setAttribute("role", "listbox");
+      input.setAttribute("aria-controls", dropdown.id);
+      input.setAttribute("aria-expanded", "true");
       dropdown.style.cssText =
         "position:absolute;z-index:9999;background:#fff;" +
         "border:1px solid #d6d6d6;border-radius:2px;" +
@@ -122,7 +133,7 @@
       var rect = input.getBoundingClientRect();
       dropdown.style.left = (rect.left + window.scrollX) + "px";
       dropdown.style.top = (rect.bottom + window.scrollY) + "px";
-      dropdown.style.width = Math.max(rect.width, 200) + "px";
+      dropdown.style.width = rect.width + "px";
 
       var header = document.createElement("div");
       header.textContent = "Suggestions";
@@ -132,21 +143,27 @@
         "background:#fafafa;border-bottom:1px solid #eee;";
       dropdown.appendChild(header);
 
-      filtered.forEach(function (value) {
+      filtered.forEach(function (value, index) {
         var row = document.createElement("div");
         row.className = "trimeta-suggest-item";
+        row.id = dropdown.id + "-" + index;
+        row.setAttribute("role", "option");
         row.style.cssText =
           "display:flex;justify-content:space-between;align-items:center;" +
           "padding:6px 10px;cursor:pointer;border-bottom:1px solid #f5f5f5;";
 
         var label = document.createElement("span");
         label.textContent = value;
-        label.style.cssText = "flex:1;color:#333;";
-        label.onmousedown = function (e) {
-          e.preventDefault();
+        label.style.cssText = "flex:1;color:#333;overflow-wrap:anywhere;";
+        row.choose = function () {
           input.value = value;
           input.dispatchEvent(new Event("change", { bubbles: true }));
           closeAllDropdowns();
+        };
+
+        row.onmousedown = function (e) {
+          e.preventDefault();
+          row.choose();
         };
 
         var remove = document.createElement("span");
@@ -172,7 +189,7 @@
           remove.style.visibility = "hidden";
         };
         row.appendChild(label);
-        if (managementToken) { row.appendChild(remove); }
+        if (!stockList && managementToken) { row.appendChild(remove); }
         dropdown.appendChild(row);
       });
 
@@ -185,13 +202,24 @@
         dropdown.appendChild(empty);
       }
       document.body.appendChild(dropdown);
-    });
+    }
+    if (stockList) {
+      var source = document.getElementById(stockList);
+      render(source && source.options ? Array.from(source.options, function (option) {
+        return option.value;
+      }) : []);
+    } else {
+      fetchSuggestions(fieldname, render);
+    }
   }
 
   // Champ a suggestions auquel appartient un element, ou null.
   function fieldFor(element) {
     if (!element || element.tagName !== "INPUT" || element.type !== "text" || !element.name) {
       return null;
+    }
+    if (element.closest("#trimeta-stock")) {
+      return element.getAttribute("data-stock-list");
     }
     var fields = getFields();
     for (var i = 0; i < fields.length; i++) {
@@ -246,9 +274,39 @@
     if (!fieldname) {
       return;
     }
+    if (e.isComposing) return;
     if (e.key === "Escape") {
       closeAllDropdowns();
+      return;
     }
+    var menu = document.getElementById("trimeta-suggestion-list");
+    if (!menu || menu.trimetaInput !== e.target) {
+      if (e.key === "ArrowDown") buildDropdown(e.target, fieldname);
+      return;
+    }
+    var rows = menu.querySelectorAll(".trimeta-suggest-item");
+    if (!rows.length) return;
+    var index = menu.activeIndex;
+    if (e.key === "Enter" && index !== undefined) {
+      e.preventDefault();
+      rows[index].choose();
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    var step = e.key === "ArrowDown" ? 1 : -1;
+    if (index !== undefined) {
+      rows[index].style.background = "";
+      rows[index].setAttribute("aria-selected", "false");
+    } else {
+      index = step > 0 ? -1 : 0;
+    }
+    index = (index + step + rows.length) % rows.length;
+    menu.activeIndex = index;
+    rows[index].style.background = "#e5f2fa";
+    rows[index].setAttribute("aria-selected", "true");
+    e.target.setAttribute("aria-activedescendant", rows[index].id);
+    rows[index].scrollIntoView({block: "nearest"});
   });
 
   document.addEventListener("click", function (e) {
@@ -259,6 +317,15 @@
   });
 
   document.addEventListener("DOMContentLoaded", function () {
+    var stock = document.getElementById("trimeta-stock");
+    if (stock) {
+      stock.querySelectorAll("input[data-stock-list]").forEach(function (input) {
+        input.setAttribute("role", "combobox");
+        input.setAttribute("aria-autocomplete", "list");
+        input.setAttribute("aria-expanded", "false");
+      });
+      return;
+    }
     // Seul effet: couper l'autocompletion native du navigateur, qui
     // masquerait le menu. Les ecouteurs, eux, sont deja delegues.
     markInputs();

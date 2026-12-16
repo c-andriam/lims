@@ -14,6 +14,16 @@ def check_inventory(page):
         stock = page.locator("#trimeta-stock")
         assert stock.count() == 1
         page.set_viewport_size({"width": 1840, "height": 960})
+        assert not stock.locator("input[list]").count()
+        assert not stock.locator("form:not([enctype]):not([autocomplete=off])").count()
+        for field in stock.locator("input[data-stock-list]").all():
+            field.click()
+            menu = page.locator(".trimeta-suggest-dropdown:visible")
+            menu.wait_for()
+            assert menu.inner_text().upper().startswith("SUGGESTIONS")
+            assert menu.evaluate("el => getComputedStyle(el).backgroundColor") == "rgb(255, 255, 255)"
+            field.press("Escape")
+            assert not menu.count()
         if tab == "places":
             assert stock.locator("legend").inner_text() == "Nouvel emplacement"
             assert not stock.locator("button[value=remove]").count()
@@ -23,10 +33,14 @@ def check_inventory(page):
             assert stock.locator("input[name=occupancy]").input_value()
             assert not stock.locator("button[value=remove]").count()
         if tab == "supply":
+            code = stock.locator("input[name=code]")
+            code.click()
+            assert code.get_attribute("autocomplete") == "off"
+            assert not page.locator(".trimeta-suggest-dropdown").count()
             name, first, second = "pack", "Emballage", "Flacon"
-            field = stock.locator("input.stock-combo[name=" + name + "]")
+            field = stock.locator("input[data-stock-list][name=" + name + "]")
             field.click()
-            menu = page.locator(".trimeta-stock-options:visible")
+            menu = page.locator(".trimeta-suggest-dropdown:visible")
             menu.wait_for()
             assert menu.bounding_box()["width"] == field.bounding_box()["width"] == 250
             assert field.bounding_box()["height"] == 31
@@ -36,10 +50,18 @@ def check_inventory(page):
             field.fill("Essai fictif libre")
             field.press("Tab")
             assert field.input_value() == "Essai fictif libre"
+            field.fill("")
             field.click()
-            menu.locator("li").nth(1).click()
+            menu.locator(".trimeta-suggest-item").nth(1).click()
             assert field.input_value() == second
         if tab == "list":
+            summary = stock.locator(".stock-summary")
+            total, critical, low, empty = map(int, summary.locator("strong").all_inner_texts())
+            supply, equipment, optional, at_limit, below, critical_empty = map(
+                int, summary.locator("b").all_inner_texts())
+            assert total == supply + equipment == critical + optional
+            assert low == at_limit + below
+            assert critical_empty <= min(critical, empty) and low + empty <= total
             assert stock.locator("input[name=search]:visible").bounding_box()["width"] == 250
             assert stock.locator("select[name=family]").bounding_box()["width"] == 200
             assert stock.locator(".stock-items thead th").count() == 9
