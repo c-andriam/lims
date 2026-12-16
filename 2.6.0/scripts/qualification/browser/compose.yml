@@ -4,6 +4,7 @@ services:
     container_name: senaite-phase2-recette
     image: docker.io/senaite/senaite@sha256:74be8f37736980d1615aed616a20562fa5326044173ea6675a28146450181ff3
     restart: "no"
+    stop_signal: SIGINT
     read_only: true
     cpus: 1.0
     mem_limit: 1400m

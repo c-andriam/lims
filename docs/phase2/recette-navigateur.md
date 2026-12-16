@@ -92,3 +92,25 @@ bout sur les comptes cibles, les COA provisoires et historiques, le terrain,
 les profils cumulés, les coupures réseau, les charges maximales, la reprise
 sur sauvegarde consolidée, le retour arrière et la réception métier.
 La production reste exclue de la présente recette.
+
+## MP02 sur la recette consolidée
+
+Le 16 décembre 2026, les scripts backup.sh et restore.sh ont été exécutés
+avec HOME et SERVICE dédiés, sur le seul volume de recette. La première
+sauvegarde a validé 182 fichiers, la structure FS21 et le SHA-256. Zéro
+blob courant dans cet échantillon. Restauration sur volume neuf
+senaite_phase2_recette_recovery01, sans réseau. Le contrôle hors ligne
+scripts/qualification/browser/check-restored.py avec QA_RESTORE=recette a
+relu les deux provenances Excel, les deux résultats et leur affectation
+à WS-001, les deux empreintes scientifiques ainsi que 8,5 L, la saisie
+brute 1,8 et la trace de l'inventaire.
+
+Le premier arrêt Docker par SIGTERM a nécessité SIGKILL (137) après 60 s.
+La recette lance le serveur Python directement comme PID 1. L'arrêt par
+SIGINT s'est terminé avec le code 0. La configuration Compose dédiée à la
+recette impose désormais SIGINT. Le deuxième essai MP02 a confirmé le signal
+2, le code 0 et la validation de l'archive (181 fichiers). Aucun changement
+du service principal ni de ses timers. Vérifier séparément le mécanisme
+d'arrêt du déploiement cible et les sauvegardes avec pièces jointes.
+La relecture ci-dessus cible les valeurs du scénario documenté et exige
+un volume de restauration de test distinct du site en activité.

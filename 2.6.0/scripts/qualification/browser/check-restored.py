@@ -1,0 +1,42 @@
+from Testing.makerequest import makerequest
+from zope.component.hooks import setSite
+from zope.annotation.interfaces import IAnnotations
+from AccessControl.SecurityManagement import newSecurityManager
+from senaite.trimeta.samplefields.browser.inventory import STORE
+from senaite.trimeta.samplefields.security.ledger import read_ledger
+from senaite.trimeta.samplefields.security.revision import protected_scientific_snapshot
+from senaite.trimeta.samplefields.security.scientific_scope import resolve_sample_analyses
+from decimal import Decimal
+import os, transaction
+
+if not os.path.exists('/data/.seeded') or os.environ.get('QA_RESTORE') != 'recette':
+    raise RuntimeError("Dedicated restore fixture required")
+app = makerequest(app)
+site = app['senaite']
+setSite(site)
+newSecurityManager(None, app.acl_users.getUserById('admin').__of__(app.acl_users))
+try:
+    if not getattr(site, '_trimeta_qa_seed', False):
+        raise RuntimeError("Synthetic fixture required")
+    stock = IAnnotations(site)[STORE]
+    if (stock['items']['QA-ETH-001']['balance'] != Decimal('8.5')
+            or stock['journal'][2]['raw'] != '1,8'
+            or stock['journal'][3]['after']['balance'] != Decimal('8.5')):
+        raise RuntimeError("Inventory mismatch")
+    cl = site.clients['client-1']
+    origins, results = [], []
+    for key in ('QAT-0001', 'QAT-0002'):
+        sample = cl[key]
+        origins.append(sample.getField('Origin').get(sample))
+        analysis = resolve_sample_analyses(sample)[0]
+        results.append(Decimal(analysis.getResult()))
+        if analysis.getWorksheet().getId() != 'WS-001':
+            raise RuntimeError("Assignment mismatch")
+        if read_ledger(sample)['snapshot'][2] != protected_scientific_snapshot(sample)[2]:
+            raise RuntimeError("Scientific evidence mismatch")
+    if sorted(origins) != ['Recette A', 'Recette B'] or sorted(results) != [Decimal('1.25'), Decimal('2.5')]:
+        raise RuntimeError("Excel data mismatch")
+    print('QA_RECOVERY_OK inventory journal origins worksheet results scientific_fingerprints')
+finally:
+    transaction.abort()
+    setSite(None)
