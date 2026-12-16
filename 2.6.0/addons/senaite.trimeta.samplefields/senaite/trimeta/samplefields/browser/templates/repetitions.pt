@@ -4,8 +4,6 @@
       metal:use-macro="context/main_template/macros/master">
   <metal:main fill-slot="main">
     <h1>Répétitions — <span tal:replace="context/Title" /></h1>
-    <p>Ajoutez une case pour chaque mesure. Toutes les cases doivent être renseignées.
-      L'enregistrement calcule la moyenne sans soumettre l'analyse à vérification.</p>
     <div class="alert alert-danger" role="alert" tal:condition="view/error"
          tal:content="view/error" />
     <div class="alert alert-success" role="status" tal:condition="view/saved">

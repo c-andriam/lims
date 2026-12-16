@@ -1,36 +1,27 @@
-<tal:scopes repeat="scope python:options.get('scopes', [('worksheet', 'Feuille / Worksheet')])">
+<tal:scopes repeat="scope python:options.get('scopes', [('worksheet', 'Feuille de travail')])">
 <details class="mb-2" tal:attributes="id python:'trimeta-import-' + scope[0]">
-  <summary><span tal:content="python:scope[1]" /> — Exporter / Importer CSV ou Excel</summary>
-  <p>Exportez votre modèle, puis complétez uniquement la colonne Resultat.
-    Les cellules vides conservent les valeurs actuelles. Aucune soumission automatique.
-    Modèle réservé à vos analyses numériques modifiables. Conservez les lignes,
-    les colonnes et le format CSV UTF-8 avec séparateur point-virgule.</p>
-  <p>Export your template and fill in Resultat only. Blank cells keep existing values.
-    Only your editable numeric analyses are included. Keep all rows and columns
-    in UTF-8 CSV with semicolons. Import saves drafts without submission.</p>
-  <form method="post" enctype="multipart/form-data"
+  <summary><span tal:content="python:scope[1].split(' / ')[0]" /> · CSV et Excel</summary>
+  <form class="d-flex flex-wrap align-items-center my-2" method="post" enctype="multipart/form-data"
         tal:attributes="action python:context.absolute_url() + '/@@trimeta-' + scope[0] + '-csv'">
     <span tal:replace="structure context/@@authenticator/authenticator" />
     <button class="btn btn-outline-primary" type="submit" name="csv_action" value="export">
-      Exporter le modèle / Export template
+      Exporter CSV
     </button>
-    <input type="file" name="worksheet_file" accept=".csv" aria-label="CSV" />
+    <input class="mx-2 my-1 mw-100" type="file" name="worksheet_file" accept=".csv" aria-label="CSV" />
     <button class="btn btn-primary" type="submit" name="csv_action" value="import">
-      Importer sans soumettre / Import draft
+      Importer CSV
     </button>
   </form>
-  <form method="post" enctype="multipart/form-data"
+  <form class="d-flex flex-wrap align-items-center my-2" method="post" enctype="multipart/form-data"
         tal:attributes="action python:context.absolute_url() + '/@@trimeta-' + scope[0] + '-csv'">
     <span tal:replace="structure context/@@authenticator/authenticator" />
     <input type="hidden" name="format_bulk" value="xlsx" />
-    <p>Excel — Colonnes d'analyse et répétitions. Modifier les cases jaunes au format texte.
-       Pour les références, utiliser les UID. Une cellule vide conserve la valeur actuelle.</p>
     <button class="btn btn-outline-primary" type="submit" name="csv_action" value="export">
-      Exporter le modèle Excel
+      Exporter Excel
     </button>
-    <input type="file" name="worksheet_file" accept=".xlsx" aria-label="Analyses Excel" />
+    <input class="mx-2 my-1 mw-100" type="file" name="worksheet_file" accept=".xlsx" aria-label="Analyses Excel" />
     <button class="btn btn-primary" type="submit" name="csv_action" value="import">
-      Importer Excel / Import Excel
+      Importer Excel
     </button>
   </form>
 </details>

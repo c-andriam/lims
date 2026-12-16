@@ -21,13 +21,11 @@
     panel.id = "trimeta-import-selection-" + doc.querySelectorAll(".trimeta-selection").length;
     panel.className = "mb-2 trimeta-selection";
     panel.innerHTML = '<summary>Excel — Exporter / Importer la sélection</summary>' +
-      '<p>Cocher les mêmes fiches visibles pour les deux opérations. Un client par lot, 50 fiches maximum. ' +
-      'Modifier les cases jaunes au format texte. Une case vide conserve la valeur.</p>' +
       '<form method="post" enctype="multipart/form-data">' +
       '<input type="hidden" name="_authenticator"><input type="hidden" name="selection">' +
-      '<button type="submit" class="btn btn-secondary" name="task" value="export">Exporter le modèle Excel</button> ' +
-      '<input type="file" name="workbook" accept=".xlsx" aria-label="Classeur Excel">' +
-      '<button type="submit" class="btn btn-primary" name="task" value="import">Importer / Import</button>' +
+      '<button type="submit" class="btn btn-secondary" name="task" value="export">Exporter Excel</button> ' +
+      '<input class="mx-2 my-1 mw-100" type="file" name="workbook" accept=".xlsx" aria-label="Classeur Excel">' +
+      '<button type="submit" class="btn btn-primary" name="task" value="import">Importer</button>' +
       '<p role="alert"></p></form>';
     var form = panel.querySelector("form");
     form.action = script.getAttribute("data-base") + "/@@trimeta-selected-samples";
@@ -59,7 +57,7 @@
         var btn = doc.createElement("button");
         btn.type = "button";
         btn.className = "btn btn-sm btn-outline-primary ml-2 trimeta-import";
-        btn.textContent = "Importer / Import";
+        btn.textContent = "Importer";
         btn.setAttribute("aria-controls", panel.id);
         btn.addEventListener("click", function () {
           panel.open = true;

@@ -283,13 +283,23 @@ class Inventory(BrowserView):
         self.kind = self.item.get('kind', self.tab)
         self.title = inv.KINDS.get(self.kind, '')
         self.suggestions = store['lists']
+        self.form_title = {'move': 'Enregistrer un mouvement',
+                           'edit': 'Modifier la fiche',
+                           'supply': 'Nouveau consommable',
+                           'equipment': 'Nouveau matériel'}.get(self.tab, self.title)
+        self.identity_details = [('supplier', 'Fournisseur'), ('pack', 'Conditionnement'),
+                                 ('expiry', 'Péremption'), ('note', 'Observation')]
+        self.quantity_details = [('initial', 'Stock initial'), ('received', 'Entrées'),
+                                 ('used', 'Consommation'), ('issued', 'En service'),
+                                 ('retired', 'Rebut'), ('adjusted', 'Écart cumulé')]
+        equipment = self.kind == 'equipment'
         self.fields = [
             ('name', 'Désignation', '', True),
-            ('category', 'Type', self.kind, True),
+            ('category', 'Type de matériel' if equipment else 'Type de consommable', self.kind, True),
+            ('lot', 'Numéro de série' if equipment else 'Numéro de lot', '', False),
+            ('supplier', 'Fournisseur', '', False),
             ('condition', 'État', 'condition', True),
-            ('pack', 'Conditionnement', 'pack', False),
-            ('lot', 'Lot / numéro de série', '', False),
-            ('supplier', 'Fournisseur', '', False)]
+            ('pack', 'Conditionnement', 'pack', False)]
         self.levels = list(sorted(inv.LEVELS.items()))
         self.moves = options(self.kind == 'equipment', self.manager)
         self.places = sorted(store['places'].values(),

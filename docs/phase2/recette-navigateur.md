@@ -163,3 +163,44 @@ Le test vérifie le texte et les coordonnées de la mention. Il ne qualifie
 ni la publication finale ni les envois, ni la légitimité des anciens ARReport.
 L'identité de laboratoire fictive reste non configurée. La validation visuelle
 avec les coordonnées et signatures de recette reste à effectuer.
+
+## Ergonomie du stock et des échanges — 16 décembre 2026
+
+Les formulaires de création distinguent identification, état et stockage,
+puis quantités. La fiche et le détail des quantités se déplient sur chaque
+article. Le journal conserve la saisie d’origine et la quantité retenue
+sous le numéro d’opération. Les observations sont facultatives.
+
+Les consignes longues ont été retirées des commandes d’échange et des
+répétitions. Enregistrer la fiche avant l’export. Pour une sélection,
+conserver les mêmes échantillons du même client (50 maximum).
+Utiliser le modèle exporté sans changer les lignes ou colonnes. Le CSV
+est en UTF-8 avec séparateur point-virgule et colonne Resultat. Dans
+Excel, saisir en texte dans les cases jaunes. Les résultats importés
+restent en brouillon. Les répétitions renseignées servent au calcul
+de la moyenne.
+
+Pour les mouvements Excel (1 à 50 articles filtrés), use indique une
+consommation, issue une mise à disposition et return un retour. Le
+responsable peut aussi utiliser receive pour une entrée, count pour
+le stock disponible constaté et retire pour une mise au rebut. Une ligne
+non complétée est ignorée. Les litres sont arrondis au demi-litre le plus
+proche, vers le haut en cas d’égalité. Une erreur annule le lot.
+
+### Vérification en recette synthétique
+
+Depuis le tableau de bord de recette ouvert sous qa_labmanager, appeler
+check_inventory(page) du fichier scripts/qualification/browser/check_inventory_ui.py
+avec la page Playwright Python synchrone. La fiche QA-ETH-001 doit encore
+présenter 8,5 L. Ce test ne soumet aucune opération.
+
+- Chrome a chargé les sept vues avec succès. La largeur du contenu du stock
+  reste dans son conteneur à 390, 727 et 1440 pixels. Une erreur 500 dans
+  le premier rendu du mouvement a été corrigée en séparant le libellé
+  et l’unité. Le test vérifie Quantité (L).
+- Volets laboratoire, terrain et fiche contrôlés. Téléchargement de
+  Trimeta.xlsx, ouverture depuis la sélection et refus du compte client
+  vérifiés séparément. Les 645 tests du lanceur run_pure.py passent.
+- Les imports avec écriture et les mouvements réels ne sont pas rejoués
+  dans ce contrôle de présentation. Le rendu mobile a été vérifié par
+  redimensionnement dans Chrome de bureau.

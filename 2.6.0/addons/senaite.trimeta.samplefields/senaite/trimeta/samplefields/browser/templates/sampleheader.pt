@@ -32,13 +32,11 @@
         <form method="post" enctype="multipart/form-data"
               tal:attributes="action string:${context/absolute_url}/@@trimeta-sample-excel">
           <input type="hidden" name="_authenticator" tal:attributes="value excel_token" />
-          <label for="trimeta-samples">Autres identifiants du même client, séparés par des espaces (49 max.)</label>
-          <textarea id="trimeta-samples" name="samples" rows="2" class="form-control"></textarea>
-          <button class="btn btn-secondary my-2" type="submit" name="task" value="export">Exporter / Export .xlsx</button>
-          <p>Enregistrez les modifications de la fiche avant tout échange. Fiche courante incluse. Modifier uniquement les cellules jaunes au format texte.
-             Une cellule jaune vide conserve la valeur. Toute erreur annule le lot.</p>
-          <input type="file" name="workbook" accept=".xlsx" aria-label="Classeur Excel" />
-          <button class="btn btn-primary" type="submit" name="task" value="import">Importer / Import</button>
+          <label for="trimeta-samples">Autres échantillons du client (facultatif)</label>
+          <textarea id="trimeta-samples" name="samples" rows="1" placeholder="Identifiants séparés par des espaces" class="form-control"></textarea>
+          <button class="btn btn-secondary my-2" type="submit" name="task" value="export">Exporter Excel</button>
+          <input class="mw-100 my-1" type="file" name="workbook" accept=".xlsx" aria-label="Classeur Excel" />
+          <button class="btn btn-primary" type="submit" name="task" value="import">Importer Excel</button>
         </form>
       </details>
       <tal:approval define="decision python:view.final_approval_form()"
