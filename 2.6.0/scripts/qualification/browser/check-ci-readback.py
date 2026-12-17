@@ -321,6 +321,11 @@ try:
     login("Publisher")
 
     def email_view(selected):
+        # The offline runner reuses HTTPRequest across simulated requests.
+        # Reset only the request-local view memoization, as a new HTTP request does.
+        from zope.annotation.interfaces import IAnnotations
+        from plone.memoize.view import ViewMemo
+        IAnnotations(request, {}).pop(ViewMemo.key, None)
         prepare(token=createToken())
         request.form["uids"] = [api.get_uid(report) for report in selected]
         view = queryMultiAdapter((sample, request), name="email")
