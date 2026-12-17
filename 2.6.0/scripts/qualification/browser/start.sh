@@ -3,6 +3,13 @@ set -eu
 umask 077
 cd /home/senaite/senaitelims
 r=/run/qualification
+if [ "${1:-}" = "readback" ]; then
+    test "${QA_READBACK:-}" = "recette"
+    test -f /data/.recette
+    test -f /data/.ready
+    test -f /data/.seeded
+    test -r /qa-readback.py
+fi
 if [ ! -f /data/.recette ]; then
     test -z "$(find /data -mindepth 1 ! -type d -print -quit)"
     touch /data/.recette
@@ -28,6 +35,9 @@ if [ ! -f /data/.seeded ]; then
     install -o senaite -m 0400 /recipe/seed-access "$r/seed-access"
     QA_ONLY=lims-phase2-recette gosu senaite "$r/control" run /recipe/seed.py
     touch /data/.seeded
+fi
+if [ "${1:-}" = "readback" ]; then
+    exec gosu senaite "$r/control" run /qa-readback.py
 fi
 echo RECETTE_READY
 exec gosu senaite "$r/control" console
