@@ -670,6 +670,53 @@ try:
         require(capture() == before, "Denied operation modified scientific evidence")
         foreign_unchanged()
 
+    # Reagent traceability must not acquire or lose associations through an
+    # unauthorized POST, including after an actual native verification.
+    from copy import deepcopy
+    from senaite.trimeta.samplefields.browser.reagent_links import (
+        ReagentLinksView, visible as reagent_visible, editable as reagent_editable)
+    reagent_history = deepcopy(history_for(sample))
+    reagent_stock_revision = persisted_stock["revision"]
+    reagent_stock_number = reagent_history[1]["evidence"]["stock_revision"]
+
+    def reagent_unchanged():
+        require(history_for(sample) == reagent_history and not history_for(other),
+                "Denied reagent request altered sample history")
+        require(persisted_stock["revision"] == reagent_stock_revision,
+                "Denied reagent request altered stock journal")
+
+    def reagent_proof():
+        view = ReagentLinksView(sample, request)
+        view.history = history_for(sample)
+        view.store = persisted_stock
+        return createToken(extra=view.signature())
+
+    def reagent_request(operation, token, proof):
+        prepare(token=token)
+        request.form.update(operation=operation,
+                            proof=proof,
+                            number=str(reagent_stock_number if operation == "link" else 2),
+                            used_on="2026-12-15",
+                            reason="QA forbidden correction")
+        view = queryMultiAdapter((sample, request), name="trimeta-reagent-links")
+        require(isinstance(view, ReagentLinksView), "Reagent traceability view missing")
+        return view()
+
+    login("LabManager")
+    require(reagent_visible(sample) and reagent_editable(sample),
+            "Lab manager cannot edit eligible draft reagent history")
+    draft_proof = reagent_proof()
+    deny(lambda: reagent_request("revoke", None, draft_proof))
+    reagent_unchanged()
+    for role in ("Verifier", "Publisher", "Client"):
+        login(role)
+        require(not reagent_visible(sample), "Excluded role can read reagent history")
+        # Valid session CSRF for each user, with a forged/cross-user proof.
+        for operation in ("link", "revoke"):
+            deny(lambda: reagent_request(operation, createToken(), draft_proof))
+            reagent_unchanged()
+    print("PASS reagent POST: missing CSRF and excluded roles refused without mutation")
+
     transition("submit", "Analyst")
     require(api.get_workflow_status_of(analysis) == "to_be_verified",
             "Native submission did not transition")
@@ -694,6 +741,16 @@ try:
             "Verification evidence mismatch")
     foreign_unchanged()
     print("PASS native submission and independent technical verification")
+
+    login("LabManager")
+    require(reagent_visible(sample) and not reagent_editable(sample),
+            "Verified reagent history must remain readable but locked")
+    # Both a previously valid form and a newly signed proof must be denied.
+    for proof in (draft_proof, reagent_proof()):
+        for operation in ("link", "revoke"):
+            deny(lambda: reagent_request(operation, createToken(), proof))
+            reagent_unchanged()
+    print("PASS reagent POST: verified sample locked even for lab manager")
 
     login("Publisher")
     deny(lambda: site.portal_workflow.doActionFor(sample, "publish"))
@@ -740,6 +797,12 @@ try:
     require(api.get_workflow_status_of(sample) == "verified", "Approval published the sample")
     deny(lambda: approval_request(token=decision["token"]))
     print("PASS version-bound independent final approval, CSRF and stale request denial")
+    require(reagent_visible(sample) and not reagent_editable(sample),
+            "Approved reagent history is not read-only")
+    for operation in ("link", "revoke"):
+        deny(lambda: reagent_request(operation, createToken(), reagent_proof()))
+        reagent_unchanged()
+    print("PASS reagent POST: final approval preserves immutable associations")
 
     # Simulate a legacy approval only in an aborted savepoint.
     from senaite.trimeta.samplefields.security.ledger import ATTRIBUTE

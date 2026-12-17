@@ -72,3 +72,17 @@ cinq articles et 63 événements, avec vérification intégrale de la
 chaîne avant/après, des dates et des preuves d'association rattachées
 au journal. La relecture du volume original demeure un contrôle
 indépendant. Les deux ne doivent pas être confondues.
+
+## Qualification complémentaire des écritures et verrouillage scientifique
+
+Le contrôle de relecture de la base synthétique originale exerce la
+vue POST enregistrée avec de vrais acteurs et des jetons CSRF. Il
+vérifie le refus d'une requête sans CSRF, des rôles vérificateur,
+éditeur et client, puis du responsable laboratoire après la transition
+native de vérification et après approbation finale. Une ancienne preuve
+et une preuve nouvellement signée ne permettent pas de contourner
+le verrouillage. Le journal du stock, les associations des deux
+échantillons et les données scientifiques doivent rester identiques
+après chaque refus. Ces tests ne modifient ni la politique de droits
+ni les transitions existantes. Ils restent à exécuter en CI ; la
+concurrence réelle entre transactions reste à qualifier séparément.
