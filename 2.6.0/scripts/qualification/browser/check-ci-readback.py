@@ -250,6 +250,95 @@ try:
         foreign_unchanged()
         print("PASS native " + action + " and denial of scientific drift")
     print("PASS complete scientific role separation; qualification changes will be aborted")
+
+    # Real PDF generation and storage, never SMTP or a production database.
+    import hashlib
+    from senaite.impress.interfaces import IPdfReportStorage
+    from senaite.trimeta.samplefields.coa.preview import InternalPreview, require_internal_preview
+    from senaite.trimeta.samplefields.coa.storage import TEMPLATES, require_current_attachment
+    from senaite.trimeta.samplefields.coa.download import readable_report_pdf
+    from senaite.trimeta.samplefields.coa.filename import get_report_filename
+    from senaite.trimeta.samplefields.coa.pdf import get_pdf
+
+    def denied_report(callback):
+        try:
+            callback()
+        except (Unauthorized, Forbidden):
+            return
+        raise AssertionError("Forbidden report operation accepted")
+
+    def report_ids(obj):
+        return sorted(obj.objectIds("ARReport"))
+
+    def save_pdf(filename, binary):
+        require(binary.startswith(b"%PDF-"), "Missing PDF signature")
+        dest = "/evidence/" + filename
+        with open(dest, "wb") as stream:
+            stream.write(binary)
+        os.chmod(dest, 0o644)
+
+    before = report_ids(other)
+    login("Client")
+    denied_report(lambda: require_internal_preview(other))
+    login("LabManager")
+    prepare("GET")
+    require_internal_preview(other)
+    for lang, template in zip(("fr", "en"), TEMPLATES):
+        view = InternalPreview(other, request)
+        wrappers = view.generate_reports_for(
+            [api.get_uid(other)], template=template, report_options={"provisional": True})
+        require(len(wrappers) == 1 and wrappers[0].get_uids() == [api.get_uid(other)],
+                "Unexpected preview scope")
+        save_pdf("draft-" + lang + ".pdf", wrappers[0].pdf)
+    require(report_ids(other) == before, "Preview created a stored report")
+    foreign_unchanged()
+
+    login("Publisher")
+    prepare(token=createToken())
+    adapter = queryMultiAdapter((sample, request), IPdfReportStorage)
+    require(adapter is not None, "Final PDF storage adapter missing")
+    forged = b"%PDF-1.4 untrusted client content"
+    denied_report(lambda: adapter.store(forged, "untrusted", [api.get_uid(other)],
+                                       metadata={"template": TEMPLATES[0]}))
+    denied_report(lambda: adapter.store(forged, "untrusted", [api.get_uid(sample)],
+                                       metadata={"template": "unsupported"}))
+    require(report_ids(other) == before, "Denied draft storage created a report")
+    foreign_unchanged()
+
+    reports = []
+    initial_reports = report_ids(sample)
+    for lang, template in zip(("fr", "en"), TEMPLATES):
+        generated = adapter.store(forged, "untrusted", [api.get_uid(sample)],
+                                  metadata={"template": template})
+        require(len(generated) == 1, "Unexpected number of reports")
+        report = generated[0]
+        binary = get_pdf(report).data
+        require(binary != forged and binary.startswith(b"%PDF-"), "Client PDF accepted")
+        proof = report._trimeta_final_evidence
+        require(proof == (approved["snapshot"], hashlib.sha256(binary).hexdigest()),
+                "Final PDF evidence mismatch")
+        require(require_current_attachment(report)[2] == proof, "Attachment evidence mismatch")
+        require(get_report_filename(report) == "RECETTE-001.pdf", "Unexpected report filename")
+        save_pdf("final-" + lang + ".pdf", binary)
+        point = transaction.savepoint(optimistic=True)
+        try:
+            report._trimeta_final_evidence = (proof[0], "0" * 64)
+            denied_report(lambda: require_current_attachment(report))
+        finally:
+            point.rollback()
+        require(require_current_attachment(report)[2] == proof, "Evidence rollback failed")
+        reports.append(report)
+    require(len(report_ids(sample)) == len(initial_reports) + 2, "Stored report count mismatch")
+    require(current_approval(sample) == approved, "Report generation changed approval")
+    login("Client")
+    for report in reports:
+        denied_report(lambda: readable_report_pdf(report))
+    login("LabManager")
+    for report in reports:
+        require(readable_report_pdf(report).data == get_pdf(report).data,
+                "Internal report readback mismatch")
+    foreign_unchanged()
+    print("PASS real bilingual PDFs, draft separation, server regeneration, digest and client denial")
 finally:
     transaction.abort()
     setRequest(None)
