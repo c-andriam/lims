@@ -316,6 +316,40 @@ try:
     foreign_unchanged()
     print("PASS real bilingual PDFs, draft separation, server regeneration, digest and client denial")
 
+    # Exercise the native email publication preparation, without SMTP.
+    from senaite.trimeta.samplefields.coa.email import TrimetaEmailView
+    login("Publisher")
+
+    def email_view(selected):
+        prepare(token=createToken())
+        request.form["uids"] = [api.get_uid(report) for report in selected]
+        view = queryMultiAdapter((sample, request), name="email")
+        require(isinstance(view, TrimetaEmailView), "Incorrect email publication view")
+        require([api.get_uid(report) for report in view.reports] ==
+                [api.get_uid(report) for report in selected], "Unexpected report selection")
+        return view
+
+    # Real MIME construction must preserve both stored binaries and unique filenames.
+    mail = email_view(reports)
+    attachments = mail.email_attachments
+    require(len(attachments) == 2, "Missing MIME attachments")
+    require([part.get_filename() for part in attachments] ==
+            ["RECETTE-001.pdf", "RECETTE-001-2.pdf"], "MIME filename collision")
+    require([part.get_payload(decode=True) for part in attachments] ==
+            [get_pdf(report).data for report in reports], "MIME payload differs from stored PDF")
+    require(all(part.get_content_type() == "application/pdf" for part in attachments),
+            "Incorrect MIME type")
+    point = transaction.savepoint(optimistic=True)
+    try:
+        proof = reports[1]._trimeta_final_evidence
+        reports[1]._trimeta_final_evidence = (proof[0], "0" * 64)
+        deny(lambda: email_view(reports).publish_samples())
+        require(all(not getattr(report, "_trimeta_published_evidence", None)
+                    for report in reports), "Invalid batch released a report")
+    finally:
+        point.rollback()
+    print("PASS MIME filenames and bytes, tampered batch refused before publication")
+
     login("Publisher")
     for action in ("publish", "republish"):
         require(WorkflowGuard(sample, resolve_context).guard(action),
@@ -331,14 +365,62 @@ try:
             point.rollback()
         require(protected_scientific_snapshot(sample)[2] == original["snapshot"][2],
                 "Synthetic drift rollback failed")
-        site.portal_workflow.doActionFor(sample, action)
+        if action == "publish":
+            # This is a real commit on the disposable CI volume, after all guards.
+            # The second PDF is deliberately NOT selected for publication.
+            email_view([reports[0]]).publish_samples()
+        else:
+            site.portal_workflow.doActionFor(sample, action)
         require(api.get_workflow_status_of(sample) == "published"
                 and current_approval(sample) == approved
                 and protected_scientific_snapshot(sample)[2] == original["snapshot"][2],
                 "Native publication altered approved evidence")
         foreign_unchanged()
         print("PASS native " + action + " and denial of scientific drift")
-    print("PASS complete scientific role separation; qualification changes will be aborted")
+    print("PASS complete scientific role separation")
+
+    login("Publisher")
+    released, withheld = reports
+    proof = require_current_attachment(released)
+    require(released._trimeta_published_evidence == proof,
+            "Selected report lacks publication evidence")
+    require(not getattr(withheld, "_trimeta_published_evidence", None),
+            "Unselected report released")
+    archived = get_pdf(released).data
+    login("Client")
+    require(readable_report_pdf(released).data == archived,
+            "Client cannot read the exact published PDF")
+    denied_report(lambda: readable_report_pdf(withheld))
+
+    # Historical PDF access is separate from authorization to send it again.
+    login("Publisher")
+    point = transaction.savepoint(optimistic=True)
+    try:
+        analysis.getField("Result").set(analysis, "99.7")
+        denied_report(lambda: require_current_attachment(released))
+        login("Client")
+        require(readable_report_pdf(released).data == archived,
+                "Historical published bytes changed")
+        denied_report(lambda: readable_report_pdf(withheld))
+    finally:
+        login("Publisher")
+        point.rollback()
+    require(require_current_attachment(released) == proof,
+            "Scientific rollback did not restore attachment eligibility")
+
+    point = transaction.savepoint(optimistic=True)
+    try:
+        released._trimeta_published_evidence = (proof[0], "wrong-client", proof[2])
+        login("Client")
+        denied_report(lambda: readable_report_pdf(released))
+    finally:
+        login("Publisher")
+        point.rollback()
+    login("Client")
+    require(readable_report_pdf(released).data == archived, "Historical readback changed")
+    foreign_unchanged()
+    print("PASS selected report release, historical PDF readback and tampered evidence denial")
+    print("PASS no SMTP invocation; remaining uncommitted test changes will be aborted")
 finally:
     transaction.abort()
     setRequest(None)
