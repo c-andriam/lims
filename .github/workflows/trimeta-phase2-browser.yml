@@ -620,6 +620,9 @@ jobs:
               browser.close()
           PY
 
+      - name: Backup and restore the consolidated synthetic database
+        run: sh scripts/qualification/browser/test-ci-restore.sh
+
       - name: Reopen persisted synthetic results and verify scientific evidence
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
