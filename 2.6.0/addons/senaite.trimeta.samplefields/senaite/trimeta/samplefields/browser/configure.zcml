@@ -219,4 +219,10 @@
       class=".reminders.RemindersView"
       permission="zope2.View"
       layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
+  <browser:page
+      for="Products.CMFPlone.interfaces.IPloneSiteRoot"
+      name="trimeta-audit"
+      class=".audit.AuditView"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
 </configure>

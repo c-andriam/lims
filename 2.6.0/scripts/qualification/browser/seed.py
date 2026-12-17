@@ -100,6 +100,17 @@ try:
         fixture.append((api.get_uid(calibration), expected, measured))
     site._trimeta_qa_metrology = (api.get_uid(instrument), tuple(fixture))
     print("PASS native calibration schema and three synthetic measurements")
+    from senaite.trimeta.samplefields.browser.audit import STORE as AUDIT_STORE, fresh as audit_fresh, persist as audit_persist
+    from zope.annotation.interfaces import IAnnotations
+    audit_store = audit_fresh()
+    payload = dict(date="2026-12-17", auditor="QA auditor", audited="QA unit",
+                   observation="Synthetic observation", finding="QA gap",
+                   recommendation="QA recommendation", next_date="2027-01-17")
+    first = audit_persist(audit_store, "create", "", 0, payload,
+                          "qa_labmanager", "2026-12-17 10:00:00")
+    audit_persist(audit_store, "update", first["id"], 1,
+                  dict(payload, finding="QA gap revised"), "qa_labmanager", "2026-12-17 11:00:00")
+    IAnnotations(site)[AUDIT_STORE] = audit_store
     # Synthetic binary payload used only by the isolated recovery test.
     from ZODB.blob import Blob
     site._trimeta_qa_recovery_blob = Blob(b"Trimeta synthetic recovery fixture v1\n")

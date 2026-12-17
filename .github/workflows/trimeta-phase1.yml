@@ -64,7 +64,7 @@ jobs:
           from pathlib import Path
           from zope.tal.htmltalparser import HTMLTALParser
           root = Path("addons/senaite.trimeta.samplefields/senaite/trimeta/samplefields")
-          paths = [root / "browser/templates/sampleheader.pt", root / "browser/templates/reminders.pt"]
+          paths = [root / "browser/templates/sampleheader.pt", root / "browser/templates/reminders.pt", root / "browser/templates/audit.pt"]
           inventory = root / "browser/templates/inventory.pt"
           if inventory.exists():
               paths.append(inventory)

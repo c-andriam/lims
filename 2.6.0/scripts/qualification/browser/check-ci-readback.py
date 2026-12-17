@@ -186,6 +186,55 @@ try:
         request.set("REQUEST_METHOD", previous_method)
         checkpoint.rollback()
     print("PASS read-only reminder collection and external denial")
+    from senaite.trimeta.samplefields.browser.audit import AuditView, STORE as AUDIT_STORE
+    from plone.protect import createToken
+    audit_store = IAnnotations(site)[AUDIT_STORE]
+    require(audit_store["revision"] == 2, "Unexpected audit seed")
+    checkpoint = transaction.savepoint(optimistic=True)
+    previous_method = request.get("REQUEST_METHOD")
+    try:
+        manager = site.acl_users.getUserById("qa_labmanager")
+        newSecurityManager(request, manager.__of__(site.acl_users))
+        request.set("REQUEST_METHOD", "POST")
+        request.form.clear()
+        row = audit_store["items"]["AUD-00000001"]
+        from senaite.trimeta.samplefields.audit import FIELDS
+        payload = dict((key, row[key]) for key in FIELDS)
+        payload.update(operation="update", id=row["id"], revision="2",
+                       finding="QA corrected via POST", _authenticator=createToken())
+        request.form.update(payload)
+        view = queryMultiAdapter((site, request), name="trimeta-audit")
+        require(isinstance(view, AuditView), "Audit view missing")
+        view()
+        require(audit_store["revision"] == 3 and
+                audit_store["journal"][3]["actor"] == "qa_labmanager",
+                "Audit POST did not record actor")
+        view()
+        require(audit_store["revision"] == 3, "Stale audit write accepted")
+        analyst = site.acl_users.getUserById("qa_analyst")
+        newSecurityManager(request, analyst.__of__(site.acl_users))
+        try:
+            view()
+        except Unauthorized:
+            pass
+        else:
+            raise AssertionError("Analyst wrote audit")
+        external = site.acl_users.getUserById("qa_client")
+        newSecurityManager(request, external.__of__(site.acl_users))
+        request.set("REQUEST_METHOD", "GET")
+        try:
+            view()
+        except Unauthorized:
+            pass
+        else:
+            raise AssertionError("Client read audit")
+    finally:
+        newSecurityManager(None, admin.__of__(app.acl_users))
+        request.form.clear()
+        request.set("REQUEST_METHOD", previous_method)
+        checkpoint.rollback()
+    print("PASS audit POST, actor, stale revision and role denial")
+
 
 
     client = site.clients["client-1"]

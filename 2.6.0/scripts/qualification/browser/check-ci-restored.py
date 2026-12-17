@@ -106,6 +106,17 @@ try:
         require(calibration_assessment(calibration) == expected,
                 "Restored metrology assessment mismatch")
     print("PASS restored native metrology fields and instrument links")
+    from senaite.trimeta.samplefields.browser.audit import STORE as AUDIT_STORE
+    audit_store = IAnnotations(site)[AUDIT_STORE]
+    require(audit_store["revision"] == 2 and len(audit_store["items"]) == 1
+            and list(audit_store["journal"].keys()) == [1, 2], "Wrong restored audit scope")
+    first, second = audit_store["journal"][1], audit_store["journal"][2]
+    require(first["before"] is None and second["before"] == first["after"]
+            and second["after"] == audit_store["items"]["AUD-00000001"]
+            and first["after"]["finding"] == "QA gap"
+            and second["after"]["finding"] == "QA gap revised",
+            "Restored audit chain mismatch")
+    print("PASS restored audit and complete before/after history")
 finally:
     transaction.abort()
     setRequest(None)
