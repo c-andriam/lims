@@ -136,6 +136,19 @@ try:
     close_audit(audit_store, actions, closed_parent["id"], 3, 4,
                 "QA closure evidence", "qa_labmanager2", "2026-12-17 12:15:00")
 
+    from senaite.trimeta.samplefields import notification_queue as nq
+    from senaite.trimeta.samplefields.notification_storage import STORE as QUEUE_STORE, fresh as queue_fresh
+    queue = queue_fresh()
+    alert = dict(category="stock", reference="QA-QUEUE", state_code="low", date="")
+    row = nq.enqueue(queue, alert, "2026-12-17", "qa_sink", 0, "qa_labmanager", "2026-12-17 12:00:00")
+    key = row["id"]
+    nq.claim(queue, key, 1, "a"*32, 3, "qa_labmanager", "2026-12-17 12:01:00")
+    nq.finish(queue, key, 2, "a"*32, "failed_before_send", "QA transport not reached",
+              "qa_labmanager", "2026-12-17 12:02:00")
+    nq.claim(queue, key, 3, "b"*32, 3, "qa_labmanager", "2026-12-17 12:03:00")
+    nq.finish(queue, key, 4, "b"*32, "simulated_success", "",
+              "qa_labmanager", "2026-12-17 12:04:00")
+    IAnnotations(site)[QUEUE_STORE] = queue
     # Synthetic binary payload used only by the isolated recovery test.
     from ZODB.blob import Blob
     site._trimeta_qa_recovery_blob = Blob(b"Trimeta synthetic recovery fixture v1\n")

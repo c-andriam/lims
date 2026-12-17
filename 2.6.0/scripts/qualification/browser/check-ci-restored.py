@@ -144,6 +144,22 @@ try:
             and closed["closure"]["actor"] == "qa_labmanager2",
             "Restored effectiveness and closure mismatch")
     print("PASS restored effectiveness decision and closed audit with exact action revision")
+    from senaite.trimeta.samplefields.notification_storage import STORE as QUEUE_STORE
+    queue = IAnnotations(site)[QUEUE_STORE]
+    require(queue["mode"] == "simulation" and queue["revision"] == 5
+            and list(queue["journal"].keys()) == [1, 2, 3, 4, 5]
+            and len(queue["items"]) == 1, "Restored notification scope mismatch")
+    previous = None
+    states = []
+    for entry in queue["journal"].values():
+        require(entry["before"] == previous, "Restored notification history discontinuity")
+        previous = entry["after"]
+        states.append(previous["state"])
+    require(states == ["queued", "in_flight", "failed_before_send", "in_flight",
+                       "simulated_success"] and previous["attempts"] == 2
+            and queue["items"][previous["id"]] == previous,
+            "Restored notification attempt chain mismatch")
+    print("PASS restored simulation queue and complete attempt history")
 finally:
     transaction.abort()
     setRequest(None)

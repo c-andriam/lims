@@ -366,6 +366,46 @@ try:
         newSecurityManager(None, admin.__of__(app.acl_users))
         request.set("REQUEST_METHOD", previous_method)
     print("PASS notification simulation, overdue quality alerts and repeat suppression")
+    # Independent ZODB connections: no concurrent duplicate claims may commit.
+    from ZODB import DB
+    from ZODB.MappingStorage import MappingStorage
+    from ZODB.POSException import ConflictError
+    from senaite.trimeta.samplefields import notification_queue as nq
+    from senaite.trimeta.samplefields.notification_storage import fresh as queue_fresh
+    db = DB(MappingStorage())
+    tm1, tm2 = transaction.TransactionManager(), transaction.TransactionManager()
+    c1, c2 = db.open(transaction_manager=tm1), db.open(transaction_manager=tm2)
+    try:
+        tm1.begin()
+        c1.root()["queue"] = queue_fresh()
+        alert = dict(category="stock", reference="QA-CONCURRENT", state_code="low", date="")
+        row = nq.enqueue(c1.root()["queue"], alert, "2026-12-17", "qa_sink", 0, "qa", "now")
+        key = row["id"]
+        tm1.commit()
+        tm1.begin()
+        tm2.begin()
+        first, second = c1.root()["queue"], c2.root()["queue"]
+        nq.claim(first, key, 1, "c"*32, 3, "qa1", "now")
+        nq.claim(second, key, 1, "d"*32, 3, "qa2", "now")
+        tm1.commit()
+        try:
+            tm2.commit()
+        except ConflictError:
+            tm2.abort()
+        else:
+            raise AssertionError("Concurrent claim committed")
+        tm2.begin()
+        current = c2.root()["queue"]
+        require(current["revision"] == 2 and current["items"][key]["token"] == "c"*32,
+                "Duplicate claim changed persistent state")
+    finally:
+        tm1.abort()
+        tm2.abort()
+        c1.close()
+        c2.close()
+        db.close()
+    print("PASS concurrent ZODB notification claims serialize; no duplicate committed claim")
+
 
 
 
