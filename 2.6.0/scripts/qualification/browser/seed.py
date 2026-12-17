@@ -71,10 +71,39 @@ try:
     for n in (1, 2):
         sample = create_analysisrequest(cl, request, {
             'Client': cl, 'Contact': person, 'SampleType': typ,
-            'DateSampled': DateTime(), 'SampleCode': 'RECETTE-00%d' % n,
+            'DateSampled': DateTime("2026/12/14 09:00:00"), 'SampleCode': 'RECETTE-00%d' % n,
             'ClientSampleID': 'LOT-FICTIF-%d' % n}, [api.get_uid(svc)])
+        # Populate the real mandatory Trimeta fields in this synthetic fixture.
+        # Native header save validates every submitted field, not just dates.
+        reception = {
+            "CodeArticle": "V-GNN",
+            "Designation": "Vanille fictive QA %d" % n,
+            "ReceptionWeight": "500.00",
+            "QuantityReceived": "500.00",
+            "QuantityUnderAnalysis": "100.00",
+            "TechSampleWeight": "50.00",
+            "ReceptionTemperature": "20",
+            "SampleCondition": "Conforme",
+            "PackagingCondition": "Sachet zip",
+            "Origin": "Origine fictive %d" % n,
+            "SupplierCustomerDetail": "Fournisseur fictif QA",
+            "Receptionist": api.get_uid(contact),
+            "Contract": "QA-CONTRAT-%d" % n,
+            "EntryVoucher": "QA-ENTREE-%d" % n,
+            "AnalysisSheetNumber": "QA-FICHE-%d" % n,
+        }
+        for name, value in reception.items():
+            field = sample.getField(name)
+            if field is None:
+                raise RuntimeError("Missing required fixture field: " + name)
+            field.set(sample, value)
+            if not field.get(sample):
+                raise RuntimeError("Empty required fixture field: " + name)
         sample.getField("FinalValidator").set(sample, api.get_uid(signatory))
-        receive_sample(sample)
+        # Distinct minute-aligned civil times survive native widget serialization
+        # and obey the native DateReceived >= DateSampled constraint.
+        receive_sample(sample, date_received=DateTime("2026/12/14 10:00:00"))
+        sample.reindexObject()
         if not read_ledger(sample):
             raise RuntimeError('Scientific ledger missing')
         samples.append(sample)

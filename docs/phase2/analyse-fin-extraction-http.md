@@ -27,3 +27,19 @@ La recette journalise désormais uniquement les identifiants des champs
 refusés, sans valeurs, et la fiche indique à quel champ se rapporte
 chaque erreur. Aucun validateur ni contrôle métier n'est neutralisé.
 La cause exacte et la correction fonctionnelle restent à confirmer.
+
+## Recette 62 — cause identifiée et correction du jeu synthétique
+
+Les champs refusés sont AnalysisSheetNumber, CodeArticle, Contract,
+DateReceived, Designation, EntryVoucher, PackagingCondition,
+QuantityReceived, QuantityUnderAnalysis, ReceptionWeight, Receptionist,
+SampleCondition, SupplierCustomerDetail et TechSampleWeight.
+Le jeu synthétique créait des échantillons en contournant le formulaire
+normal et omettait les champs Trimeta obligatoires. Il est désormais
+renseigné avec des valeurs exclusivement fictives et les vocabulaires
+existants. Pour DateReceived, les dates de prélèvement et de réception
+sont distinctes, explicites, ordonnées et alignées à la minute pour éviter
+une incompatibilité de précision du widget natif. La cause particulière
+de ce champ reste à confirmer par la nouvelle recette.
+Aucun changement du schéma, des droits, des validateurs ou du code
+applicatif. L'assertion de persistance exacte est conservée.
