@@ -74,6 +74,13 @@ try:
         require(len(analyses) == 1, "Wrong restored analysis scope")
         analysis = analyses[0]
         require(sample.getField("Origin").get(sample) == origin, "Wrong restored provenance")
+        from senaite.trimeta.samplefields.qualitydata.chronology import civil
+        start, end = [civil(sample.getField(name).get(sample)) for name in ("ExtractionDate", "ExtractionEndDate")]
+        if key == "QAT-0001":
+            require(str(start) == "2026-12-15" and str(end) == "2026-12-16",
+                    "Restored extraction dates differ")
+        else:
+            require(start is None and end is None, "Rejected second row persisted dates")
         require(Decimal(str(analysis.getResult()).replace(",", ".")) == Decimal(value),
                 "Wrong restored measurement")
         require(analysis.getWorksheet().getId() == "WS-001"

@@ -553,9 +553,14 @@ try:
     from DateTime import DateTime
     for sample, _, _ in baseline:
         field = sample.getField("ExtractionEndDate")
-        require(field is not None and not field.required and not field.get(sample),
-                "New extraction end date not optional on existing sample")
-        require(sample_error(sample) is None, "Empty extraction dates rejected")
+        require(field is not None and not field.required,
+                "New extraction end date not optional")
+        require(sample_error(sample) is None, "Persisted extraction chronology invalid")
+        from senaite.trimeta.samplefields.qualitydata.chronology import civil
+        if sample.getId() == "QAT-0001":
+            require(str(civil(field.get(sample))) == "2026-12-16", "Imported extraction end missing")
+        else:
+            require(not field.get(sample), "Rejected row acquired extraction end")
         require(sample_error(sample, {"ExtractionEndDate": DateTime("2026/12/17")}) is not None,
                 "Extraction end accepted without start")
         require(sample_error(sample, {"ExtractionDate": DateTime("2026/12/17"),

@@ -398,7 +398,15 @@ jobs:
               sample_original = export_samples()
               initial_rows = sample_rows(sample_original)
               origin = next(address[:-1] for address, value in initial_rows[0].items() if value == "Origin")
-              changes = {origin + "3": "Recette CI A", origin + "4": "Recette CI B"}
+              start = next(address[:-1] for address, value in initial_rows[0].items() if value == "ExtractionDate")
+              end = next(address[:-1] for address, value in initial_rows[0].items() if value == "ExtractionEndDate")
+              changes = {origin + "3": "Recette CI A", origin + "4": "Recette CI B",
+                         start + "3": "2026-12-15", end + "3": "2026-12-16"}
+              invalid_dates = dict(changes)
+              invalid_dates[start + "4"] = "2026-12-17"
+              invalid_dates[end + "4"] = "2026-12-16"
+              import_samples(change_sample_cells(sample_original, invalid_dates), "ne peut pas précéder")
+              assert sample_rows(export_samples())[1:] == initial_rows[1:], "Invalid chronology changed samples"
               assert all(initial_rows[i - 1][origin + str(i)] != changes[origin + str(i)] for i in (3, 4))
               # One valid edit precedes a forbidden UID edit in the second row.
               tampered = dict(changes, B4=initial_rows[2]["B3"])
@@ -411,6 +419,8 @@ jobs:
               expected_rows = [dict(row) for row in initial_rows[1:]]
               expected_rows[1][origin + "3"] = changes[origin + "3"]
               expected_rows[2][origin + "4"] = changes[origin + "4"]
+              expected_rows[1][start + "3"] = changes[start + "3"]
+              expected_rows[1][end + "3"] = changes[end + "3"]
               assert after_import[1:] == expected_rows, "Unintended sample header changes"
               import_samples(valid_samples, "Modèle périmé")
               assert sample_rows(export_samples())[1:] == after_import[1:], "Replay changed samples"
