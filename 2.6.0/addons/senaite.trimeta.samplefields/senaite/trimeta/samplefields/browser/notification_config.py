@@ -50,6 +50,36 @@ def parse(form):
     return notification_policy.validate(config)
 
 
+def preview(site, request, config, utc_now):
+    """Projection de la prochaine fenetre, a partir des donnees visibles.
+    
+    Ne lit pas la file du worker isole, ne reserve et ne transmet rien.
+    """
+    if request.get("REQUEST_METHOD") != "GET" or access(site) != "manage":
+        raise Unauthorized("Notification preview denied")
+    config = notification_policy.validate(config)
+    scheduled = notification_policy.next_slot(config, utc_now)
+    if scheduled is None:
+        return dict(scheduled="", rows=(), total=0, day="")
+    local = scheduled + datetime.timedelta(hours=3)
+    from senaite.trimeta.samplefields.browser.reminders import RemindersView, CATEGORY_LABELS, LABELS
+    view = RemindersView(site, request)
+    view.authorize()
+    categories = set(config["categories"])
+    rows = []
+    if categories.intersection(("stock", "certificate", "calibration")):
+        stock, instruments = view.collect(local.date(), config["horizon"])
+        rows.extend(stock)
+        rows.extend(instruments)
+    if categories.intersection(("audit", "corrective")):
+        rows.extend(view.quality(local.date(), config["horizon"]))
+    planned = notification_policy.plan(config, scheduled, rows, CATEGORIES)
+    display = tuple(dict(row, category_label=CATEGORY_LABELS[row["category"]],
+                         state_label=LABELS[row["state_code"]]) for row in planned[:30])
+    return dict(scheduled=local.strftime("%Y-%m-%d %H:%M"),
+                day=local.date().isoformat(), rows=display, total=len(planned))
+
+
 class NotificationConfigView(BrowserView):
     template = ViewPageTemplateFile(str("templates/notification_config.pt"))
 
@@ -92,6 +122,7 @@ class NotificationConfigView(BrowserView):
         try:
             self.config = notification_policy.validate(store["config"])
             self.revision = store["revision"]
+            self.preview = preview(self.context, request, self.config, datetime.datetime.utcnow())
             self.days = tuple(("day_%s" % i, label, i in self.config["weekdays"])
                               for i, label in enumerate(DAY_LABELS))
             self.categories = tuple(("cat_"+cat, label, cat in self.config["categories"])

@@ -209,6 +209,10 @@ def check_inventory(page):
             bar = page.locator(selector + " .bg-info")
             expect(bar).to_be_visible()
             assert bar.bounding_box()["width"] > 0
+        if path == "@@trimeta-notification-config":
+            preview = page.locator("#trimeta-config-preview")
+            expect(preview).to_be_visible()
+            assert "Politique désactivée" in preview.inner_text()
         if path == "@@trimeta-reminders":
             expect(page.locator("#trimeta-notification-preview")).to_be_visible()
             assert "Simulation des notifications" in page.locator(selector).inner_text()

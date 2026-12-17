@@ -31,6 +31,19 @@ class TestNotificationPolicy(unittest.TestCase):
         self.assertEqual(policy.slot(midnight, datetime.datetime(2026,12,16,21,0)),
                          "2026-12-17")
 
+    def test_next_slot(self):
+        self.assertIsNone(policy.next_slot(policy.defaults(), self.utc))
+        self.assertEqual(policy.next_slot(self.config, self.utc), self.utc)
+        self.assertEqual(policy.next_slot(self.config, self.utc-datetime.timedelta(minutes=1)), self.utc)
+        self.assertEqual(policy.next_slot(self.config, self.utc+datetime.timedelta(minutes=15)),
+                         self.utc+datetime.timedelta(days=1))
+        friday = self.utc+datetime.timedelta(days=1, minutes=15)
+        self.assertEqual(policy.next_slot(self.config, friday),
+                         self.utc+datetime.timedelta(days=4))
+        sunday = dict(self.config, weekdays=(6,), hour=0)
+        self.assertEqual(policy.next_slot(sunday, self.utc),
+                         datetime.datetime(2026,12,19,21,0))
+
     def test_fail_closed(self):
         for change in (dict(mode="live"), dict(route="real"), dict(hour=True),
                        dict(window_minutes=0), dict(weekdays=(True,)),

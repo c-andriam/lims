@@ -453,6 +453,37 @@ try:
         request.set("REQUEST_METHOD", previous_method)
         checkpoint.rollback()
     print("PASS configuration HTTP, role denial, stale revision and route protection")
+    from senaite.trimeta.samplefields.browser.notification_config import preview
+    from senaite.trimeta.samplefields.notification_storage import STORE as QUEUE_STORE
+    import datetime
+    previous_method = request.get("REQUEST_METHOD")
+    try:
+        newSecurityManager(request, manager.__of__(site.acl_users))
+        request.set("REQUEST_METHOD", "GET")
+        before = (config["revision"], IAnnotations(site)[QUEUE_STORE]["revision"],
+                  audit_store["revision"], action_store["revision"])
+        clock = datetime.datetime(2027,1,18,5,0)
+        result = preview(site, request, config["config"], clock)
+        require(result["total"] == 0 and not result["scheduled"], "Disabled preview planned alerts")
+        active = dict(config["config"], enabled=True, hour=8, categories=("audit",))
+        result = preview(site, request, active, clock)
+        require(result["day"] == "2027-01-18" and result["total"] == 2
+                and all(row["category"] == "audit" and row["state_code"] == "overdue"
+                        for row in result["rows"]), "Incorrect projected audit alerts")
+        require(before == (config["revision"], IAnnotations(site)[QUEUE_STORE]["revision"],
+                           audit_store["revision"], action_store["revision"]),
+                "Preview mutated persistent state")
+        newSecurityManager(request, analyst.__of__(site.acl_users))
+        try:
+            preview(site, request, active, clock)
+        except Unauthorized:
+            pass
+        else:
+            raise AssertionError("Analyst accessed policy preview")
+    finally:
+        newSecurityManager(None, admin.__of__(app.acl_users))
+        request.set("REQUEST_METHOD", previous_method)
+    print("PASS configured preview, exact local slot, category restriction and no mutation")
 
 
 

@@ -33,6 +33,23 @@
     <textarea id="reason" name="reason" class="form-control" required="required" maxlength="512" rows="3"></textarea>
     <button class="btn btn-primary mt-3">Enregistrer la simulation</button>
   </form>
+  <section id="trimeta-config-preview" class="mt-4">
+    <h2>Projection de la prochaine fenêtre</h2>
+    <p tal:condition="not:view/config/enabled">Politique désactivée : aucun traitement prévu.</p>
+    <div tal:condition="view/config/enabled" tal:define="p view/preview">
+      <p>Créneau simulé (Madagascar) : <strong tal:content="p/scheduled"></strong>.
+        Horizon : <span tal:content="view/config/horizon"></span> jours.</p>
+      <p><strong tal:content="p/total"></strong> alertes candidates. Les 30 premières sont affichées.</p>
+      <div class="table-responsive"><table class="table table-sm table-striped">
+        <thead><tr><th>Catégorie</th><th>Référence</th><th>État</th><th>Date</th></tr></thead>
+        <tbody><tr tal:repeat="r p/rows"><td tal:content="r/category_label"></td>
+          <td tal:content="r/reference"></td><td tal:content="r/state_label"></td>
+          <td tal:content="r/date"></td></tr></tbody>
+      </table></div>
+      <p tal:condition="not:p/rows">Aucune alerte candidate.</p>
+    </div>
+    <p class="text-muted">Projection calculée avec les données actuellement visibles et la date du créneau. Ne tient pas compte des envois passés ; aucune réservation, aucun envoi, aucun déclenchement automatique.</p>
+  </section>
   <h2 class="mt-4">Historique des paramètres</h2>
   <p tal:condition="not:view/history">Aucune modification enregistrée.</p>
   <details class="mb-2" tal:repeat="e view/history">

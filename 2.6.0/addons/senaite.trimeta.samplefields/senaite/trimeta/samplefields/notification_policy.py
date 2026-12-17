@@ -65,6 +65,24 @@ def slot(policy, utc_now):
     return local.date().isoformat()
 
 
+def next_slot(policy, utc_now):
+    """Prochain instant eligible, UTC; maintenant si la fenetre est ouverte."""
+    policy = validate(policy)
+    current = slot(policy, utc_now)
+    if not policy["enabled"]:
+        return None
+    if current is not None:
+        return utc_now
+    offset = datetime.timedelta(hours=3)
+    local = utc_now + offset
+    for delta in range(8):
+        day = local.date() + datetime.timedelta(days=delta)
+        start = datetime.datetime.combine(day, datetime.time(policy["hour"], policy["minute"]))
+        if day.weekday() in policy["weekdays"] and start >= local:
+            return start - offset
+    return None
+
+
 def plan(policy, utc_now, rows, authorized_categories, existing_ids=()):
     """Plan de simulation, a partir de donnees deja autorisees.
 
