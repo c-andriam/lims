@@ -409,7 +409,9 @@ try:
     import unittest
     from senaite.trimeta.samplefields.tests.test_notification_transport import test_suite as smtp_suite
     from senaite.trimeta.samplefields.tests.test_notification_worker import test_suite as worker_suite
-    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite([smtp_suite(), worker_suite()]))
+    from senaite.trimeta.samplefields.tests.test_notification_scheduler import test_suite as scheduler_suite
+    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(
+        [smtp_suite(), worker_suite(), scheduler_suite()]))
     require(result.wasSuccessful(), "Native SMTP/worker qualification failed")
     print("PASS native SMTP and transactional worker on dedicated ZODB")
 
