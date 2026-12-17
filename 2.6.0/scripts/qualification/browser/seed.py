@@ -74,6 +74,9 @@ try:
     if api.get_workflow_status_of(ws) != 'open' or any(
             api.get_workflow_status_of(a) != 'assigned' for a in analyses):
         raise RuntimeError('Unexpected worksheet or analysis state')
+    # Synthetic binary payload used only by the isolated recovery test.
+    from ZODB.blob import Blob
+    site._trimeta_qa_recovery_blob = Blob(b"Trimeta synthetic recovery fixture v1\n")
     site._trimeta_qa_seed = True
     transaction.commit()
     for obj in samples + [ws]:
