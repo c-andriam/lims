@@ -45,7 +45,21 @@ def transition(old, parent, payload, actor, now, revision):
     return values
 
 
+def verify(old, outcome, reason, actor, now, revision):
+    require(old and old["progress"] == 100, "Realisation a 100 % requise.")
+    require(not old.get("verification"), "Verification deja enregistree.")
+    require(actor and actor not in (old["created_by"], old["updated_by"]),
+            "Un autre gestionnaire doit verifier l'efficacite.")
+    require(outcome in ("effective", "ineffective"), "Decision invalide.")
+    reason = text_field(reason, 4000, True)
+    return dict(old, revision=revision, updated_by=actor, updated_at=now,
+                verification=dict(outcome=outcome, reason=reason,
+                                  actor=actor, date=now, source_revision=old["revision"]))
+
+
 def status(row, today):
+    if row.get("verification"):
+        return row["verification"]["outcome"]
     if row["progress"] == 100:
         return "declared_complete"
     if date_only(row["due"]) < date_only(today):

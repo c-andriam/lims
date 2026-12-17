@@ -33,6 +33,19 @@ class TestCorrective(unittest.TestCase):
             with self.assertRaises(Refused):
                 self.make(**changes)
 
+    def test_independent_effectiveness(self):
+        row = self.make(progress="100", evidence="Report")
+        with self.assertRaises(Refused):
+            corrective.verify(row, "effective", "Proof", "actor", "now", 2)
+        result = corrective.verify(row, "effective", "Proof", "other", "now", 2)
+        self.assertEqual(corrective.status(result, "2026-12-20"), "effective")
+        self.assertNotIn("verification", row)
+        with self.assertRaises(Refused):
+            corrective.verify(result, "effective", "Proof", "third", "now", 3)
+        changed = corrective.transition(result, self.parent, dict(self.payload, progress="90"),
+                                        "actor", "later", 3)
+        self.assertNotIn("verification", changed)
+
     def test_gantt(self):
         row = self.make()
         bar = corrective.gantt(row, "2026-12-17", 10)

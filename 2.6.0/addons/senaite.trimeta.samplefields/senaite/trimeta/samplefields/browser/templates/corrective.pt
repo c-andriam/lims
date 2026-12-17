@@ -5,7 +5,7 @@
   <h1>Actions correctives — <span tal:content="view/parent"></span></h1>
   <a class="btn btn-sm btn-secondary" tal:attributes="href string:${view/audit_url}?id=${view/parent}">Retour audit</a>
   <a class="btn btn-sm btn-secondary" tal:attributes="href string:${view/url}?audit_id=${view/parent}">Liste</a>
-  <a class="btn btn-sm btn-primary" tal:condition="view/manager" tal:attributes="href string:${view/url}?audit_id=${view/parent}&amp;mode=create">Nouvelle action</a>
+  <a class="btn btn-sm btn-primary" tal:condition="python:view.manager and not view.closed" tal:attributes="href string:${view/url}?audit_id=${view/parent}&amp;mode=create">Nouvelle action</a>
   <tal:list condition="python:mode=='list' and not item">
     <form method="get" class="form-inline my-3">
       <input type="hidden" name="audit_id" tal:attributes="value view/parent"/>
@@ -22,7 +22,7 @@
         <td tal:content="r/responsible"></td><td tal:content="r/start"></td><td tal:content="r/due"></td>
         <td><span tal:content="r/progress"></span>% · <span tal:content="r/state"></span></td>
         <td><div class="bg-light" tal:condition="r/bar" style="height:20px">
-          <div class="bg-info" tal:attributes="style string:height:20px;${r/bar_style}"></div></div>
+          <div class="bg-info" tal:attributes="style r/bar_style"></div></div>
           <span tal:condition="not:r/bar">Hors fenêtre</span></td>
       </tr></tbody>
     </table></div>
@@ -30,11 +30,28 @@
   </tal:list>
   <tal:detail condition="python:mode=='list' and item">
     <h2 tal:content="item/id"></h2>
-    <a class="btn btn-sm btn-outline-primary" tal:condition="view/manager" tal:attributes="href string:${view/url}?audit_id=${view/parent}&amp;id=${item/id}&amp;mode=edit">Modifier</a>
+    <a class="btn btn-sm btn-outline-primary" tal:condition="python:view.manager and not view.closed" tal:attributes="href string:${view/url}?audit_id=${view/parent}&amp;id=${item/id}&amp;mode=edit">Modifier</a>
     <dl class="row mt-3"><tal:f repeat="f view/fields">
       <dt class="col-sm-3" tal:content="python:f[1]"></dt>
       <dd class="col-sm-9" style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:item[f[0]]"></dd>
     </tal:f></dl>
+    <div tal:condition="python:item.get('verification')" tal:define="v python:item.get('verification')">
+      <h3>Vérification d'efficacité</h3>
+      <p><span tal:content="v/outcome"></span> — <span tal:content="v/actor"></span> — <span tal:content="v/date"></span></p>
+      <p style="white-space:pre-wrap" tal:content="v/reason"></p>
+    </div>
+    <form tal:condition="view/can_verify" method="post" tal:attributes="action view/url" class="mb-3">
+      <tal:auth replace="structure context/@@authenticator/authenticator"/>
+      <input type="hidden" name="operation" value="verify"/>
+      <input type="hidden" name="audit_id" tal:attributes="value view/parent"/>
+      <input type="hidden" name="id" tal:attributes="value item/id"/>
+      <input type="hidden" name="revision" tal:attributes="value view/revision"/>
+      <label>Décision<select name="outcome" class="form-control" required="required">
+        <option value="">Choisir</option><option value="effective">Efficace</option><option value="ineffective">Inefficace</option>
+      </select></label>
+      <label>Justification<textarea name="reason" maxlength="4000" required="required" class="form-control"></textarea></label>
+      <button class="btn btn-primary">Enregistrer la vérification</button>
+    </form>
     <h3>Historique</h3>
     <details tal:repeat="e view/history" class="mb-2">
       <summary>Révision <span tal:content="e/number"></span> · <span tal:content="e/actor"></span> · <span tal:content="e/date"></span> UTC</summary>
@@ -42,6 +59,7 @@
       <tbody><tr tal:repeat="f view/fields"><th tal:content="python:f[1]"></th>
         <td style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:(e['before'] or {}).get(f[0],'—')"></td>
         <td style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:e['after'][f[0]]"></td></tr></tbody></table>
+      <p tal:condition="python:e['after'].get('verification')" tal:define="v python:e['after'].get('verification')">Décision : <span tal:content="v/outcome"></span> — <span tal:content="v/reason"></span></p>
     </details>
   </tal:detail>
   <form method="post" tal:condition="python:mode in ('create','edit')" tal:attributes="action view/url" class="mt-3">

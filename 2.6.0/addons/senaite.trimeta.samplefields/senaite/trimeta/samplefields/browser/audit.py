@@ -46,6 +46,20 @@ def persist(store, operation, identifier, expected, payload, actor, now):
     return new
 
 
+def close_audit(store, actions, identifier, expected, action_expected, reason, actor, now):
+    require(store["revision"] == expected, "Registre modifie. Actualisez la page.")
+    require((actions["revision"] if actions is not None else 0) == action_expected,
+            "Actions modifiees. Actualisez la page.")
+    old = store["items"].get(audit.audit_id(identifier))
+    require(expected < 99999999, "Revision hors limites.")
+    new = audit.close(old, actions["items"].values() if actions is not None else (),
+                      reason, actor, now, expected+1)
+    require(store["journal"].insert(new["revision"], audit.event(old, new)), "Conflit journal.")
+    store["items"][new["id"]] = new
+    store["revision"] = new["revision"]
+    return new
+
+
 def number(value, minimum, maximum):
     require(isinstance(value, string_types) and re.match(r"^[0-9]{1,8}\Z", value),
             "Parametre numerique invalide.")
@@ -77,10 +91,18 @@ class AuditView(BrowserView):
             try:
                 form = request.form
                 payload = dict((key, form.get(key, "")) for key in audit.FIELDS)
-                row = persist(store, form.get("operation"), form.get("id", ""),
-                              number(form.get("revision"), 0, 99999999), payload,
-                              to_text(getSecurityManager().getUser().getId()),
-                              datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"))
+                actor = to_text(getSecurityManager().getUser().getId())
+                now = datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+                expected = number(form.get("revision"), 0, 99999999)
+                if form.get("operation") == "close":
+                    from senaite.trimeta.samplefields.browser.corrective import STORE as ACTION_STORE
+                    actions = IAnnotations(self.context).get(ACTION_STORE)
+                    row = close_audit(store, actions, form.get("id", ""), expected,
+                                      number(form.get("action_revision"), 0, 99999999),
+                                      form.get("reason"), actor, now)
+                else:
+                    row = persist(store, form.get("operation"), form.get("id", ""),
+                                  expected, payload, actor, now)
                 IAnnotations(self.context)[STORE] = store
             except Exception as exc:
                 try:
@@ -107,6 +129,10 @@ class AuditView(BrowserView):
             self.item = store["items"].get(audit.audit_id(identifier)) if identifier else None
             require(not identifier or self.item is not None, "Audit introuvable.")
             require(self.mode != "edit" or self.item is not None, "Audit introuvable.")
+            require(self.mode != "edit" or not self.item.get("closure"), "Audit cloture.")
+            from senaite.trimeta.samplefields.browser.corrective import STORE as ACTION_STORE
+            actions = IAnnotations(self.context).get(ACTION_STORE)
+            self.action_revision = actions["revision"] if actions is not None else 0
             self.page = number(request.form.get("page", "1"), 1, 1000000)
             offset = (self.page - 1) * 30
             self.rows = []

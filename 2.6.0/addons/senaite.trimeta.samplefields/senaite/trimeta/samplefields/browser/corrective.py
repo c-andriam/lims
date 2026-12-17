@@ -16,16 +16,25 @@ from senaite.trimeta.samplefields.compat import to_text
 
 STORE = "senaite.trimeta.corrective.v1"
 LABELS = {"planned": u"Planifi\u00e9e", "in_progress": u"En cours",
-          "overdue": u"En retard", "declared_complete": u"R\u00e9alisation d\u00e9clar\u00e9e"}
+          "overdue": u"En retard", "declared_complete": u"R\u00e9alisation d\u00e9clar\u00e9e",
+          "effective": u"Efficacit\u00e9 v\u00e9rifi\u00e9e", "ineffective": u"Inefficace"}
 
 
 def persist(store, audits, operation, parent, identifier, expected, payload, actor, now):
     require(audits is not None and audit.audit_id(parent) in audits["items"], "Audit introuvable.")
     require(expected == store["revision"], "Registre modifie. Actualisez la page.")
-    require(operation in ("create", "update"), "Operation invalide.")
-    old = store["items"].get(corrective.action_id(identifier)) if operation == "update" else None
-    require(old is not None if operation == "update" else not identifier, "Reference invalide.")
-    new = corrective.transition(old, parent, payload, actor, now, expected+1)
+    require(not audits["items"][parent].get("closure"), "Audit cloture.")
+    require(operation in ("create", "update", "verify"), "Operation invalide.")
+    old = store["items"].get(corrective.action_id(identifier)) if operation != "create" else None
+    require(old is not None if operation != "create" else not identifier, "Reference invalide.")
+    require(not old or old["audit_id"] == parent, "Action hors audit.")
+    if operation == "verify":
+        new = corrective.verify(old, payload.get("outcome"), payload.get("reason"),
+                                actor, now, expected+1)
+    else:
+        new = corrective.transition(old, parent, payload, actor, now, expected+1)
+    # Shared persistent mapping fences concurrent closure and action changes.
+    audits["action_epoch"] = audits.get("action_epoch", 0) + 1
     require(store["journal"].insert(new["revision"], audit.event(old, new)), "Conflit journal.")
     store["items"][new["id"]] = new
     store["revision"] = new["revision"]
@@ -62,7 +71,9 @@ class CorrectiveView(BrowserView):
                 parent = audit.audit_id(form.get("audit_id", ""))
                 row = persist(store, audits, form.get("operation"), parent,
                               form.get("id", ""), number(form.get("revision"), 0, 99999999),
-                              dict((key, form.get(key, "")) for key in corrective.FIELDS),
+                              (dict(outcome=form.get("outcome"), reason=form.get("reason"))
+                               if form.get("operation") == "verify" else
+                               dict((key, form.get(key, "")) for key in corrective.FIELDS)),
                               to_text(getSecurityManager().getUser().getId()),
                               datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"))
                 annotations[STORE] = store
@@ -80,15 +91,20 @@ class CorrectiveView(BrowserView):
         try:
             self.parent = audit.audit_id(form.get("audit_id", ""))
             require(audits is not None and self.parent in audits["items"], "Audit introuvable.")
+            self.closed = bool(audits["items"][self.parent].get("closure"))
             self.mode = form.get("mode", "list")
             require(self.mode in ("list", "create", "edit"), "Vue invalide.")
-            if self.mode != "list" and not self.manager:
+            if self.mode != "list" and (not self.manager or self.closed):
                 raise Unauthorized("Audit manager required")
             identifier = form.get("id", "")
             self.item = store["items"].get(corrective.action_id(identifier)) if identifier else None
             require(not identifier or (self.item and self.item["audit_id"] == self.parent), "Action introuvable.")
             require(self.mode != "edit" or self.item, "Action introuvable.")
             require(self.mode != "create" or not identifier, "Reference invalide.")
+            self.can_verify = bool(self.manager and not self.closed and self.item
+                and self.item["progress"] == 100 and not self.item.get("verification")
+                and getSecurityManager().getUser().getId() not in
+                (self.item["created_by"], self.item["updated_by"]))
             self.revision = store["revision"]
             self.today = datetime.date.today().isoformat()
             self.window = audit.calendar(form.get("window", self.today), True)
@@ -109,7 +125,7 @@ class CorrectiveView(BrowserView):
                 self.total = len(rows)
                 for row in rows[offset:offset+30]:
                     bar = corrective.gantt(row, self.window)
-                    style = "margin-left:%.6f%%;width:%.6f%%" % (bar["left"], bar["width"]) if bar else ""
+                    style = "height:20px;margin-left:%.6f%%;width:%.6f%%" % (bar["left"], bar["width"]) if bar else ""
                     self.rows.append(dict(row, state=LABELS[corrective.status(row, self.today)],
                                           bar=bar, bar_style=style))
             self.pages = max(1, (self.total+29)//30)

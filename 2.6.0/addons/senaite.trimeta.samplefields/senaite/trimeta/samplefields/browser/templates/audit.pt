@@ -23,7 +23,7 @@
   <tal:detail condition="python:mode=='list' and item">
     <h2 tal:content="item/id"></h2>
     <a class="btn btn-sm btn-outline-primary" tal:attributes="href string:${context/portal_url}/@@trimeta-corrective?audit_id=${item/id}">Actions correctives / GANTT</a>
-    <a class="btn btn-sm btn-outline-primary" tal:condition="view/manager"
+    <a class="btn btn-sm btn-outline-primary" tal:condition="python:view.manager and not item.get('closure')"
        tal:attributes="href string:${view/url}?mode=edit&amp;id=${item/id}">Modifier</a>
     <dl class="row mt-3">
       <tal:f repeat="f view/fields">
@@ -33,6 +33,19 @@
     </dl>
     <p>Dernière modification (UTC) : <span tal:content="item/updated_at"></span>
       — <span tal:content="item/updated_by"></span></p>
+    <div tal:condition="python:item.get('closure')" tal:define="c python:item.get('closure')">
+      <h3>Audit clôturé</h3><p><span tal:content="c/actor"></span> — <span tal:content="c/date"></span> UTC</p>
+      <p style="white-space:pre-wrap" tal:content="c/reason"></p>
+    </div>
+    <form tal:condition="python:view.manager and not item.get('closure')" method="post" tal:attributes="action view/url" class="mb-3">
+      <tal:auth replace="structure context/@@authenticator/authenticator"/>
+      <input type="hidden" name="operation" value="close"/>
+      <input type="hidden" name="id" tal:attributes="value item/id"/>
+      <input type="hidden" name="revision" tal:attributes="value view/revision"/>
+      <input type="hidden" name="action_revision" tal:attributes="value view/action_revision"/>
+      <label>Justification de clôture<textarea name="reason" maxlength="4000" required="required" class="form-control"></textarea></label>
+      <button class="btn btn-primary">Clôturer</button>
+    </form>
     <h3>Historique des versions</h3>
     <details class="mb-2" tal:repeat="e view/history">
       <summary>Révision <span tal:content="e/number"></span> · <span tal:content="e/date"></span> · <span tal:content="e/actor"></span></summary>

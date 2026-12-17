@@ -57,6 +57,7 @@ def audit_id(value):
 
 def transition(old, payload, actor, now, revision):
     """Retourne une nouvelle fiche; ne modifie jamais les anciennes versions."""
+    require(not old or not old.get("closure"), "Audit cloture.")
     require(set(payload) == set(FIELDS), "Champs audit invalides.")
     require(actor and 1 <= revision <= 99999999, "Revision ou auteur invalide.")
     date = calendar(payload["date"], True)
@@ -76,6 +77,19 @@ def transition(old, payload, actor, now, revision):
                   updated_by=actor, updated_at=now,
                   revision=revision)
     return values
+
+
+def close(old, actions, reason, actor, now, revision):
+    require(old and not old.get("closure"), "Audit absent ou deja cloture.")
+    require(actor, "Auteur requis.")
+    linked = [row for row in actions if row["audit_id"] == old["id"]]
+    require(not old["finding"] or linked, "Un ecart exige une action corrective.")
+    require(all(row["progress"] == 100 and
+                (row.get("verification") or {}).get("outcome") == "effective"
+                for row in linked), "Toutes les actions doivent etre efficaces.")
+    return dict(old, revision=revision, updated_by=actor, updated_at=now,
+                closure=dict(actor=actor, date=now, reason=text_field(reason, 4000, True),
+                             actions=tuple(sorted((row["id"], row["revision"]) for row in linked))))
 
 
 def event(old, new):

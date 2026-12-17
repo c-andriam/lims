@@ -35,6 +35,20 @@ class TestAudit(unittest.TestCase):
         with self.assertRaises(Refused):
             audit.transition(first, self.data, "b", "now", 2)
 
+    def test_close(self):
+        row = audit.transition(None, self.data, "a", "now", 1)
+        with self.assertRaises(Refused):
+            audit.close(row, [], "Proof", "a", "now", 2)
+        action = dict(id="ACT-00000001", audit_id=row["id"], revision=3, progress=100)
+        with self.assertRaises(Refused):
+            audit.close(row, [action], "Proof", "a", "now", 2)
+        action["verification"] = dict(outcome="effective")
+        closed = audit.close(row, [action], "Proof", "a", "now", 2)
+        self.assertEqual(closed["closure"]["actions"], (("ACT-00000001", 3),))
+        self.assertNotIn("closure", row)
+        with self.assertRaises(Refused):
+            audit.transition(closed, dict(self.data, finding="New"), "a", "now", 3)
+
     def test_validation(self):
         for change in (dict(date="2026-02-30"), dict(next_date="2026-12-16"),
                        dict(auditor=""), dict(observation="x"*4001),
