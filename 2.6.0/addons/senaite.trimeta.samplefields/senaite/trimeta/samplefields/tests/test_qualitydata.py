@@ -24,7 +24,7 @@ from senaite.trimeta.samplefields.tests.utils import SampleFactory
 # Nombre de champs attendu par sous-section, d'apres le cahier des
 # charges. Un ecart signale un champ ajoute ou perdu.
 EXPECTED_SECTION_SIZES = {
-    "extraction": 3,
+    "extraction": 4,
     "hplc": 4,
     "desiccator": 3,
     "awmeter": 3,

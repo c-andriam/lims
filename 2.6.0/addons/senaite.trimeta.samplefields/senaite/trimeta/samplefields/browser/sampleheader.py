@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """C05: vue native conservee, seul le gabarit de presentation change."""
+import transaction
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
+from zope.i18nmessageid import MessageFactory
+from senaite.trimeta.samplefields.qualitydata.chronology import sample_error, FIELDS
 from zope.i18n import translate
 from senaite.trimeta.samplefields.browser.sample_decimal import (
     SAMPLE_DECIMAL_FIELDS, display_decimal, normalize_sample_decimal)
@@ -12,6 +15,30 @@ from senaite.trimeta.samplefields.qualitydata.presentation import (
 
 class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
     template = ViewPageTemplateFile("templates/sampleheader.pt")
+
+    def handle_form_submit(self, request=None):
+        # Validate the combined values, not each field against stale data.
+        if request is None or not any(name in request.form for name in FIELDS):
+            return super(TrimetaSampleHeaderViewlet, self).handle_form_submit(request)
+        point = transaction.savepoint(optimistic=True)
+        try:
+            errors = super(TrimetaSampleHeaderViewlet, self).handle_form_submit(request)
+            if errors:
+                point.rollback()
+                return errors
+            message = sample_error(self.context)
+            if message:
+                point.rollback()
+                return {"ExtractionEndDate": translate(
+                    MessageFactory("senaite.trimeta.samplefields")(message), context=request)}
+            return errors
+        except Exception:
+            try:
+                point.rollback()
+            except Exception:
+                transaction.doom()
+                raise
+            raise
 
     def excel_token(self):
         from plone.protect import createToken

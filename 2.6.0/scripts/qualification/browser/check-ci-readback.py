@@ -548,6 +548,24 @@ try:
     print("PASS draft publication denied for both persisted samples")
 
     # Exercise actual native transitions on the persisted first sample.
+    # New optional field is readable on existing sample schema, with civil date validation.
+    from senaite.trimeta.samplefields.qualitydata.chronology import sample_error
+    from DateTime import DateTime
+    for sample, _, _ in baseline:
+        field = sample.getField("ExtractionEndDate")
+        require(field is not None and not field.required and not field.get(sample),
+                "New extraction end date not optional on existing sample")
+        require(sample_error(sample) is None, "Empty extraction dates rejected")
+        require(sample_error(sample, {"ExtractionEndDate": DateTime("2026/12/17")}) is not None,
+                "Extraction end accepted without start")
+        require(sample_error(sample, {"ExtractionDate": DateTime("2026/12/17"),
+                                      "ExtractionEndDate": DateTime("2026/12/16")}) is not None,
+                "Extraction end before start accepted")
+        require(sample_error(sample, {"ExtractionDate": DateTime("2026/12/17"),
+                                      "ExtractionEndDate": DateTime("2026/12/17")}) is None,
+                "Same-day extraction rejected")
+    print("PASS optional extraction end field and native civil chronology")
+
     # The second sample stays a draft. All mutations below are aborted.
     import json
     from AccessControl import Unauthorized, getSecurityManager

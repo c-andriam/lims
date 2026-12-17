@@ -495,3 +495,12 @@ msgstr "Date de vérification"
 
 msgid "Conformity"
 msgstr "Conformité"
+
+msgid "Extraction end date"
+msgstr "Date de fin d'extraction"
+
+msgid "Extraction start date required when end date is provided."
+msgstr "Renseignez la date de début d'extraction avant la date de fin."
+
+msgid "Extraction end date cannot precede start date."
+msgstr "La date de fin d'extraction ne peut pas précéder la date de début."

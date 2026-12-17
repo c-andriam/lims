@@ -2,7 +2,7 @@
 """
 Extension de schema: section "Assurance Qualite" du type Sample.
 
-Les 41 champs sont declares par sous-section, dans l'ordre exact du
+Les champs sont declares par sous-section, dans l'ordre exact du
 document AMELIORATIONS SENAITE LIMS. Chaque sous-section est un tuple
 (identifiant, titre affiche, liste de champs); c'est cette structure qui
 sert a la fois:
@@ -69,6 +69,7 @@ def instrument_check_fields():
 SECTIONS = (
     ("extraction", _(u"Extraction"), [
         date_field("ExtractionDate", _(u"Extraction start date")),
+        date_field("ExtractionEndDate", _(u"Extraction end date")),
         operator_field("ExtractionOperator", _(u"Extraction operator")),
         count_field("ExtractionCount", _(u"Number of extractions")),
     ]),
