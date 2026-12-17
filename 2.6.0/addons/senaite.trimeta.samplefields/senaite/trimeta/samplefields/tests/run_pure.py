@@ -312,6 +312,7 @@ PURE_CASES = [
     ("test_metrology.py", None),
     ("test_reminders.py", None),
     ("test_audit.py", None),
+    ("test_corrective.py", None),
     ("test_inventory.py", None),
     ("test_csv_preview.py", None),
     ("test_coa_validation.py", None),

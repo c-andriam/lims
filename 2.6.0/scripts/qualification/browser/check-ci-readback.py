@@ -234,6 +234,54 @@ try:
         request.set("REQUEST_METHOD", previous_method)
         checkpoint.rollback()
     print("PASS audit POST, actor, stale revision and role denial")
+    from senaite.trimeta.samplefields.browser.corrective import CorrectiveView, STORE as ACTION_STORE
+    from senaite.trimeta.samplefields.corrective import FIELDS as ACTION_FIELDS
+    action_store = IAnnotations(site)[ACTION_STORE]
+    checkpoint = transaction.savepoint(optimistic=True)
+    previous_method = request.get("REQUEST_METHOD")
+    try:
+        manager = site.acl_users.getUserById("qa_labmanager")
+        newSecurityManager(request, manager.__of__(site.acl_users))
+        request.set("REQUEST_METHOD", "POST")
+        request.form.clear()
+        row = action_store["items"]["ACT-00000001"]
+        payload = dict((key, row[key]) for key in ACTION_FIELDS)
+        payload.update(operation="update", id=row["id"], audit_id=row["audit_id"],
+                       revision="2", progress="100", evidence="QA evidence",
+                       _authenticator=createToken())
+        request.form.update(payload)
+        view = queryMultiAdapter((site, request), name="trimeta-corrective")
+        require(isinstance(view, CorrectiveView), "Corrective view missing")
+        view()
+        require(action_store["revision"] == 3 and
+                action_store["journal"][3]["actor"] == "qa_labmanager" and
+                action_store["items"][row["id"]]["progress"] == 100,
+                "Corrective POST failed")
+        view()
+        require(action_store["revision"] == 3, "Stale corrective write accepted")
+        analyst = site.acl_users.getUserById("qa_analyst")
+        newSecurityManager(request, analyst.__of__(site.acl_users))
+        try:
+            view()
+        except Unauthorized:
+            pass
+        else:
+            raise AssertionError("Analyst wrote corrective action")
+        external = site.acl_users.getUserById("qa_client")
+        newSecurityManager(request, external.__of__(site.acl_users))
+        request.set("REQUEST_METHOD", "GET")
+        try:
+            view()
+        except Unauthorized:
+            pass
+        else:
+            raise AssertionError("Client read corrective action")
+    finally:
+        newSecurityManager(None, admin.__of__(app.acl_users))
+        request.form.clear()
+        request.set("REQUEST_METHOD", previous_method)
+        checkpoint.rollback()
+    print("PASS corrective POST, audit link, history, stale revision and role denial")
 
 
 

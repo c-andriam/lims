@@ -117,6 +117,17 @@ try:
             and second["after"]["finding"] == "QA gap revised",
             "Restored audit chain mismatch")
     print("PASS restored audit and complete before/after history")
+    from senaite.trimeta.samplefields.browser.corrective import STORE as ACTION_STORE
+    actions = IAnnotations(site)[ACTION_STORE]
+    require(actions["revision"] == 2 and len(actions["items"]) == 1
+            and list(actions["journal"].keys()) == [1, 2], "Wrong restored corrective scope")
+    first, second = actions["journal"][1], actions["journal"][2]
+    require(first["before"] is None and second["before"] == first["after"]
+            and second["after"] == actions["items"]["ACT-00000001"]
+            and second["after"]["audit_id"] == "AUD-00000001"
+            and first["after"]["progress"] == 0 and second["after"]["progress"] == 25,
+            "Restored corrective chain mismatch")
+    print("PASS restored corrective action and linked audit history")
 finally:
     transaction.abort()
     setRequest(None)

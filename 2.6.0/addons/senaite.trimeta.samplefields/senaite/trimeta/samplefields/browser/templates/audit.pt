@@ -22,6 +22,7 @@
   </tal:listing>
   <tal:detail condition="python:mode=='list' and item">
     <h2 tal:content="item/id"></h2>
+    <a class="btn btn-sm btn-outline-primary" tal:attributes="href string:${context/portal_url}/@@trimeta-corrective?audit_id=${item/id}">Actions correctives / GANTT</a>
     <a class="btn btn-sm btn-outline-primary" tal:condition="view/manager"
        tal:attributes="href string:${view/url}?mode=edit&amp;id=${item/id}">Modifier</a>
     <dl class="row mt-3">

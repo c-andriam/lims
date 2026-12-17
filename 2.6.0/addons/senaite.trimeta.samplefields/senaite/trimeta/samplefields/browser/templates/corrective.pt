@@ -1,0 +1,73 @@
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:tal="http://xml.zope.org/namespaces/tal"
+ xmlns:metal="http://xml.zope.org/namespaces/metal" metal:use-macro="context/main_template/macros/master">
+<metal:main fill-slot="main">
+<div id="trimeta-corrective" tal:define="item view/item; mode view/mode">
+  <h1>Actions correctives — <span tal:content="view/parent"></span></h1>
+  <a class="btn btn-sm btn-secondary" tal:attributes="href string:${view/audit_url}?id=${view/parent}">Retour audit</a>
+  <a class="btn btn-sm btn-secondary" tal:attributes="href string:${view/url}?audit_id=${view/parent}">Liste</a>
+  <a class="btn btn-sm btn-primary" tal:condition="view/manager" tal:attributes="href string:${view/url}?audit_id=${view/parent}&amp;mode=create">Nouvelle action</a>
+  <tal:list condition="python:mode=='list' and not item">
+    <form method="get" class="form-inline my-3">
+      <input type="hidden" name="audit_id" tal:attributes="value view/parent"/>
+      <label for="window">Début du GANTT (90 jours)</label>
+      <input id="window" type="date" name="window" class="form-control mx-2" tal:attributes="value view/window"/>
+      <button class="btn btn-sm btn-primary">Afficher</button>
+    </form>
+    <div class="table-responsive">
+    <table class="table table-sm table-striped">
+      <thead><tr><th>Action</th><th>Responsable</th><th>Début</th><th>Échéance</th><th>Avancement / état</th>
+        <th style="min-width:220px"><span tal:content="view/window"></span> — <span tal:content="view/window_end"></span></th></tr></thead>
+      <tbody><tr tal:repeat="r view/rows">
+        <td><a tal:attributes="href string:${view/url}?audit_id=${view/parent}&amp;id=${r/id}" tal:content="r/title"></a></td>
+        <td tal:content="r/responsible"></td><td tal:content="r/start"></td><td tal:content="r/due"></td>
+        <td><span tal:content="r/progress"></span>% · <span tal:content="r/state"></span></td>
+        <td><div class="bg-light" tal:condition="r/bar" style="height:20px">
+          <div class="bg-info" tal:attributes="style string:height:20px;${r/bar_style}"></div></div>
+          <span tal:condition="not:r/bar">Hors fenêtre</span></td>
+      </tr></tbody>
+    </table></div>
+    <p tal:condition="not:view/rows">Aucune action dans cette page.</p>
+  </tal:list>
+  <tal:detail condition="python:mode=='list' and item">
+    <h2 tal:content="item/id"></h2>
+    <a class="btn btn-sm btn-outline-primary" tal:condition="view/manager" tal:attributes="href string:${view/url}?audit_id=${view/parent}&amp;id=${item/id}&amp;mode=edit">Modifier</a>
+    <dl class="row mt-3"><tal:f repeat="f view/fields">
+      <dt class="col-sm-3" tal:content="python:f[1]"></dt>
+      <dd class="col-sm-9" style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:item[f[0]]"></dd>
+    </tal:f></dl>
+    <h3>Historique</h3>
+    <details tal:repeat="e view/history" class="mb-2">
+      <summary>Révision <span tal:content="e/number"></span> · <span tal:content="e/actor"></span> · <span tal:content="e/date"></span> UTC</summary>
+      <table class="table table-sm"><thead><tr><th>Champ</th><th>Avant</th><th>Après</th></tr></thead>
+      <tbody><tr tal:repeat="f view/fields"><th tal:content="python:f[1]"></th>
+        <td style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:(e['before'] or {}).get(f[0],'—')"></td>
+        <td style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:e['after'][f[0]]"></td></tr></tbody></table>
+    </details>
+  </tal:detail>
+  <form method="post" tal:condition="python:mode in ('create','edit')" tal:attributes="action view/url" class="mt-3">
+    <tal:auth replace="structure context/@@authenticator/authenticator"/>
+    <input type="hidden" name="audit_id" tal:attributes="value view/parent"/>
+    <input type="hidden" name="id" tal:attributes="value python:item['id'] if item else ''"/>
+    <input type="hidden" name="revision" tal:attributes="value view/revision"/>
+    <input type="hidden" name="operation" tal:attributes="value python:'update' if item else 'create'"/>
+    <div class="form-group" tal:repeat="f view/fields">
+      <label tal:attributes="for python:f[0]" tal:content="python:f[1]"></label>
+      <textarea class="form-control" rows="4" maxlength="4000" tal:condition="python:f[2]=='textarea'"
+        tal:attributes="name python:f[0]; id python:f[0]" tal:content="python:(item or {}).get(f[0],'')"></textarea>
+      <input class="form-control" required="required" tal:condition="python:f[2]!='textarea'"
+        tal:attributes="type python:f[2]; name python:f[0]; id python:f[0]; value python:(item or {}).get(f[0],0 if f[0]=='progress' else ''); min python:0 if f[2]=='number' else None; max python:100 if f[2]=='number' else None; maxlength python:200 if f[2]=='text' else None"/>
+    </div>
+    <p class="text-muted">100 % exige une justification ; ne vaut pas validation d'efficacité.</p>
+    <button class="btn btn-primary">Enregistrer</button>
+  </form>
+  <form method="get" class="mt-3" tal:condition="python:mode=='list'">
+    <input type="hidden" name="audit_id" tal:attributes="value view/parent"/>
+    <input type="hidden" name="window" tal:attributes="value view/window"/>
+    <input type="hidden" name="id" tal:condition="item" tal:attributes="value item/id"/>
+    <button name="page" class="btn btn-sm btn-secondary" tal:condition="python:view.page&gt;1" tal:attributes="value python:view.page-1">Précédent</button>
+    <span>Page <span tal:content="view/page"></span> / <span tal:content="view/pages"></span></span>
+    <button name="page" class="btn btn-sm btn-secondary" tal:condition="python:view.page&lt;view.pages" tal:attributes="value python:view.page+1">Suivant</button>
+  </form>
+</div>
+</metal:main>
+</html>

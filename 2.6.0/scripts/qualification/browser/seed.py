@@ -111,6 +111,15 @@ try:
     audit_persist(audit_store, "update", first["id"], 1,
                   dict(payload, finding="QA gap revised"), "qa_labmanager", "2026-12-17 11:00:00")
     IAnnotations(site)[AUDIT_STORE] = audit_store
+    from senaite.trimeta.samplefields.browser.corrective import STORE as ACTION_STORE, persist as action_persist
+    actions = audit_fresh()
+    action = dict(title="QA action", responsible="QA responsible", start="2026-12-17",
+                  due="2027-01-17", progress="0", evidence="")
+    first_action = action_persist(actions, audit_store, "create", first["id"], "", 0,
+                                  action, "qa_labmanager", "2026-12-17 10:00:00")
+    action_persist(actions, audit_store, "update", first["id"], first_action["id"], 1,
+                   dict(action, progress="25"), "qa_labmanager", "2026-12-17 11:00:00")
+    IAnnotations(site)[ACTION_STORE] = actions
     # Synthetic binary payload used only by the isolated recovery test.
     from ZODB.blob import Blob
     site._trimeta_qa_recovery_blob = Blob(b"Trimeta synthetic recovery fixture v1\n")
