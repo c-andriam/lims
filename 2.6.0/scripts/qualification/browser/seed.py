@@ -44,9 +44,9 @@ try:
     svc = utils.create_analysisservice(site, 'Mesure de recette', 'QAMES')
     cl = utils.create_client(site, 'RECETTE - Client fictif', 'QADEMO')
     person = utils.create_contact(cl, 'Contact', 'Fictif')
-    person.setUsername('qa_client')
+    if not person.setUser('qa_client'):
+        raise RuntimeError('Native client contact linkage failed')
     person.reindexObject()
-    cl.manage_setLocalRoles('qa_client', ['Client'])
     cl.reindexObjectSecurity()
     contact = utils.create_labcontact(site, 'Analyste', 'Recette')
     contact.setUsername('qa_analyst')
