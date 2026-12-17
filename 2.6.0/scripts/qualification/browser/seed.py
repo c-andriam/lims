@@ -57,6 +57,14 @@ try:
     signature = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
     signatory.getField("Signature").set(signatory, signature)
     signatory.reindexObject()
+    department_manager = utils.create_labcontact(site, "QA", "Responsable fictif")
+    department_manager.getField("Signature").set(department_manager, signature)
+    department_manager.reindexObject()
+    department = api.create(site.setup.departments, "Department",
+                            title="QA Department", department_id="QADEP",
+                            manager=api.get_uid(department_manager))
+    svc.getCategory().setDepartment(api.get_uid(department))
+    svc.getCategory().reindexObject()
     samples, analyses = [], []
     for n in (1, 2):
         sample = create_analysisrequest(cl, request, {

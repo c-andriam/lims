@@ -111,7 +111,10 @@ def metadata_digest(sample):
     departments = []
     for department in sample.getDepartments():
         identity = reference(department)
-        manager = optional_reference(department, "Manager")
+        # Department is Dexterity in SENAITE 2.6; use its native BBB API.
+        manager = department.getManager()
+        if manager is None and department.getRawManager():
+            raise Unauthorized("Unresolved department manager")
         departments.append((identity, contact_evidence(manager)))
     fields["department_managers"] = sorted(departments, key=lambda row: row[0][0])
     client, sample_type = sample.getClient(), sample.getSampleType()

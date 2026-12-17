@@ -880,6 +880,39 @@ try:
             and metadata_digest(sample) == approved["coa_metadata_digest"],
             "Signature rollback did not restore approval binding")
     print("PASS synthetic signature drift denied without scientific graph change")
+    departments = sample.getDepartments()
+    require(len(departments) == 1, "Synthetic department not resolved")
+    department = departments[0]
+    manager = department.getManager()
+    require(manager is not None and api.get_uid(manager) != api.get_uid(signatory),
+            "Distinct department manager missing")
+    original_manager_signature = signature_digest(manager)
+    require(original_manager_signature is not None, "Department signature missing")
+    point = transaction.savepoint(optimistic=True)
+    try:
+        manager.getField("Signature").set(manager, changed)
+        require(signature_digest(manager) != original_manager_signature
+                and metadata_digest(sample) != approved["coa_metadata_digest"],
+                "Department signature drift not detected")
+        denied_report(lambda: require_current_attachment(reports[0]))
+        denied_report(lambda: adapter.store(forged, "untrusted", [api.get_uid(sample)],
+                                             metadata={"template": TEMPLATES[0]}))
+    finally:
+        point.rollback()
+    require(signature_digest(manager) == original_manager_signature
+            and metadata_digest(sample) == approved["coa_metadata_digest"],
+            "Department signature rollback failed")
+    point = transaction.savepoint(optimistic=True)
+    try:
+        department.setManager(api.get_uid(signatory))
+        require(metadata_digest(sample) != approved["coa_metadata_digest"],
+                "Department manager substitution not detected")
+        denied_report(lambda: require_current_attachment(reports[0]))
+    finally:
+        point.rollback()
+    require(metadata_digest(sample) == approved["coa_metadata_digest"],
+            "Department manager rollback failed")
+    print("PASS department manager signature and reference substitution denied")
     login("Client")
     for report in reports:
         denied_report(lambda: readable_report_pdf(report))
