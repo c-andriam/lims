@@ -161,6 +161,10 @@ def options(equipment, manager):
 
 def presentation(row, today):
     values = dict(row)
+    # Older records predate the optional acquisition/manufacture dates.
+    # Supply display defaults on the detached dictionary only.
+    for name in ('acquired', 'manufactured'):
+        values.setdefault(name, '')
     for k in ('initial', 'received', 'used', 'retired', 'issued', 'adjusted',
               'balance', 'minimum'):
         values[k] = inv.fmt(row[k])

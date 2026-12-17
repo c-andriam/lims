@@ -27,3 +27,13 @@ La recette HTTP des dates de stock et de la future association
 échantillon/lot reste à faire ; les tests purs et la CI doivent passer.
 Les dates d'acquisition ne sont pas automatiquement synchronisées avec
 l'installation des instruments natifs. Aucune donnée réelle modifiée.
+
+## Compatibilité des anciennes fiches en consultation
+
+La recette 67 a réussi. La revue du rendu a néanmoins identifié un accès
+par clé obligatoire aux deux dates ajoutées après la création de certaines
+fiches historiques. La projection d'affichage complète ces clés par des
+chaînes vides uniquement dans sa copie locale. Aucune date n'est inventée,
+aucune migration ni écriture sur les fiches historiques. Un test natif
+vérifie les deux familles d'articles sans ces clés, sans mutation de la
+fiche. La qualification du correctif reste à exécuter.

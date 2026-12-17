@@ -183,6 +183,18 @@ try:
     finally:
         checkpoint.rollback()
     print("PASS explicit equipment stock linkage, immutable audit and scoped movements")
+    from senaite.trimeta.samplefields.browser.inventory import presentation
+    from copy import deepcopy
+    for code in ("PIP-001", "QA-ETH-001"):
+        legacy = dict(store["items"][code])
+        legacy.pop("acquired", None)
+        legacy.pop("manufactured", None)
+        before = deepcopy(legacy)
+        display = presentation(legacy, "2026-12-17")
+        require(display["acquired"] == "" and display["manufactured"] == "",
+                "Legacy optional dates not rendered safely")
+        require(legacy == before, "Legacy presentation changed stock")
+    print("PASS legacy stock cards render missing optional dates without mutation")
     from senaite.trimeta.samplefields.browser.reminders import RemindersView
     from senaite.trimeta.samplefields.browser.inventory import access
     checkpoint = transaction.savepoint(optimistic=True)
