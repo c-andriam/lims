@@ -16,3 +16,14 @@ règles métier ni les permissions. Il ne qualifie pas les autres voies
 d'édition programmatiques ou les formulaires natifs alternatifs.
 Le jeu de données est exclusivement synthétique. Résultats CI à
 confirmer. Aucune mise en production.
+
+## Diagnostic des erreurs du formulaire natif
+
+Les recettes 59 et 60 montrent que les marqueurs et les dates sont bien
+transmis. Le rejet chronologique fonctionne, mais une saisie valide
+produit quatorze alertes et la date reste inchangée. Le moteur natif
+SENAITE 2.6.0 valide chaque champ soumis avant toute écriture.
+La recette journalise désormais uniquement les identifiants des champs
+refusés, sans valeurs, et la fiche indique à quel champ se rapporte
+chaque erreur. Aucun validateur ni contrôle métier n'est neutralisé.
+La cause exacte et la correction fonctionnelle restent à confirmer.

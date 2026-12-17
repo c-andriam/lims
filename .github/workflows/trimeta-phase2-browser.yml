@@ -446,6 +446,8 @@ jobs:
               submit_link(form, "2026-12-15", True)
               expect(active).to_have_count(1)
 
+              # Keep a fresh form proof, then invalidate it by changing stock.
+              stale_stock_proof = link_form().locator('input[name="proof"]').input_value()
               # Change the catalog lot; its existing sample evidence must stay intact.
               form = edit_stock(meth)
               form.locator('[name="lot"]').fill("QA-METH-B")
@@ -456,7 +458,29 @@ jobs:
               expect(active.first).to_contain_text("QA-METH-A")
               form = link_form()
               assert int(select_lot(form, "QA-METH-B")) == second_stock_revision
+              form.locator('input[name="proof"]').evaluate(
+                  "(element, value) => element.value = value", stale_stock_proof)
+              submit_link(form, "2026-12-15", True)
+              expect(active).to_have_count(1)
+              form = link_form()
+              select_lot(form, "QA-METH-B")
+              # Current form signature cannot authorize a superseded journal revision.
+              form.locator('select[name="number"]').evaluate(
+                  "(select, value) => { select.add(new Option('Ancien lot', value)); select.value = value; }",
+                  str(first_stock_revision))
+              submit_link(form, "2026-12-15", True)
+              expect(active).to_have_count(1)
+              form = link_form()
+              select_lot(form, "QA-METH-B")
               submit_link(form, "2026-12-15")
+              expect(active).to_have_count(2)
+              revoke = active.filter(has_text="QA-METH-A").locator("form")
+              # Bypass client-side required only for the synthetic negative test.
+              revoke.locator('input[name="reason"]').evaluate("(element) => element.required = false")
+              with page.expect_navigation(wait_until="domcontentloaded") as result:
+                  revoke.get_by_role("button", name="Annuler l'association", exact=True).click()
+              assert result.value.status == 200
+              expect(page.get_by_text("Aucune écriture.", exact=False).first).to_be_visible()
               expect(active).to_have_count(2)
               revoke = active.filter(has_text="QA-METH-A").locator("form")
               revoke.locator('input[name="reason"]').fill("Correction recette QA")
@@ -655,6 +679,9 @@ jobs:
                   # Report server-side error presence without exposing arbitrary field values.
                   errors = header.locator('[role="alert"].alert-danger')
                   print("QA native header validation alerts:", errors.count(), flush=True)
+                  print("QA native header rejected fields:",
+                        errors.evaluate_all("(nodes) => nodes.map(n => n.getAttribute('data-trimeta-error-field'))"),
+                        flush=True)
                   print("QA native header extraction error:",
                         header.locator("#trimeta-extraction-error").count(), flush=True)
 

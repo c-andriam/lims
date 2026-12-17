@@ -86,12 +86,16 @@
              The save marker belongs to this single-purpose POST form. -->
         <input type="hidden" name="sampleheader_form_save" value="1" />
         <div id="trimeta-extraction-error" class="alert alert-danger" role="alert"
+             data-trimeta-error-field="ExtractionEndDate"
              tal:condition="python:errors.get('ExtractionEndDate')"
              tal:content="python:errors.get('ExtractionEndDate')"/>
         <tal:quality_errors repeat="entry python:sorted(errors.items())">
           <div class="alert alert-danger" role="alert"
                tal:condition="python:entry[0] != 'ExtractionEndDate'"
-               tal:content="python:entry[1]"/>
+               tal:attributes="data-trimeta-error-field python:entry[0]">
+            <strong tal:content="python:entry[0]"></strong> :
+            <span tal:content="python:entry[1]"></span>
+          </div>
         </tal:quality_errors>
 
         <!-- Display Controls -->
