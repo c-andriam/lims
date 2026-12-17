@@ -41,13 +41,13 @@ try:
     require(getattr(site, "_trimeta_qa_seed", False), "Synthetic site required")
     stock = IAnnotations(site)[STORE]
     expected = {"QA-ETH-001": "11.5", "PIP-001": "1",
-                "QA-PAGE-001": "11", "QA-PAGE-0010": "2"}
+                "QA-PAGE-001": "11", "QA-PAGE-0010": "2", "QA-METH-001": "2"}
     require(set(stock["items"].keys()) == set(expected), "Wrong stock scope")
     for code, amount in expected.items():
         require(stock["items"][code]["balance"] == Decimal(amount), "Wrong restored balance")
     journal = stock["journal"]
     revision = stock["revision"]
-    require(revision == 60 and list(journal.keys()) == list(range(1, revision + 1)),
+    require(revision == 63 and list(journal.keys()) == list(range(1, revision + 1)),
             "Missing or unexpected journal events")
     history = {}
     for number in range(1, revision + 1):
@@ -62,11 +62,39 @@ try:
     require(last["actor"] == "qa_analyst" and last["identifier"] == "QA-ETH-001"
             and last["before"]["balance"] == Decimal("12.5")
             and last["after"]["balance"] == Decimal("11.5"), "Wrong final movement")
-    print("PASS restored inventory: 4 articles, 60 consecutive events and complete before/after chain")
+    print("PASS restored inventory: 5 articles, 63 consecutive events and complete before/after chain")
 
     client = site.clients["client-1"]
     require(set(client.objectIds("AnalysisRequest")) == {"QAT-0001", "QAT-0002"},
             "Wrong restored sample scope")
+    # Verify the browser-created evidence on the distinct restored volume.
+    from senaite.trimeta.samplefields.browser.reagent_links import history_for
+    from senaite.trimeta.samplefields import inventory as inv
+    from senaite.trimeta.samplefields.inventory import active_reagent_links
+    persisted_stock = stock
+    methanol = persisted_stock["items"]["QA-METH-001"]
+    require(methanol["lot"] == "QA-METH-B" and methanol["balance"] == Decimal("2"),
+            "Reagent stock readback mismatch")
+    require((methanol["manufactured"], methanol["acquired"], methanol["expiry"]) ==
+            ("2026-01-01", "2026-02-01", "2027-01-01"), "Stock dates readback mismatch")
+    require(persisted_stock["items"]["PIP-001"]["acquired"] == "2026-03-01",
+            "Equipment acquisition readback mismatch")
+    links = history_for(client["QAT-0001"])
+    require(len(links) == 3 and tuple(r["action"] for r in links) ==
+            ("link", "link", "revoke"), "Reagent link history readback mismatch")
+    require(links[0]["evidence"]["lot"] == "QA-METH-A" and
+            links[1]["evidence"]["lot"] == "QA-METH-B" and
+            links[2]["target"] == 1 and links[2]["reason"] == "Correction recette QA",
+            "Historical reagent evidence changed")
+    for entry in links[:2]:
+        evidence = entry["evidence"]
+        recorded = inv.reagent_evidence(persisted_stock["journal"][evidence["stock_revision"]])
+        require(recorded == evidence and entry["actor"] == "qa_labmanager" and
+                entry["used_on"] == "2026-12-15", "Reagent evidence does not match journal")
+    require(len(active_reagent_links(links)) == 1 and
+            active_reagent_links(links)[0]["evidence"]["lot"] == "QA-METH-B" and
+            not history_for(client["QAT-0002"]), "Reagent sample scope readback mismatch")
+    print("PASS persisted reagent associations and stock dates after restore")
     for key, origin, value, count in (("QAT-0001", "Recette CI A", "1.75", 2),
                                       ("QAT-0002", "Recette CI B", "2.50", 1)):
         sample = client[key]

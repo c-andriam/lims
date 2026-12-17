@@ -59,3 +59,16 @@ Les résultats restent à confirmer sur la CI. La qualification
 concurrente, l'autorisation d'écriture par rôle et les cas de verrouillage
 après décision nécessitent encore une recette dédiée. Aucun test existant
 n'est désactivé ni assoupli.
+
+## Résultats de la recette 61 et contrôle de restauration
+
+La recette navigateur 61 a effectivement validé les dates de stock,
+l'association dynamique et sa correction historisée, l'absence de
+mouvement involontaire et le refus des accès directs des rôles exclus.
+Le formulaire individuel reste en échec : les étapes de restauration et
+de lecture scientifique ne sont donc pas encore exécutées.
+Le script de contrôle du volume restauré distinct attend désormais
+cinq articles et 63 événements, avec vérification intégrale de la
+chaîne avant/après, des dates et des preuves d'association rattachées
+au journal. La relecture du volume original demeure un contrôle
+indépendant. Les deux ne doivent pas être confondues.

@@ -499,7 +499,7 @@ try:
     client = site.clients["client-1"]
     require(client.getId() == "client-1" and len(client.objectIds("AnalysisRequest")) == 2,
             "Unexpected sample fixture")
-    # Verify the browser-created stock and sample evidence after backup/restore.
+    # Independently reopen the original synthetic volume after restoration qualification.
     from senaite.trimeta.samplefields.browser.reagent_links import history_for
     from senaite.trimeta.samplefields.inventory import active_reagent_links
     persisted_stock = IAnnotations(site)[STORE]
@@ -525,7 +525,7 @@ try:
     require(len(active_reagent_links(links)) == 1 and
             active_reagent_links(links)[0]["evidence"]["lot"] == "QA-METH-B" and
             not history_for(client["QAT-0002"]), "Reagent sample scope readback mismatch")
-    print("PASS persisted reagent associations and stock dates after restore")
+    print("PASS persisted reagent associations and stock dates on original volume")
     baseline = []
     for sample_id, origin, result, count in (
             ("QAT-0001", "Recette CI A", "1.75", 2),
