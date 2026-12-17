@@ -47,6 +47,7 @@ def transition(old, parent, payload, actor, now, revision):
 
 def verify(old, outcome, reason, actor, now, revision):
     require(old and old["progress"] == 100, "Realisation a 100 % requise.")
+    require(1 <= revision <= 99999999, "Revision hors limites.")
     require(not old.get("verification"), "Verification deja enregistree.")
     require(actor and actor not in (old["created_by"], old["updated_by"]),
             "Un autre gestionnaire doit verifier l'efficacite.")

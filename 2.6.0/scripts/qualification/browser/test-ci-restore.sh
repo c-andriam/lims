@@ -22,8 +22,14 @@ docker compose -f "$dest/compose.yml" stop -t 60 lims
 test "$(docker inspect "$source" --format '{{.State.Running}} {{.State.ExitCode}}')" = 'false 0'
 target="phase2-restore-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 volume="$target-data"
-! docker container inspect "$target" >/dev/null 2>&1
-! docker volume inspect "$volume" >/dev/null 2>&1
+if docker container inspect "$target" >/dev/null 2>&1; then
+    echo "Restore container already exists; refusing" >&2
+    exit 1
+fi
+if docker volume inspect "$volume" >/dev/null 2>&1; then
+    echo "Restore volume already exists; refusing" >&2
+    exit 1
+fi
 private=$(mktemp -d "$RUNNER_TEMP/qa-recovery.XXXXXXXX")
 container_created=no
 volume_created=no

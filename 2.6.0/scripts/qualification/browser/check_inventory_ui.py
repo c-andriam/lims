@@ -191,6 +191,26 @@ def check_inventory(page):
         print("OK", tab)
     check_article_history(page, base)
     page.set_viewport_size({"width": 1440, "height": 900})
+    for path, selector, content in (
+        ("@@trimeta-reminders", "#trimeta-reminders", "Réapprovisionnement"),
+        ("@@trimeta-audit", "#trimeta-audit", "AUD-00000001"),
+        ("@@trimeta-audit?id=AUD-00000003", "#trimeta-audit", "Audit clôturé"),
+        ("@@trimeta-corrective?audit_id=AUD-00000001&window=2026-12-17",
+         "#trimeta-corrective", "QA action"),
+        ("@@trimeta-corrective?audit_id=AUD-00000003&id=ACT-00000003",
+         "#trimeta-corrective", "QA independent evidence"),
+    ):
+        response = page.goto(base + path)
+        assert response.status == 200, (path, response.status)
+        expect(page.locator(selector)).to_be_visible()
+        assert content in page.locator(selector).inner_text(), path
+        if "window=" in path:
+            bar = page.locator(selector + " .bg-info")
+            expect(bar).to_be_visible()
+            assert bar.bounding_box()["width"] > 0
+        print("OK rendered", path)
+
+    page.set_viewport_size({"width": 1440, "height": 900})
     assert page.goto(base + "clients/client-1/QAT-0001").status == 200
     for scope in ("lab", "field", "samples"):
         panel = page.locator("#trimeta-import-" + scope)

@@ -54,6 +54,8 @@ def close_audit(store, actions, identifier, expected, action_expected, reason, a
     require(expected < 99999999, "Revision hors limites.")
     new = audit.close(old, actions["items"].values() if actions is not None else (),
                       reason, actor, now, expected+1)
+    # Both closure and corrective changes write the same fence.
+    store["action_epoch"] = store.get("action_epoch", 0) + 1
     require(store["journal"].insert(new["revision"], audit.event(old, new)), "Conflit journal.")
     store["items"][new["id"]] = new
     store["revision"] = new["revision"]

@@ -120,6 +120,22 @@ try:
     action_persist(actions, audit_store, "update", first["id"], first_action["id"], 1,
                    dict(action, progress="25"), "qa_labmanager", "2026-12-17 11:00:00")
     IAnnotations(site)[ACTION_STORE] = actions
+    # Independent synthetic manager and second, closed audit for recovery.
+    site.portal_membership.addMember("qa_labmanager2", os.urandom(24).encode("hex"),
+                                     ["LabManager"], [])
+    from senaite.trimeta.samplefields.browser.audit import close_audit
+    closed_parent = audit_persist(audit_store, "create", "", 2,
+                                  dict(payload, audited="QA closed unit"),
+                                  "qa_labmanager", "2026-12-17 12:00:00")
+    completed = action_persist(actions, audit_store, "create", closed_parent["id"], "", 2,
+                               dict(action, progress="100", evidence="QA completion"),
+                               "qa_labmanager", "2026-12-17 12:05:00")
+    verified = action_persist(actions, audit_store, "verify", closed_parent["id"], completed["id"], 3,
+                              dict(outcome="effective", reason="QA independent evidence"),
+                              "qa_labmanager2", "2026-12-17 12:10:00")
+    close_audit(audit_store, actions, closed_parent["id"], 3, 4,
+                "QA closure evidence", "qa_labmanager2", "2026-12-17 12:15:00")
+
     # Synthetic binary payload used only by the isolated recovery test.
     from ZODB.blob import Blob
     site._trimeta_qa_recovery_blob = Blob(b"Trimeta synthetic recovery fixture v1\n")

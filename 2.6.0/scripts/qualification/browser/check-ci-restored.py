@@ -108,8 +108,8 @@ try:
     print("PASS restored native metrology fields and instrument links")
     from senaite.trimeta.samplefields.browser.audit import STORE as AUDIT_STORE
     audit_store = IAnnotations(site)[AUDIT_STORE]
-    require(audit_store["revision"] == 2 and len(audit_store["items"]) == 1
-            and list(audit_store["journal"].keys()) == [1, 2], "Wrong restored audit scope")
+    require(audit_store["revision"] == 4 and len(audit_store["items"]) == 2
+            and list(audit_store["journal"].keys()) == [1, 2, 3, 4], "Wrong restored audit scope")
     first, second = audit_store["journal"][1], audit_store["journal"][2]
     require(first["before"] is None and second["before"] == first["after"]
             and second["after"] == audit_store["items"]["AUD-00000001"]
@@ -119,8 +119,8 @@ try:
     print("PASS restored audit and complete before/after history")
     from senaite.trimeta.samplefields.browser.corrective import STORE as ACTION_STORE
     actions = IAnnotations(site)[ACTION_STORE]
-    require(actions["revision"] == 2 and len(actions["items"]) == 1
-            and list(actions["journal"].keys()) == [1, 2], "Wrong restored corrective scope")
+    require(actions["revision"] == 4 and len(actions["items"]) == 2
+            and list(actions["journal"].keys()) == [1, 2, 3, 4], "Wrong restored corrective scope")
     first, second = actions["journal"][1], actions["journal"][2]
     require(first["before"] is None and second["before"] == first["after"]
             and second["after"] == actions["items"]["ACT-00000001"]
@@ -128,6 +128,22 @@ try:
             and first["after"]["progress"] == 0 and second["after"]["progress"] == 25,
             "Restored corrective chain mismatch")
     print("PASS restored corrective action and linked audit history")
+    closed = audit_store["items"]["AUD-00000003"]
+    action = actions["items"]["ACT-00000003"]
+    require(audit_store["journal"][4]["before"] == audit_store["journal"][3]["after"]
+            and audit_store["journal"][4]["after"] == closed
+            and actions["journal"][4]["before"] == actions["journal"][3]["after"]
+            and actions["journal"][4]["after"] == action,
+            "Restored decision chain mismatch")
+    require(action["verification"]["actor"] == "qa_labmanager2"
+            and action["verification"]["source_revision"] == 3
+            and action["verification"]["reason"] == "QA independent evidence"
+            and action["verification"]["outcome"] == "effective"
+            and closed["closure"]["actions"] == (("ACT-00000003", 4),)
+            and closed["closure"]["reason"] == "QA closure evidence"
+            and closed["closure"]["actor"] == "qa_labmanager2",
+            "Restored effectiveness and closure mismatch")
+    print("PASS restored effectiveness decision and closed audit with exact action revision")
 finally:
     transaction.abort()
     setRequest(None)

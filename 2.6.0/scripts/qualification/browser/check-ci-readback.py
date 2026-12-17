@@ -189,7 +189,7 @@ try:
     from senaite.trimeta.samplefields.browser.audit import AuditView, STORE as AUDIT_STORE
     from plone.protect import createToken
     audit_store = IAnnotations(site)[AUDIT_STORE]
-    require(audit_store["revision"] == 2, "Unexpected audit seed")
+    require(audit_store["revision"] == 4, "Unexpected audit seed")
     checkpoint = transaction.savepoint(optimistic=True)
     previous_method = request.get("REQUEST_METHOD")
     try:
@@ -200,17 +200,17 @@ try:
         row = audit_store["items"]["AUD-00000001"]
         from senaite.trimeta.samplefields.audit import FIELDS
         payload = dict((key, row[key]) for key in FIELDS)
-        payload.update(operation="update", id=row["id"], revision="2",
+        payload.update(operation="update", id=row["id"], revision="4",
                        finding="QA corrected via POST", _authenticator=createToken())
         request.form.update(payload)
         view = queryMultiAdapter((site, request), name="trimeta-audit")
         require(isinstance(view, AuditView), "Audit view missing")
         view()
-        require(audit_store["revision"] == 3 and
-                audit_store["journal"][3]["actor"] == "qa_labmanager",
+        require(audit_store["revision"] == 5 and
+                audit_store["journal"][5]["actor"] == "qa_labmanager",
                 "Audit POST did not record actor")
         view()
-        require(audit_store["revision"] == 3, "Stale audit write accepted")
+        require(audit_store["revision"] == 5, "Stale audit write accepted")
         analyst = site.acl_users.getUserById("qa_analyst")
         newSecurityManager(request, analyst.__of__(site.acl_users))
         try:
@@ -247,18 +247,18 @@ try:
         row = action_store["items"]["ACT-00000001"]
         payload = dict((key, row[key]) for key in ACTION_FIELDS)
         payload.update(operation="update", id=row["id"], audit_id=row["audit_id"],
-                       revision="2", progress="100", evidence="QA evidence",
+                       revision="4", progress="100", evidence="QA evidence",
                        _authenticator=createToken())
         request.form.update(payload)
         view = queryMultiAdapter((site, request), name="trimeta-corrective")
         require(isinstance(view, CorrectiveView), "Corrective view missing")
         view()
-        require(action_store["revision"] == 3 and
-                action_store["journal"][3]["actor"] == "qa_labmanager" and
+        require(action_store["revision"] == 5 and
+                action_store["journal"][5]["actor"] == "qa_labmanager" and
                 action_store["items"][row["id"]]["progress"] == 100,
                 "Corrective POST failed")
         view()
-        require(action_store["revision"] == 3, "Stale corrective write accepted")
+        require(action_store["revision"] == 5, "Stale corrective write accepted")
         analyst = site.acl_users.getUserById("qa_analyst")
         newSecurityManager(request, analyst.__of__(site.acl_users))
         try:
@@ -282,6 +282,63 @@ try:
         request.set("REQUEST_METHOD", previous_method)
         checkpoint.rollback()
     print("PASS corrective POST, audit link, history, stale revision and role denial")
+    # Run actual registered views with authenticated synthetic POST requests.
+    checkpoint = transaction.savepoint(optimistic=True)
+    previous_method = request.get("REQUEST_METHOD")
+    try:
+        manager = site.acl_users.getUserById("qa_labmanager")
+        reviewer = site.acl_users.getUserById("qa_labmanager2")
+        def audit_post(name, user, data):
+            newSecurityManager(request, user.__of__(site.acl_users))
+            request.set("REQUEST_METHOD", "POST")
+            request.form.clear()
+            request.form.update(data)
+            request.form["_authenticator"] = createToken()
+            return queryMultiAdapter((site, request), name=name)()
+        row = action_store["items"]["ACT-00000001"]
+        parent = row["audit_id"]
+        payload = dict((key, row[key]) for key in ACTION_FIELDS)
+        payload.update(operation="update", id=row["id"], audit_id=parent,
+                       revision="4", progress="100", evidence="QA final")
+        audit_post("trimeta-corrective", manager, payload)
+        require(action_store["revision"] == 5, "Completion POST failed")
+        decision = dict(operation="verify", id=row["id"], audit_id=parent,
+                        revision="5", outcome="effective", reason="QA verification")
+        closure = dict(operation="close", id=parent, revision="4",
+                       action_revision="5", reason="QA closure")
+        audit_post("trimeta-corrective", manager, decision)
+        require(action_store["revision"] == 5, "Self verification accepted")
+        audit_post("trimeta-audit", reviewer, closure)
+        require(audit_store["revision"] == 4, "Premature closure accepted")
+        audit_post("trimeta-corrective", reviewer, decision)
+        require(action_store["revision"] == 6 and
+                action_store["items"][row["id"]]["verification"]["actor"] == "qa_labmanager2",
+                "Independent verification failed")
+        audit_post("trimeta-audit", reviewer, closure)
+        require(audit_store["revision"] == 4, "Stale action revision accepted")
+        closure["action_revision"] = "6"
+        audit_post("trimeta-audit", reviewer, closure)
+        require(audit_store["revision"] == 5 and
+                audit_store["items"][parent]["closure"]["actions"] == ((row["id"], 6),),
+                "Closure did not retain exact verified action")
+        payload.update(revision="6", progress="90")
+        audit_post("trimeta-corrective", manager, payload)
+        require(action_store["revision"] == 6, "Closed action changed")
+        payload.update(operation="create", id="")
+        audit_post("trimeta-corrective", manager, payload)
+        require(action_store["revision"] == 6, "New action on closed audit accepted")
+        audit_row = audit_store["items"][parent]
+        edit = dict((key, audit_row[key]) for key in FIELDS)
+        edit.update(operation="update", id=parent, revision="5", finding="Changed")
+        audit_post("trimeta-audit", manager, edit)
+        require(audit_store["revision"] == 5, "Closed audit changed")
+    finally:
+        newSecurityManager(None, admin.__of__(app.acl_users))
+        request.form.clear()
+        request.set("REQUEST_METHOD", previous_method)
+        checkpoint.rollback()
+    print("PASS effectiveness and closure HTTP: self denial, stale revision, exact decision, closed write denial")
+
 
 
 
