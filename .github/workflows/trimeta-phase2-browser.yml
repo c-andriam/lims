@@ -1,0 +1,185 @@
+name: Trimeta Phase II - synthetic browser qualification
+
+on:
+  push:
+    branches: [recovery/phase2-wip]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase2-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    if: github.repository == 'c-andriam/lims' && github.ref == 'refs/heads/recovery/phase2-wip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: 2.6.0
+    env:
+      QA_IMAGE: docker.io/senaite/senaite@sha256:74be8f37736980d1615aed616a20562fa5326044173ea6675a28146450181ff3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Verify isolated runner and regression baseline
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$GITHUB_ACTIONS" = true
+          make test-pure
+
+      - name: Download verified SENAITE source archives
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/qa-packages"
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import tarfile
+          import urllib.request
+
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "qa-packages"
+          packages = [
+              ("senaite.storage", "2.6.0", "de5eb82d937d93328093fef8ffd105da32355a6fd946161db7537ae56c86edb3"),
+              ("senaite.databox", "1.5.0", "1d1d2bfb7c55d8f4d70b7cda5bfb6aceaed6424a76f6e7070215b0395c0750a7"),
+          ]
+          for name, version, digest in packages:
+              filename = name + "-" + version + ".tar.gz"
+              with urllib.request.urlopen("https://pypi.org/pypi/%s/%s/json" % (name, version), timeout=30) as response:
+                  metadata = json.load(response)
+              matches = [f for f in metadata["urls"] if f["filename"] == filename and f["digests"]["sha256"] == digest]
+              assert len(matches) == 1, filename
+              url = matches[0]["url"]
+              assert url.startswith("https://files.pythonhosted.org/")
+              with urllib.request.urlopen(url, timeout=60) as response:
+                  data = response.read(20 * 1024 * 1024 + 1)
+              assert len(data) <= 20 * 1024 * 1024
+              assert hashlib.sha256(data).hexdigest() == digest, filename
+              archive = root / filename
+              archive.write_bytes(data)
+              with tarfile.open(archive, "r:gz") as tar:
+                  tar.extractall(root, filter="data")
+              assert (root / (name + "-" + version) / "src").is_dir()
+              print("SHA-256 OK:", filename)
+          PY
+
+      - name: Install browser and local proxy
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa-browser"
+          "$RUNNER_TEMP/qa-browser/bin/python" -m pip install 'playwright==1.51.0'
+          "$RUNNER_TEMP/qa-browser/bin/python" -m playwright install --with-deps chromium
+          sudo apt-get install -y socat
+
+      - name: Provision empty synthetic SENAITE
+        run: |
+          docker pull "$QA_IMAGE"
+          sh scripts/qualification/browser/prepare.sh "$RUNNER_TEMP/qa-packages"
+          while IFS= read -r password; do
+            echo "::add-mask::$password"
+          done < "$HOME/lims-phase2-recette/recipe/seed-access"
+          while IFS= read -r password; do
+            echo "::add-mask::$password"
+          done < "$HOME/lims-phase2-recette/private/access"
+
+      - name: Qualify stock and sample screens with Chromium
+        run: |
+          ip=$(docker inspect senaite-phase2-recette --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
+          test -n "$ip"
+          socat TCP-LISTEN:18081,bind=127.0.0.1,reuseaddr,fork "TCP:$ip:8080" &
+          proxy=$!
+          trap 'kill "$proxy" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 90); do
+            if docker logs senaite-phase2-recette 2>&1 | grep -q '^RECETTE_READY$' &&
+               curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:18081/senaite/login_form >/dev/null; then
+              ready=true
+              break
+            fi
+            test "$(docker inspect senaite-phase2-recette --format '{{.State.Running}}')" = true
+            sleep 10
+          done
+          test "$ready" = true
+          "$RUNNER_TEMP/qa-browser/bin/python" - <<'PY'
+          import os
+          import pathlib
+          import sys
+          from playwright.sync_api import sync_playwright
+
+          sys.path.insert(0, "scripts/qualification/browser")
+          from check_inventory_ui import check_inventory
+
+          base = "http://127.0.0.1:18081/senaite/"
+          dashboard = base + "trimeta-dashboard"
+          stock_url = base + "@@trimeta-inventory"
+          qa = pathlib.Path.home() / "lims-phase2-recette"
+          assert (qa / "source-revision").read_text().strip() == os.environ["GITHUB_SHA"]
+          passwords = (qa / "recipe/seed-access").read_text().splitlines()
+          assert len(passwords) == 5 and all(passwords)
+          password = passwords[2]
+          with sync_playwright() as playwright:
+              browser = playwright.chromium.launch(headless=True)
+              context = browser.new_context(locale="fr-FR", viewport={"width": 1440, "height": 940},
+                                            http_credentials={"username": "qa_labmanager", "password": password})
+              page = context.new_page()
+              page.set_default_timeout(15000)
+              page.goto(dashboard)
+              marker = page.get_by_text("Recette · données fictives", exact=True)
+              if not marker.count():
+                  page.goto(base + "login_form")
+                  page.locator('input[name="__ac_name"]').fill("qa_labmanager")
+                  page.locator('input[name="__ac_password"]').fill(password)
+                  page.locator('input[name="__ac_password"]').press("Enter")
+                  page.wait_for_load_state()
+                  page.goto(dashboard)
+              marker.wait_for()
+              stock = page.locator("#trimeta-stock")
+
+              def create(kind, code, name, category, unit, amount, place):
+                  assert page.goto(stock_url + "?tab=" + kind).status == 200
+                  form = stock.locator('form[method="post"]')
+                  for field, value in {"code": code, "name": name, "category": category,
+                                       "unit": unit, "amount": amount, "condition": "Bon",
+                                       "minimum": "1"}.items():
+                      form.locator('[name="%s"]' % field).fill(value)
+                  form.locator('[name="level"]').select_option("required")
+                  form.locator('[name="place"]').select_option(place)
+                  form.get_by_role("button", name="Enregistrer", exact=True).click()
+                  stock.locator(".stock-items").wait_for()
+                  stock.get_by_text(code, exact=True).wait_for()
+
+              def move(code, operation, amount, balance):
+                  assert page.goto(stock_url + "?tab=move&code=" + code).status == 200
+                  form = stock.locator('form[method="post"]')
+                  form.locator('[name="operation"]').select_option(operation)
+                  form.locator('[name="amount"]').fill(amount)
+                  form.get_by_role("button", name="Enregistrer", exact=True).click()
+                  stock.locator(".stock-items").wait_for()
+                  article = stock.locator(".stock-record").filter(has=page.get_by_text(code, exact=True))
+                  assert article.locator("td.stock-amount strong").inner_text() == balance
+
+              create("supply", "QA-ETH-001", "Liquide fictif", "Liquide", "L", "10,5", "Placard 1")
+              create("equipment", "PIP-001", "Pipette fictive", "Pipette", "Pièce(s)", "2", "Placard 3")
+              move("QA-ETH-001", "receive", "4", "14,5 L")
+              move("QA-ETH-001", "use", "1,8", "12,5 L")
+              move("PIP-001", "issue", "1", "1 Pièce(s)")
+              page.goto(dashboard)
+              marker.wait_for()
+              check_inventory(page)
+              context.close()
+              browser.close()
+          PY
+
+      - name: Dispose of synthetic fixture
+        if: always()
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          dest="$HOME/lims-phase2-recette"
+          if [ -f "$dest/source-revision" ] && [ "$(cat "$dest/source-revision")" = "$GITHUB_SHA" ] && [ -f "$dest/compose.yml" ]; then
+            docker compose -f "$dest/compose.yml" down --volumes --remove-orphans
+          fi
