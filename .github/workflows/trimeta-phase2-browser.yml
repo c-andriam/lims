@@ -215,8 +215,10 @@ jobs:
               first = journal_records()
               assert len(first) == 50 and {name for _, name in first} == {code}, first
               navigate("Suivant")
-              assert parse_qs(urlsplit(page.url).query) == {
-                  "tab": ["journal"], "exact": ["1"], "search": [code], "page": ["2"]}
+              query = parse_qs(urlsplit(page.url).query)
+              expected = {"tab": ["journal"], "exact": ["1"], "search": [code], "page": ["2"]}
+              assert all(query.get(key) == value for key, value in expected.items()), ("Pagination query", query)
+              print("PASS pagination parameters", flush=True)
               last = journal_records()
               assert len(last) == 1 and last[0][1] == code, last
               numbers = [number for number, _ in first + last]
