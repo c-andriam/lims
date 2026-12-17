@@ -1,5 +1,73 @@
 """Run with an authenticated Playwright Page on the synthetic QA site only."""
 
+from urllib.parse import parse_qs, urlsplit
+
+
+def check_article_history(page, base):
+    """Exercise the recovered history UI without submitting stock movements."""
+    code = "QA-ETH-001"
+    assert page.goto(base + "@@trimeta-inventory?tab=list&search=" + code).status == 200
+    stock = page.locator("#trimeta-stock")
+    article = stock.locator(".stock-items > tbody.stock-record").filter(
+        has=page.get_by_text(code, exact=True))
+    assert article.count() == 1
+    assert article.locator("td[data-label=Code]").inner_text() == code
+    balance = article.locator("td.stock-amount strong").inner_text()
+    article.get_by_role("link", name="Historique", exact=True).click()
+
+    def query():
+        return parse_qs(urlsplit(page.url).query)
+
+    def identifiers():
+        return stock.locator(
+            '.stock-log > tbody.stock-record > tr > td[data-label="Article ou lieu"] > strong'
+        ).all_inner_texts()
+
+    assert query().get("exact") == ["1"]
+    assert query().get("search") == [code]
+    codes = identifiers()
+    assert codes and set(codes) == {code}
+    record = stock.locator(".stock-log > tbody.stock-record").first
+    assert record.locator("[data-label=Après]").inner_text() == balance
+    assert stock.locator(".stock-log > thead th").count() == 9
+    record.locator(".stock-toggle").click()
+    panel = record.locator(".stock-panel")
+    assert panel.is_visible()
+    assert panel.locator("td[colspan='9']").count() == 1
+    assert panel.locator("h3").all_inner_texts() == [
+        "Fiche au moment de l’opération", "Quantités et seuil"]
+    available = panel.locator(".stock-numbers tbody tr").first
+    assert available.locator("th").inner_text() == "Disponible"
+    assert available.locator("td").nth(0).inner_text() == record.locator("[data-label=Avant]").inner_text()
+    assert available.locator("td").nth(1).inner_text() == balance
+    delta = record.locator("[data-label=Variation] strong")
+    assert available.locator("td").nth(2).inner_text() == delta.inner_text()
+    value = delta.inner_text()
+    expected = "stock-up" if value.startswith("+") else "stock-down" if value.startswith("-") else "stock-neutral"
+    assert delta.get_attribute("class") == expected
+
+    next_page = stock.get_by_role("button", name="Suivant", exact=True)
+    if next_page.count():
+        next_page.click()
+        assert query().get("exact") == ["1"]
+        assert query().get("search") == [code]
+        assert query().get("page") == ["2"]
+        codes = identifiers()
+        assert codes and set(codes) == {code}
+
+    # An incomplete code must not match this article in exact mode.
+    prefix = "QA-ETH"
+    assert page.goto(base + "@@trimeta-inventory?tab=journal&exact=1&search=" + prefix).status == 200
+    assert code not in identifiers()
+    # The ordinary search form intentionally returns to partial matching.
+    stock.locator(".stock-filters input[name=search]").fill(prefix)
+    stock.get_by_role("button", name="Filtrer", exact=True).click()
+    assert "exact" not in query()
+    assert query().get("search") == [prefix]
+    codes = identifiers()
+    assert code in codes and all(prefix in value for value in codes)
+    print("OK article history")
+
 
 def check_inventory(page):
     if not page.url.startswith("http://127.0.0.1:18081/senaite/"):
@@ -101,6 +169,7 @@ def check_inventory(page):
             page.set_viewport_size({"width": width, "height": 940})
             assert stock.evaluate("el => el.scrollWidth <= el.clientWidth"), (tab, width)
         print("OK", tab)
+    check_article_history(page, base)
     page.set_viewport_size({"width": 1440, "height": 900})
     assert page.goto(base + "clients/client-1/QAT-0001").status == 200
     for scope in ("lab", "field", "samples"):
