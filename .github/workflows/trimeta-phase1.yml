@@ -5,6 +5,7 @@ on:
     branches:
       - 'release/trimeta-phase1-*'
       - 'fix/phase1-production-readiness'
+      - 'recovery/phase2-wip'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -55,7 +56,7 @@ jobs:
               ET.parse(path)
           print("XML/ZCML files:", len(files))
           PY
-      - name: Compile sample header TAL template
+      - name: Compile sample header and inventory TAL templates
         run: |
           python3 -m venv "$RUNNER_TEMP/trimeta-tal"
           "$RUNNER_TEMP/trimeta-tal/bin/python" -m pip install 'zope.tal>=5,<6'
@@ -63,11 +64,19 @@ jobs:
           from pathlib import Path
           from zope.tal.htmltalparser import HTMLTALParser
           root = Path("addons/senaite.trimeta.samplefields/senaite/trimeta/samplefields")
-          path = root / "browser/templates/sampleheader.pt"
-          parser = HTMLTALParser()
-          parser.parseFile(str(path))
-          parser.getCode()
-          print("TAL compilation OK:", path)
+          paths = [root / "browser/templates/sampleheader.pt"]
+          inventory = root / "browser/templates/inventory.pt"
+          if inventory.exists():
+              paths.append(inventory)
+          else:
+              import os
+              if os.environ.get("GITHUB_REF_NAME") == "recovery/phase2-wip":
+                  raise FileNotFoundError(inventory)
+          for path in paths:
+              parser = HTMLTALParser()
+              parser.parseFile(str(path))
+              parser.getCode()
+              print("TAL compilation OK:", path)
           PY
 
   native-and-storage:
