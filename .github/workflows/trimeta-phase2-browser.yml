@@ -620,6 +620,18 @@ jobs:
               browser.close()
           PY
 
+      - name: Reopen persisted synthetic results and verify scientific evidence
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          dest="$HOME/lims-phase2-recette"
+          test "$(cat "$dest/source-revision")" = "$GITHUB_SHA"
+          docker compose -f "$dest/compose.yml" stop -t 60 lims
+          test "$(docker inspect senaite-phase2-recette --format '{{.State.Running}} {{.State.ExitCode}}')" = 'false 0'
+          docker compose -f "$dest/compose.yml" run --rm --no-deps -T \
+            -e QA_READBACK=recette \
+            -v "$PWD/scripts/qualification/browser/check-ci-readback.py:/qa-readback.py:ro" \
+            lims readback
+
       - name: Dispose of synthetic fixture
         if: always()
         run: |
