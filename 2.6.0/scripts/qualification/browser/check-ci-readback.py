@@ -41,6 +41,36 @@ try:
     newSecurityManager(None, admin.__of__(app.acl_users))
     site.setupCurrentSkin(request)
     require(getattr(site, "_trimeta_qa_seed", False), "Synthetic marker missing")
+    from senaite.trimeta.samplefields.listings.metrology import CalibrationListingAdapter, STATUS, LABELS
+    from senaite.trimeta.samplefields.metrology_fields import FIELDS, calibration_assessment
+    from bika.lims.browser.instrument import InstrumentCalibrationsView
+    from zope.component import subscribers
+    from senaite.app.listing.interfaces import IListingViewAdapter
+    instrument_uid, calibration_records = site._trimeta_qa_metrology
+    instrument = api.get_object_by_uid(instrument_uid)
+    view = InstrumentCalibrationsView(instrument, request)
+    adapters = [item for item in subscribers((view, instrument), IListingViewAdapter)
+                if isinstance(item, CalibrationListingAdapter)]
+    require(len(adapters) == 1, "Metrology listing adapter not registered")
+    adapter = adapters[0]
+    adapter.before_render()
+    require(STATUS in view.columns and all(
+        STATUS in state["columns"] for state in view.review_states),
+        "Metrology column missing")
+    for uid, expected, measured in calibration_records:
+        calibration = api.get_object_by_uid(uid)
+        row = {"state_class": "state-inactive"}
+        before = tuple(calibration.getField(name).get(calibration)
+                       for name, label, numeric in FIELDS)
+        adapter.folder_item(calibration, row, 0)
+        require(row[STATUS] == LABELS[expected] and row["TrimetaMeasured"] == measured,
+                "Native metrology row mismatch")
+        require(row["state_class"] == "state-inactive", "Native state overwritten")
+        require(calibration_assessment(calibration) == expected and
+                before == tuple(calibration.getField(name).get(calibration)
+                                for name, label, numeric in FIELDS),
+                "Listing changed scientific inputs")
+    print("PASS native metrology listing, advisory status and read-only rendering")
     client = site.clients["client-1"]
     require(client.getId() == "client-1" and len(client.objectIds("AnalysisRequest")) == 2,
             "Unexpected sample fixture")

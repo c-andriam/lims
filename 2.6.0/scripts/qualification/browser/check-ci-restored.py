@@ -92,6 +92,20 @@ try:
         require(stream.read() == b"Trimeta synthetic recovery fixture v1\n",
                 "Restored binary payload mismatch")
     print("PASS restored persistent binary blob")
+    from senaite.trimeta.samplefields.metrology_fields import calibration_assessment
+    instrument_uid, records = site._trimeta_qa_metrology
+    instrument = api.get_object_by_uid(instrument_uid)
+    require(instrument is not None and len(instrument.getCalibrations()) == 3,
+            "Restored instrument scope mismatch")
+    for uid, expected, measured in records:
+        calibration = api.get_object_by_uid(uid)
+        require(api.get_uid(calibration.getInstrument()) == instrument_uid,
+                "Restored calibration link mismatch")
+        require(calibration.getField("TrimetaMeasured").get(calibration) == measured,
+                "Restored raw measurement mismatch")
+        require(calibration_assessment(calibration) == expected,
+                "Restored metrology assessment mismatch")
+    print("PASS restored native metrology fields and instrument links")
 finally:
     transaction.abort()
     setRequest(None)

@@ -74,6 +74,32 @@ try:
     if api.get_workflow_status_of(ws) != 'open' or any(
             api.get_workflow_status_of(a) != 'assigned' for a in analyses):
         raise RuntimeError('Unexpected worksheet or analysis state')
+    # Native instrument and calibration, with fictitious limits only.
+    instrument = api.create(site.bika_setup.bika_instruments, "Instrument",
+                            title="QA Balance fictive")
+    from senaite.trimeta.samplefields.metrology_fields import calibration_assessment
+    fixture = []
+    for label, measured, expected in (("QA conforme", "100,02", "ok"),
+                                     ("QA hors limites", "100,06", "nok"),
+                                     ("QA incomplet", "", "pending")):
+        calibration = api.create(instrument, "InstrumentCalibration",
+                                 title=label, Instrument=instrument)
+        calibration.setDownFrom(DateTime() - 3)
+        calibration.setDownTo(DateTime() - 2)
+        values = {"TrimetaTarget": "100", "TrimetaMeasured": measured,
+                  "TrimetaMeasureUnit": "g", "TrimetaLowerLimit": "99,95",
+                  "TrimetaUpperLimit": "100,05"}
+        for key, value in values.items():
+            field = calibration.getField(key)
+            if field is None:
+                raise RuntimeError("Missing metrology field: " + key)
+            field.set(calibration, value)
+        calibration.reindexObject()
+        if calibration_assessment(calibration) != expected:
+            raise RuntimeError("Incorrect native metrology assessment")
+        fixture.append((api.get_uid(calibration), expected, measured))
+    site._trimeta_qa_metrology = (api.get_uid(instrument), tuple(fixture))
+    print("PASS native calibration schema and three synthetic measurements")
     # Synthetic binary payload used only by the isolated recovery test.
     from ZODB.blob import Blob
     site._trimeta_qa_recovery_blob = Blob(b"Trimeta synthetic recovery fixture v1\n")
