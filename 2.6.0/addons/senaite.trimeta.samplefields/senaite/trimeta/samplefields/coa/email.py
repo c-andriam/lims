@@ -37,15 +37,45 @@ class TrimetaEmailView(EmailView):
 
     def publish_samples(self):
         """Commit the complete workflow batch before handing mail to SMTP."""
+        from Acquisition import aq_base
+        from plone.protect import CheckAuthenticator
         from senaite.trimeta.samplefields.coa.storage import require_current_attachment
+        if self.request.get("REQUEST_METHOD") != "POST":
+            raise Unauthorized("POST required")
+        CheckAuthenticator(self.request)
         if self.attachments:
             raise Unauthorized("Only approved report attachments can be sent")
-        selected = [(report, require_current_attachment(report))
-                    for report in self.reports]
-        super(TrimetaEmailView, self).publish_samples()
-        # Bind only the selected, validated new PDFs to this successful operation.
-        for report, evidence in selected:
-            report._trimeta_published_evidence = evidence
+        reports = self.reports
+        if not reports:
+            raise Unauthorized("Select at least one approved report")
+        context_type = api.get_portal_type(self.context)
+        if context_type not in ("AnalysisRequest", "Client"):
+            raise Unauthorized("Unsupported publication context")
+        selected = []
+        for report in reports:
+            if report is None or api.get_portal_type(report) != "ARReport":
+                raise Unauthorized("Invalid report selection")
+            sample = report.getAnalysisRequest()
+            if (sample is None or
+                    aq_base(api.get_parent(report)) is not aq_base(sample)):
+                raise Unauthorized("Invalid report scope")
+            scope = sample if context_type == "AnalysisRequest" else sample.getClient()
+            if aq_base(scope) is not aq_base(self.context):
+                raise Unauthorized("Report outside publication context")
+            selected.append((report, require_current_attachment(report)))
+        checkpoint = transaction.savepoint(optimistic=True)
+        try:
+            super(TrimetaEmailView, self).publish_samples()
+            # Bind only the selected, validated PDFs to this successful operation.
+            for report, evidence in selected:
+                report._trimeta_published_evidence = evidence
+        except Exception:
+            try:
+                checkpoint.rollback()
+            except Exception:
+                transaction.doom()
+                raise
+            raise
         transaction.commit()
 
     def publish(self, sample):
