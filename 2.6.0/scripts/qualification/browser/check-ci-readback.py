@@ -414,6 +414,11 @@ try:
         [smtp_suite(), worker_suite(), scheduler_suite()]))
     require(result.wasSuccessful(), "Native SMTP/worker qualification failed")
     print("PASS native SMTP and transactional worker on dedicated ZODB")
+    from senaite.trimeta.samplefields.tests.test_audit_concurrency import test_suite as audit_concurrency_suite
+    result = unittest.TextTestRunner(verbosity=2).run(audit_concurrency_suite())
+    require(result.wasSuccessful(), "Audit closure concurrency failed")
+    print("PASS concurrent audit closure and corrective updates, including first action creation")
+
     from senaite.trimeta.samplefields.browser.notification_config import (
         STORE as CONFIG_STORE, NotificationConfigView)
     config = IAnnotations(site)[CONFIG_STORE]
