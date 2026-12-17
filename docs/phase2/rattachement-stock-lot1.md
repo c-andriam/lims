@@ -25,3 +25,22 @@ quantités et conservation du lien. Recette native : association,
 mouvement et refus de suppression dans une transaction annulée.
 Les tests navigateur de la nouvelle action et la persistance du lien
 après restauration restent à compléter. Pas de modification production.
+
+## Lot 2 — caractéristiques natives dans le stock (N11–N12)
+
+Les fiches de stock rattachées par UID à un Instrument présentent
+ses caractéristiques natives actuelles en lecture seule : fabricant,
+fournisseur, modèle, série, identifiant, méthodes compatibles et
+emplacement. Un lien ouvre l'instrument et sa fiche de vie. Aucune
+copie de ces valeurs dans le stock, aucune synchronisation automatique,
+aucune modification de l'historique des mouvements. La projection
+respecte l'accès au stock, View sur l'instrument, la permission de
+lecture des champs et View sur chaque objet référencé. Un matériel non
+rattaché ou un consommable ne présente pas ces informations. Les
+champs historiques du stock conservent leur sens. La fonction métier
+liée aux essais est représentée ici par les méthodes natives ; les
+services précis et la fiche de vie unifiée restent à compléter.
+Tests natifs ajoutés : lecture du modèle, série et identifiant, changement
+visible sans duplication, refus externe et matériel non rattaché.
+La qualification navigateur du rendu lié, les méthodes/références et
+la persistance du rattachement restent à confirmer.

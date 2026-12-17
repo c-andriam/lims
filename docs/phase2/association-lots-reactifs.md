@@ -101,3 +101,15 @@ contrôle l'absence de mutation et vérifie qu'une copie modifiée ne peut
 pas altérer les données persistantes. La cause présumée reste à confirmer
 par la prochaine restauration intégrale ; aucune donnée historique n'est
 recréée ni modifiée par ce correctif.
+
+## Recette consolidée 66 — réussite
+
+La recette 66 (50144119733), commit 2128a08, a réussi de bout en bout.
+Le volume restauré contient cinq articles, 63 événements de stock et
+les trois événements de traçabilité des réactifs. Lecture à froid,
+intégrité et copie détachée validées. Les refus POST sans CSRF, des
+rôles exclus, après vérification technique et après approbation finale
+sont validés, ainsi que la recette scientifique et les quatre PDF FR/EN.
+La concurrence réelle spécifique aux associations, leur intégration
+éventuelle aux empreintes scientifiques et les cas partition/retest
+restent ouverts. Il ne s'agit pas d'une réception métier en production.

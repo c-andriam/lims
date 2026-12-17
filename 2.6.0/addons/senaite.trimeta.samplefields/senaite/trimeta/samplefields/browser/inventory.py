@@ -60,6 +60,43 @@ def readable_instrument(uid):
     return obj
 
 
+def instrument_details(site, row):
+    """Read the native instrument, without copying or exposing hidden references."""
+    if not access(site) or row.get('kind') != 'equipment' or not row.get('instrument_uid'):
+        return {}
+    try:
+        obj = readable_instrument(row['instrument_uid'])
+    except inv.Refused:
+        return {}
+    manager = getSecurityManager()
+    facts = []
+    for name, label, target_type in (
+            ('Manufacturer', 'Fabricant', 'Manufacturer'),
+            ('Supplier', 'Fournisseur de l’instrument', 'Supplier'),
+            ('Model', 'Modèle / référence', None),
+            ('SerialNo', 'Numéro de série de l’instrument', None),
+            ('AssetNumber', 'Identifiant du matériel', None),
+            ('Methods', 'Méthodes compatibles', 'Method'),
+            ('InstrumentLocation', 'Emplacement de l’instrument', 'InstrumentLocation')):
+        field = obj.getField(name)
+        if field is None or not field.checkPermission('view', obj):
+            continue
+        if target_type:
+            value = field.get(obj)
+            refs = value if isinstance(value, (list, tuple)) else [value]
+            titles = [to_text(ref.Title()) for ref in refs if ref is not None
+                      and api.get_portal_type(ref) == target_type
+                      and manager.checkPermission('View', ref)]
+            value = ', '.join(sorted(set(titles), key=lambda title: title.lower()))
+        else:
+            value = to_text(field.get(obj) or '')
+        if value:
+            facts.append(dict(label=label, value=value))
+    url = obj.absolute_url()
+    return dict(title=to_text(obj.Title()), url=url,
+                life_url=url + '/@@trimeta-equipment-life', facts=facts)
+
+
 def post_entry(store, operation, form, actor, manager, now):
     if not manager and operation not in OPERATIONS:
         raise Unauthorized('Inventory manager required')
@@ -387,7 +424,9 @@ class Inventory(BrowserView):
             self.supplies = sum(r['kind'] == 'supply' for r in items)
             self.at_limit = sum(0 < r['balance'] == r['minimum'] for r in items)
             self.critical_empty = sum(not r['balance'] and r['level'] == 'required' for r in items)
-            self.rows = [presentation(r, self.now[:10]) for r in items[start:start+50]]
+            self.rows = [dict(presentation(r, self.now[:10]),
+                              instrument=instrument_details(self.context, r))
+                         for r in items[start:start+50]]
         self.instrument_uid = ''
         self.instrument_title = ''
         self.instrument_options = []

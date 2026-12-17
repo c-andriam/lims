@@ -140,6 +140,33 @@ try:
         require(inv.instrument_event(issued, instrument_uid), "Link lost on movement")
         require(store["items"]["QA-BALANCE"]["instrument_uid"] == instrument_uid,
                 "Link not persisted in item")
+        from senaite.trimeta.samplefields.browser.inventory import instrument_details
+        instrument.getField("Model").set(instrument, "QA-MODELE")
+        instrument.getField("SerialNo").set(instrument, "QA-SERIE")
+        instrument.getField("AssetNumber").set(instrument, "QA-ASSET")
+        facts = instrument_details(site, store["items"]["QA-BALANCE"])
+        require(facts["url"] == instrument.absolute_url()
+                and facts["life_url"] == instrument.absolute_url() + "/@@trimeta-equipment-life"
+                and set(("QA-MODELE", "QA-SERIE", "QA-ASSET")).issubset(
+                    set(f["value"] for f in facts["facts"])),
+                "Native equipment characteristics not projected")
+        instrument.getField("Model").set(instrument, "QA-MODELE-2")
+        require("QA-MODELE-2" in [f["value"] for f in
+                instrument_details(site, store["items"]["QA-BALANCE"])["facts"]],
+                "Equipment characteristics duplicated or stale")
+        require(not instrument_details(site, created["after"]),
+                "Unlinked stock disclosed an instrument")
+        require(not instrument_details(site, dict(created["after"], kind="supply",
+                                                   instrument_uid=instrument_uid)),
+                "Supply disclosed instrument characteristics")
+        foreign = site.acl_users.getUserById("qa_client")
+        newSecurityManager(request, foreign.__of__(site.acl_users))
+        try:
+            require(not instrument_details(site, store["items"]["QA-BALANCE"]),
+                    "External client disclosed instrument characteristics")
+        finally:
+            newSecurityManager(None, admin.__of__(app.acl_users))
+        print("PASS linked equipment native characteristics, live values and external denial")
         require(sum(inv.instrument_event(event, instrument_uid) for event in
                     store["journal"].values()) == 2, "Wrong linked history scope")
         before = store["revision"]

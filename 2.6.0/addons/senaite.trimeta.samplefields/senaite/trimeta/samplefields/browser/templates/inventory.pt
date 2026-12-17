@@ -215,6 +215,16 @@
           <span tal:condition="python:r[pair[0]]"><strong tal:content="python:pair[1]"></strong>
             <span tal:content="python:r[pair[0]]"></span></span>
         </tal:i></div>
+        <div class="mt-2" tal:condition="r/instrument" tal:define="inst r/instrument">
+          <strong>Instrument SENAITE rattaché :</strong>
+          <a tal:attributes="href inst/url" tal:content="inst/title"></a>
+          <a class="ml-2" tal:attributes="href inst/life_url">Fiche de vie</a>
+          <div class="stock-extra">
+            <span tal:repeat="fact inst/facts"><strong tal:content="fact/label"></strong>
+              <span tal:content="fact/value"></span></span>
+          </div>
+          <small class="text-muted">Caractéristiques actuelles de l'instrument natif (lecture seule).</small>
+        </div>
       </td></tr></tbody>
     </table>
     <p class="alert alert-info" tal:condition="not:view/rows">Aucune fiche pour cette sélection.</p>
