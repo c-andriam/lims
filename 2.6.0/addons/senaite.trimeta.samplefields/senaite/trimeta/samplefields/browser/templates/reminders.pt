@@ -1,0 +1,46 @@
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      metal:use-macro="context/main_template/macros/master">
+<metal:main fill-slot="main">
+  <div id="trimeta-reminders">
+    <h1>Rappels et échéances</h1>
+    <p class="text-muted">Indicateurs calculés à la consultation. Aucun achat ni envoi de courriel automatique.</p>
+    <form method="get" class="form-inline mb-3">
+      <label for="horizon">Horizon (jours)</label>
+      <select id="horizon" name="horizon" class="form-control mx-2">
+        <option tal:repeat="n python:(0,7,15,30,60,90)" tal:attributes="value n; selected python:n==view.horizon" tal:content="n"></option>
+      </select>
+      <button class="btn btn-sm btn-primary">Afficher</button>
+      <a class="btn btn-sm btn-link" tal:attributes="href view/inventory_url">Inventaire</a>
+    </form>
+    <p>Référence : <span tal:content="python:view.today.isoformat()"></span></p>
+    <h2>Réapprovisionnement</h2>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped">
+        <thead><tr><th>Code</th><th>Article</th><th>Quantité</th><th>Seuil</th><th>État</th></tr></thead>
+        <tbody><tr tal:repeat="r view/stock">
+          <td><a tal:attributes="href string:${view/inventory_url}?tab=journal&amp;exact=1&amp;search=${r/code}" tal:content="r/code"></a></td>
+          <td tal:content="r/name"></td>
+          <td><span tal:content="r/quantity"></span> <span tal:content="r/unit"></span></td>
+          <td tal:content="r/minimum"></td>
+          <td tal:attributes="class python:'text-danger' if r['urgent'] else 'text-warning'" tal:content="r/state"></td>
+        </tr></tbody>
+      </table>
+    </div>
+    <p tal:condition="not:view/stock">Aucun besoin détecté selon les seuils enregistrés.</p>
+    <h2>Certificats et étalonnages planifiés</h2>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped">
+        <thead><tr><th>Équipement</th><th>Type</th><th>Date</th><th>État</th></tr></thead>
+        <tbody><tr tal:repeat="r view/reminders">
+          <td><a tal:attributes="href r/url" tal:content="r/title"></a></td>
+          <td tal:content="r/kind"></td><td tal:content="r/date"></td>
+          <td tal:attributes="class python:'text-danger' if r['urgent'] else ''" tal:content="r/state"></td>
+        </tr></tbody>
+      </table>
+    </div>
+    <p tal:condition="not:view/reminders">Aucune échéance visible pour cet horizon.</p>
+    <p class="text-muted">Les dates de début d'étalonnage sont des interventions planifiées et non des échéances déduites. La validité réelle reste déterminée par SENAITE.</p>
+  </div>
+</metal:main>
+</html>

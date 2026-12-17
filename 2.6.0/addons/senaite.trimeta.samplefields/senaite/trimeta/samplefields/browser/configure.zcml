@@ -213,4 +213,10 @@
       class=".equipment_stock.EquipmentStockView"
       permission="zope2.View"
       layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
+  <browser:page
+      for="Products.CMFPlone.interfaces.IPloneSiteRoot"
+      name="trimeta-reminders"
+      class=".reminders.RemindersView"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
 </configure>

@@ -162,6 +162,7 @@
         <p>Dont critiques <b tal:content="view/critical_empty"></b></p>
       </section>
     </div>
+    <a class="btn btn-sm btn-outline-primary mb-3" tal:attributes="href string:${context/portal_url}/@@trimeta-reminders">Rappels et échéances</a>
     <details class="mb-3">
       <summary>Exporter / Importer les mouvements Excel</summary>
       <form class="stock-bar mt-2" method="post" enctype="multipart/form-data" tal:attributes="action view/url">

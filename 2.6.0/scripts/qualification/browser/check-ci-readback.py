@@ -156,6 +156,37 @@ try:
     finally:
         checkpoint.rollback()
     print("PASS explicit equipment stock linkage, immutable audit and scoped movements")
+    from senaite.trimeta.samplefields.browser.reminders import RemindersView
+    from senaite.trimeta.samplefields.browser.inventory import access
+    checkpoint = transaction.savepoint(optimistic=True)
+    previous_method = request.get("REQUEST_METHOD")
+    try:
+        request.set("REQUEST_METHOD", "GET")
+        labmanager = site.acl_users.getUserById("qa_labmanager")
+        newSecurityManager(request, labmanager.__of__(site.acl_users))
+        require(access(site) == "manage", "Reminder manager missing")
+        view = queryMultiAdapter((site, request), name="trimeta-reminders")
+        require(isinstance(view, RemindersView), "Reminder view missing")
+        revision = store["revision"]
+        stock_rows, expiry_rows = view.collect(DateTime().asdatetime().date(), 30)
+        require(store["revision"] == revision, "Reminder mutated stock")
+        # A native instrument without a usable visible certificate is not OK.
+        require(any(row["url"] == instrument.absolute_url() and row["kind"] == "Certificat"
+                    for row in expiry_rows), "Missing instrument certificate reminder")
+        external = site.acl_users.getUserById("qa_client")
+        newSecurityManager(request, external.__of__(site.acl_users))
+        try:
+            view.collect(DateTime().asdatetime().date(), 30)
+        except Unauthorized:
+            pass
+        else:
+            raise AssertionError("Client allowed reminder dashboard")
+    finally:
+        newSecurityManager(None, admin.__of__(app.acl_users))
+        request.set("REQUEST_METHOD", previous_method)
+        checkpoint.rollback()
+    print("PASS read-only reminder collection and external denial")
+
 
     client = site.clients["client-1"]
     require(client.getId() == "client-1" and len(client.objectIds("AnalysisRequest")) == 2,
