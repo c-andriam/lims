@@ -2,6 +2,8 @@
 
 from urllib.parse import parse_qs, urlsplit
 
+from playwright.sync_api import expect
+
 
 def check_article_history(page, base):
     """Exercise the recovered history UI without submitting stock movements."""
@@ -13,20 +15,26 @@ def check_article_history(page, base):
     assert article.count() == 1
     assert article.locator("td[data-label=Code]").inner_text() == code
     balance = article.locator("td.stock-amount strong").inner_text()
-    article.get_by_role("link", name="Historique", exact=True).click()
+    link = article.get_by_role("link", name="Historique", exact=True)
+    with page.expect_navigation(wait_until="domcontentloaded") as navigation:
+        link.click()
+    assert navigation.value.status == 200
+    expect(stock.get_by_text("Historique de l’article", exact=False)).to_be_visible()
+    expect(stock.locator(".stock-log")).to_be_visible()
 
     def query():
         return parse_qs(urlsplit(page.url).query)
 
     def identifiers():
-        return stock.locator(
-            '.stock-log > tbody.stock-record > tr > td[data-label="Article ou lieu"] > strong'
-        ).all_inner_texts()
+        return [value.strip() for value in stock.locator(
+            '.stock-log tbody.stock-record td[data-label="Article ou lieu"] strong'
+        ).all_inner_texts()]
 
     assert query().get("exact") == ["1"]
     assert query().get("search") == [code]
+    expect(stock.locator(".stock-log tbody.stock-record").first).to_be_visible()
     codes = identifiers()
-    assert codes and set(codes) == {code}
+    assert codes and set(codes) == {code}, ("Exact history identifiers", codes, page.url)
     record = stock.locator(".stock-log > tbody.stock-record").first
     assert record.locator("[data-label=Après]").inner_text() == balance
     assert stock.locator(".stock-log > thead th").count() == 9
@@ -48,24 +56,31 @@ def check_article_history(page, base):
 
     next_page = stock.get_by_role("button", name="Suivant", exact=True)
     if next_page.count():
-        next_page.click()
+        with page.expect_navigation(wait_until="domcontentloaded") as navigation:
+            next_page.click()
+        assert navigation.value.status == 200
+        expect(stock.locator(".stock-log tbody.stock-record").first).to_be_visible()
         assert query().get("exact") == ["1"]
         assert query().get("search") == [code]
         assert query().get("page") == ["2"]
         codes = identifiers()
-        assert codes and set(codes) == {code}
+        assert codes and set(codes) == {code}, ("Exact pagination identifiers", codes)
 
     # An incomplete code must not match this article in exact mode.
     prefix = "QA-ETH"
     assert page.goto(base + "@@trimeta-inventory?tab=journal&exact=1&search=" + prefix).status == 200
-    assert code not in identifiers()
+    expect(stock.locator(".stock-log")).to_be_visible()
+    assert code not in identifiers(), ("Exact prefix matched", identifiers())
     # The ordinary search form intentionally returns to partial matching.
     stock.locator(".stock-filters input[name=search]").fill(prefix)
-    stock.get_by_role("button", name="Filtrer", exact=True).click()
+    with page.expect_navigation(wait_until="domcontentloaded") as navigation:
+        stock.get_by_role("button", name="Filtrer", exact=True).click()
+    assert navigation.value.status == 200
+    expect(stock.locator(".stock-log tbody.stock-record").first).to_be_visible()
     assert "exact" not in query()
     assert query().get("search") == [prefix]
     codes = identifiers()
-    assert code in codes and all(prefix in value for value in codes)
+    assert code in codes and all(prefix in value for value in codes), ("Partial identifiers", codes)
     print("OK article history")
 
 
