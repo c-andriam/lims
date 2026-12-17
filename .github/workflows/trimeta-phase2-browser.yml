@@ -171,6 +171,160 @@ jobs:
               page.goto(dashboard)
               marker.wait_for()
               check_inventory(page)
+
+              # Extended qualification writes only to this disposable fixture.
+              from io import BytesIO
+              from urllib.parse import parse_qs, urlsplit
+              from xml.etree import ElementTree as ET
+              from zipfile import ZipFile
+              from playwright.sync_api import expect
+
+              assert os.environ["RUNNER_ENVIRONMENT"] == "github-hosted"
+              assert os.environ["GITHUB_ACTIONS"] == "true"
+              page.goto(dashboard)
+              marker.wait_for()
+              page.set_viewport_size({"width": 1440, "height": 940})
+              code, other = "QA-PAGE-001", "QA-PAGE-0010"
+              create("supply", code, "Pagination fictive", "Liquide", "L", "10", "Placard 1")
+              for i in range(25):
+                  move(code, "receive", "1", "11 L")
+                  move(code, "use", "1", "10 L")
+              create("supply", other, "Code voisin fictif", "Liquide", "L", "3", "Placard 3")
+
+              def journal(search="", exact=False):
+                  url = stock_url + "?tab=journal"
+                  if search:
+                      url += "&search=" + search
+                  if exact:
+                      url += "&exact=1"
+                  assert page.goto(url).status == 200
+                  expect(stock.locator(".stock-log")).to_be_attached()
+
+              def journal_records():
+                  rows = stock.locator(".stock-log > tbody.stock-record")
+                  return [(int(row.locator('[data-label="N°"]').inner_text()),
+                           row.locator('[data-label="Article ou lieu"] strong').inner_text())
+                          for row in rows.all()]
+
+              def navigate(button):
+                  with page.expect_navigation(wait_until="domcontentloaded") as navigation:
+                      stock.get_by_role("button", name=button, exact=True).click()
+                  assert navigation.value.status == 200
+
+              journal(code, True)
+              first = journal_records()
+              assert len(first) == 50 and {name for _, name in first} == {code}, first
+              navigate("Suivant")
+              assert parse_qs(urlsplit(page.url).query) == {
+                  "tab": ["journal"], "exact": ["1"], "search": [code], "page": ["2"]}
+              last = journal_records()
+              assert len(last) == 1 and last[0][1] == code, last
+              numbers = [number for number, _ in first + last]
+              assert numbers == list(range(numbers[0], numbers[0] - 51, -1)), numbers
+              assert stock.locator('[data-label="Opération"]').inner_text() == "Création"
+              navigate("Précédent")
+              assert journal_records() == first
+              journal(code)
+              assert {name for _, name in journal_records()} == {code, other}
+              print("PASS pagination: 51 events, 50+1, descending order, exact filter and prefix collision", flush=True)
+
+              # Use a real exported workbook; edit text cells without changing its token.
+              ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+              ET.register_namespace("", ns[1:-1])
+              sheet_path = "xl/worksheets/sheet1.xml"
+              mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+              def stock_form():
+                  assert page.goto(stock_url + "?tab=list&search=" + code).status == 200
+                  stock.locator("summary").first.click()
+                  form = stock.locator('form[enctype="multipart/form-data"]')
+                  expect(form).to_be_visible()
+                  return form
+
+              form = stock_form()
+              with page.expect_download() as event:
+                  form.locator('button[value="export"]').click()
+              download = event.value
+              assert download.suggested_filename == "Stock.xlsx"
+              original = download.path().read_bytes()
+
+              def workbook(changes):
+                  result = BytesIO()
+                  with ZipFile(BytesIO(original)) as source, ZipFile(result, "w") as target:
+                      sheet = ET.fromstring(source.read(sheet_path))
+                      strings = []
+                      if "xl/sharedStrings.xml" in source.namelist():
+                          strings = ["".join(si.itertext()) for si in ET.fromstring(source.read("xl/sharedStrings.xml"))]
+                      def value(cell):
+                          if cell.get("t") == "s":
+                              return strings[int(cell.findtext(ns + "v"))]
+                          return cell.findtext(ns + "is/" + ns + "t") or ""
+                      rows = {}
+                      for row in sheet.find(ns + "sheetData"):
+                          number = int(row.get("r"))
+                          if number <= 2:
+                              continue
+                          cells = {cell.get("r"): cell for cell in row}
+                          rows[value(cells["A" + str(number)])] = (number, cells)
+                      assert set(rows) == {code, other}, set(rows)
+                      rules = sheet.findall(".//" + ns + "dataValidation")
+                      assert len(rules) == 2
+                      for number, _ in rows.values():
+                          rule = next(rule for rule in rules if rule.get("sqref") == "G" + str(number))
+                          assert rule.get("type") == "list" and rule.get("showErrorMessage") == "1"
+                          assert rule.findtext(ns + "formula1") == '"Consommation,Entrée,Inventaire physique,Réforme / rebut"'
+                      for article, (operation, amount) in changes.items():
+                          number, cells = rows[article]
+                          for column, text in (("G", operation), ("H", amount)):
+                              cell = cells[column + str(number)]
+                              for child in list(cell):
+                                  cell.remove(child)
+                              cell.set("t", "inlineStr")
+                              ET.SubElement(ET.SubElement(cell, ns + "is"), ns + "t").text = text
+                      for info in source.infolist():
+                          data = ET.tostring(sheet, encoding="utf-8", xml_declaration=True) if info.filename == sheet_path else source.read(info)
+                          target.writestr(info, data)
+                  return result.getvalue()
+
+              def latest_revision():
+                  journal()
+                  return journal_records()[0][0]
+
+              def balances(expected):
+                  assert page.goto(stock_url + "?tab=list").status == 200
+                  for article, amount in expected.items():
+                      row = stock.locator(".stock-record").filter(has=page.get_by_text(article, exact=True))
+                      assert row.locator("td.stock-amount strong").inner_text() == amount
+
+              def upload(data, refused):
+                  form = stock_form()
+                  form.locator('input[name="book"]').set_input_files({
+                      "name": "Stock.xlsx", "mimeType": mime, "buffer": data})
+                  with page.expect_navigation(wait_until="domcontentloaded") as navigation:
+                      form.locator('button[value="import"]').click()
+                  assert navigation.value.status == 200
+                  message = page.get_by_text("Aucune écriture.", exact=False)
+                  if refused:
+                      expect(message.first).to_be_visible()
+                  else:
+                      expect(page.get_by_text("2 mouvements enregistrés.", exact=False).first).to_be_visible()
+                      expect(message).to_have_count(0)
+
+              initial = latest_revision()
+              before = {code: "10 L", other: "3 L"}
+              invalid = workbook({code: ("Entrée", "1"), other: ("Consommation", "1000")})
+              upload(invalid, True)
+              balances(before)
+              assert latest_revision() == initial
+              valid = workbook({code: ("Entrée", "1"), other: ("Consommation", "1")})
+              upload(valid, False)
+              after = {code: "11 L", other: "2 L"}
+              balances(after)
+              assert latest_revision() == initial + 2
+              upload(valid, True)
+              balances(after)
+              assert latest_revision() == initial + 2
+              print("PASS XLSX: French choices, valid batch, atomic rollback, replay rejection", flush=True)
               context.close()
               browser.close()
           PY
