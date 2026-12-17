@@ -734,6 +734,10 @@ try:
         point.rollback()
     require(current_approval(sample) == approved, "Legacy simulation changed approval")
     print("PASS legacy metadata review, append-only evidence, independence and replay denial")
+    from senaite.trimeta.samplefields.tests.test_coa_metadata_concurrency import test_suite as metadata_concurrency_suite
+    result = unittest.TextTestRunner(verbosity=2).run(metadata_concurrency_suite())
+    require(result.wasSuccessful(), "Metadata concurrency qualification failed")
+    print("PASS concurrent metadata decisions, exactly one committed approval")
 
     # Real PDF generation and storage, never SMTP or a production database.
     import hashlib
@@ -1040,6 +1044,48 @@ try:
     denied_report(lambda: readable_report_pdf(withheld))
     foreign_unchanged()
     print("PASS published COA reissue, native permission unchanged, selected release and archived PDF intact")
+
+    # Published metadata correction is exercised without committing any
+    # new report or sending mail. Old released bytes must remain readable.
+    login("LabManager")
+    point = transaction.savepoint(optimistic=True)
+    try:
+        sample.getField("Designation").set(sample, "QA corrected published designation")
+        renewal = approval_form(sample)
+        require(renewal and renewal["review"], "Published metadata review unavailable")
+        previous_history = read_ledger(sample)["approvals"]
+        previous_ids = report_ids(sample)
+        login("Publisher")
+        denied_report(lambda: require_current_attachment(released))
+        denied_report(lambda: reissue(sample))
+        login("Client")
+        require(readable_report_pdf(released).data == archived,
+                "Historical PDF lost after metadata drift")
+        login("LabManager")
+        review_request(reason="QA published correction")
+        latest = current_approval(sample)
+        require(read_ledger(sample)["approvals"][:-1] == previous_history
+                and latest["snapshot"] == approved["snapshot"]
+                and api.get_workflow_status_of(sample) == "published"
+                and report_ids(sample) == previous_ids,
+                "Published metadata review changed history or workflow")
+        login("Publisher")
+        denied_report(lambda: require_current_attachment(released))
+        new_reports = reissue(sample)
+        require(len(new_reports) == 1 and len(report_ids(sample)) == len(previous_ids)+1,
+                "Corrected metadata report missing")
+        require(require_current_attachment(new_reports[0])[2][0] == approved["snapshot"],
+                "Corrected COA scientific evidence changed")
+        login("Client")
+        denied_report(lambda: readable_report_pdf(new_reports[0]))
+        require(readable_report_pdf(released).data == archived,
+                "Old published bytes changed after renewed approval")
+    finally:
+        login("Publisher")
+        point.rollback()
+    require(current_approval(sample) == approved and report_ids(sample) == previous_ids,
+            "Published review rollback incomplete")
+    print("PASS published metadata review, old attachment refused and archived bytes preserved")
 
     # Separate client and mixed-role actors, created only in the isolated fixture.
     from senaite.trimeta.samplefields.tests import utils
