@@ -426,6 +426,33 @@ jobs:
               assert sample_rows(export_samples())[1:] == after_import[1:], "Replay changed samples"
               print("PASS sample XLSX: two samples, protected UID refusal, provenance round-trip and stale token", flush=True)
 
+              # Exercise the actual native date widgets, not a fabricated XLSX field.
+              def edit_extraction(end_date):
+                  assert page.goto(sample_url).status == 200
+                  header = page.locator("#senaite-sampleheader-form")
+                  start_widget = header.locator('input[type=date][name="ExtractionDate-date"]')
+                  end_widget = header.locator('input[type=date][name="ExtractionEndDate-date"]')
+                  expect(start_widget).to_have_value("2026-12-15")
+                  expect(end_widget).to_be_editable()
+                  end_widget.fill(end_date)
+                  end_widget.dispatch_event("change")
+                  expect(header.locator('input[type=hidden][name="ExtractionEndDate"]')).to_have_value(end_date)
+                  with page.expect_navigation(wait_until="domcontentloaded") as response:
+                      header.locator('input[name="sampleheader_form_save"]').click()
+                  assert response.value.status == 200
+
+              edit_extraction("2026-12-14")
+              expect(page.get_by_text("La date de fin d'extraction ne peut pas précéder", exact=False).first).to_be_visible()
+              assert sample_rows(export_samples())[1:] == after_import[1:], "Rejected native header changed sample"
+              edit_extraction("2026-12-15")
+              same_day = sample_rows(export_samples())
+              expected_same_day = [dict(row) for row in after_import[1:]]
+              expected_same_day[1][end + "3"] = "2026-12-15"
+              assert same_day[1:] == expected_same_day, "Native header same-day edit changed unrelated data"
+              edit_extraction("2026-12-16")
+              assert sample_rows(export_samples())[1:] == after_import[1:], "Native header did not restore original dates"
+              print("PASS native extraction header: reversed dates refused, same-day accepted, valid dates restored", flush=True)
+
               # Each role uses a new browser context and its own synthetic account.
               def login_role(index, role):
                   user = "qa_" + role
