@@ -227,30 +227,6 @@ try:
     deny(lambda: approval_request(token=decision["token"]))
     print("PASS version-bound independent final approval, CSRF and stale request denial")
 
-    login("Publisher")
-    for action in ("publish", "republish"):
-        require(WorkflowGuard(sample, resolve_context).guard(action),
-                "Approved revision not publishable")
-        point = transaction.savepoint(optimistic=True)
-        try:
-            # Deliberate scientific drift only in the disposable transaction.
-            analysis.getField("Result").set(analysis, "99.7")
-            require(not WorkflowGuard(sample, resolve_context).guard(action),
-                    "Changed fingerprint still publishable")
-            deny(lambda: site.portal_workflow.doActionFor(sample, action))
-        finally:
-            point.rollback()
-        require(protected_scientific_snapshot(sample)[2] == original["snapshot"][2],
-                "Synthetic drift rollback failed")
-        site.portal_workflow.doActionFor(sample, action)
-        require(api.get_workflow_status_of(sample) == "published"
-                and current_approval(sample) == approved
-                and protected_scientific_snapshot(sample)[2] == original["snapshot"][2],
-                "Native publication altered approved evidence")
-        foreign_unchanged()
-        print("PASS native " + action + " and denial of scientific drift")
-    print("PASS complete scientific role separation; qualification changes will be aborted")
-
     # Real PDF generation and storage, never SMTP or a production database.
     import hashlib
     from senaite.impress.interfaces import IPdfReportStorage
@@ -339,6 +315,30 @@ try:
                 "Internal report readback mismatch")
     foreign_unchanged()
     print("PASS real bilingual PDFs, draft separation, server regeneration, digest and client denial")
+
+    login("Publisher")
+    for action in ("publish", "republish"):
+        require(WorkflowGuard(sample, resolve_context).guard(action),
+                "Approved revision not publishable")
+        point = transaction.savepoint(optimistic=True)
+        try:
+            # Deliberate scientific drift only in the disposable transaction.
+            analysis.getField("Result").set(analysis, "99.7")
+            require(not WorkflowGuard(sample, resolve_context).guard(action),
+                    "Changed fingerprint still publishable")
+            deny(lambda: site.portal_workflow.doActionFor(sample, action))
+        finally:
+            point.rollback()
+        require(protected_scientific_snapshot(sample)[2] == original["snapshot"][2],
+                "Synthetic drift rollback failed")
+        site.portal_workflow.doActionFor(sample, action)
+        require(api.get_workflow_status_of(sample) == "published"
+                and current_approval(sample) == approved
+                and protected_scientific_snapshot(sample)[2] == original["snapshot"][2],
+                "Native publication altered approved evidence")
+        foreign_unchanged()
+        print("PASS native " + action + " and denial of scientific drift")
+    print("PASS complete scientific role separation; qualification changes will be aborted")
 finally:
     transaction.abort()
     setRequest(None)
