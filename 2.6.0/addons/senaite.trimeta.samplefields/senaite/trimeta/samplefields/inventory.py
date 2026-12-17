@@ -255,6 +255,79 @@ def reagent_evidence(event):
                 expiry=row.get('expiry', ''), acquired=row.get('acquired', ''))
 
 
+def current_reagent_events(store):
+    """Resolve eligible current lot versions from the authoritative journal.
+
+    No category whitelist and no client-supplied stock metadata. The journal
+    stays the source of revisions; legacy articles need no migration.
+    """
+    if store is None:
+        return {}
+    latest = {}
+    for event in store['journal'].values():
+        row = event.get('after') or {}
+        code = event.get('identifier')
+        if row.get('kind') != 'supply' or row.get('code') != code:
+            continue
+        number = event.get('number')
+        if code not in latest or number > latest[code]['number']:
+            latest[code] = event
+    return {event['number']: event for code, event in latest.items()
+            if event['after'] == store['items'].get(code)
+            and event['after'].get('lot')
+            and event['after'].get('condition') != 'Non utilisable'}
+
+
+def active_reagent_links(history):
+    """Reconstruct active associations without rewriting past evidence."""
+    active = {}
+    for entry in history:
+        if entry['action'] == 'link':
+            active[entry['number']] = entry
+        elif entry['action'] == 'revoke':
+            require(entry['target'] in active, 'Historique incohérent.')
+            del active[entry['target']]
+        else:
+            raise Refused('Historique incohérent.')
+    return [dict(active[n], evidence=dict(active[n]['evidence'])) for n in sorted(active)]
+
+
+def link_reagent(history, store, revision, used_on, today, actor, timestamp):
+    """Prepare a new sample association; never perform a stock movement."""
+    require(type(revision) is int and revision > 0, 'Révision de stock invalide.')
+    event = current_reagent_events(store).get(revision)
+    require(event is not None, 'Lot absent, inutilisable ou révision périmée.')
+    evidence = reagent_evidence(event)
+    used_on = stock_date(used_on, 'référence')
+    today = stock_date(today, 'contrôle')
+    require(used_on and today and used_on <= today, 'Date de référence obligatoire et non future.')
+    for field in ('manufactured', 'acquired', 'expiry'):
+        evidence[field] = stock_date(evidence[field], field)
+    require(not evidence['manufactured'] or evidence['manufactured'] <= used_on,
+            'Date de référence antérieure à la fabrication.')
+    require(not evidence['acquired'] or evidence['acquired'] <= used_on,
+            'Date de référence antérieure à l’acquisition.')
+    require(not evidence['expiry'] or used_on <= evidence['expiry'],
+            'Lot périmé à la date de référence.')
+    require(not any(row['evidence']['stock_code'] == evidence['stock_code']
+                    and row['evidence']['lot'] == evidence['lot']
+                    for row in active_reagent_links(history)), 'Ce lot est déjà associé.')
+    entry = dict(number=len(history)+1, action='link', evidence=evidence,
+                 used_on=used_on, actor=clean(actor, True, 256),
+                 timestamp=clean(timestamp, True, 32))
+    return tuple(history) + (entry,)
+
+
+def revoke_reagent(history, number, reason, actor, timestamp):
+    """Append an explicit correction rather than erase an association."""
+    require(type(number) is int and any(row['number'] == number
+            for row in active_reagent_links(history)), 'Association active introuvable.')
+    entry = dict(number=len(history)+1, action='revoke', target=number,
+                 reason=clean(reason, True, 512), actor=clean(actor, True, 256),
+                 timestamp=clean(timestamp, True, 32))
+    return tuple(history) + (entry,)
+
+
 def describe(row, data, places, lists):
     kind = row['kind']
     level = data.get('level')

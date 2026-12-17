@@ -49,6 +49,64 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(inv.reagent_evidence(dict(event, after=legacy))['acquired'], '')
         self.assertEqual(self.move('use', legacy, amount='1')['balance'], Decimal('9.5'))
 
+
+    def test_dynamic_reagent_associations(self):
+        from copy import deepcopy
+        row = self.move('create', name='Methanol', category='Solvant nouveau',
+                        lot='QA-METH-01', manufactured='2026-01-01',
+                        acquired='2026-02-01', expiry='2027-01-01')
+        event = dict(number=1, identifier=row['code'], after=row)
+        store = dict(items={row['code']: row}, journal={1: event})
+        before = deepcopy(store)
+        args = ('2026-12-15', '2026-12-17', 'qa_analyst', '2026-12-17T12:00:00Z')
+        history = inv.link_reagent((), store, 1, *args)
+        self.assertEqual(store, before)
+        self.assertEqual(inv.active_reagent_links(history)[0]['evidence']['lot'], 'QA-METH-01')
+        self.assertRaises(inv.Refused, inv.link_reagent, history, store, 1, *args)
+        self.assertRaises(inv.Refused, inv.link_reagent, (), store, 2, *args)
+        for date in ('', '2026-01-31', '2026-12-18', '2026-02-30'):
+            self.assertRaises(inv.Refused, inv.link_reagent, (), store, 1,
+                              date, *args[1:])
+        self.assertRaises(inv.Refused, inv.link_reagent, (), store, 1,
+                          '2027-01-02', '2027-01-03', *args[2:])
+        updated = self.move('update', row, name='Methanol', category='Solvant nouveau',
+                            lot='QA-METH-02')
+        store['items'][row['code']] = updated
+        store['journal'][2] = dict(number=2, identifier=row['code'], after=updated)
+        self.assertRaises(inv.Refused, inv.link_reagent, (), store, 1, *args)
+        next_history = inv.link_reagent(history, store, 2, *args)
+        self.assertEqual(len(inv.active_reagent_links(next_history)), 2)
+        self.assertEqual(history[0]['evidence']['lot'], 'QA-METH-01')
+        self.assertRaises(inv.Refused, inv.revoke_reagent, next_history, 1,
+                          '', *args[2:])
+        corrected = inv.revoke_reagent(next_history, 1, 'Correction du lot', *args[2:])
+        self.assertEqual(len(corrected), 3)
+        self.assertEqual(corrected[0], history[0])
+        self.assertEqual(inv.active_reagent_links(corrected)[0]['evidence']['lot'], 'QA-METH-02')
+        self.assertRaises(inv.Refused, inv.revoke_reagent, corrected, 1,
+                          'Déjà annulé', *args[2:])
+        unusable = dict(updated, condition='Non utilisable')
+        store['items'][row['code']] = unusable
+        store['journal'][3] = dict(number=3, identifier=row['code'], after=unusable)
+        self.assertEqual(inv.current_reagent_events(store), {})
+        self.assertRaises(inv.Refused, inv.link_reagent, (), store, 3, *args)
+
+    def test_reagent_association_legacy_and_equipment(self):
+        row = self.move('create', lot='QA-OLD')
+        del row['manufactured']
+        del row['acquired']
+        equip = self.move('create', code='EQ-1', kind='equipment', category='Balance',
+                          unit='pieces', amount='1', lot='SERIE-1')
+        store = dict(items={row['code']: row, equip['code']: equip},
+                     journal={1: dict(number=1, identifier=row['code'], after=row),
+                              2: dict(number=2, identifier=equip['code'], after=equip)})
+        args = ('2026-12-15', '2026-12-17', 'qa', '2026-12-17T12:00:00Z')
+        history = inv.link_reagent((), store, 1, *args)
+        self.assertEqual(history[0]['evidence']['acquired'], '')
+        self.assertEqual(history[0]['evidence']['manufactured'], '')
+        self.assertRaises(inv.Refused, inv.link_reagent, (), store, 2, *args)
+        self.assertEqual(inv.current_reagent_events(None), {})
+
     def test_movement_labels_and_legacy_codes(self):
         for code in ('use', 'issue', 'return', 'count', 'retire', 'receive'):
             label = inv.ACTIONS[code]

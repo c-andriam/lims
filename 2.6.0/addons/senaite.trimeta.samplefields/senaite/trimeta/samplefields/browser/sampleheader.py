@@ -77,6 +77,11 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
             return
         return super(TrimetaSampleHeaderViewlet, self).add_status_message(message, level)
 
+    def reagent_links_url(self):
+        from .reagent_links import visible
+        if visible(self.context):
+            return self.context.absolute_url() + "/@@trimeta-reagent-links"
+
     def excel_token(self):
         from plone.protect import createToken
         from .sample_excel import allowed

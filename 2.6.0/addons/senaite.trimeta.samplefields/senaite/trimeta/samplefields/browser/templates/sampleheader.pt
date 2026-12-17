@@ -27,6 +27,9 @@
         — Vérifiez les contrôles qualité avant approbation.
         / Review quality checks before approval.
       </div>
+      <a class="btn btn-sm btn-outline-primary mb-2"
+         tal:define="reagent_url python:view.reagent_links_url()"
+         tal:condition="reagent_url" tal:attributes="href reagent_url">Lots de réactifs</a>
       <details id="trimeta-import-samples" class="mb-2" tal:condition="excel_token">
         <summary class="btn btn-sm btn-outline-primary">Exporter / Importer la fiche Excel</summary>
         <form method="post" enctype="multipart/form-data"

@@ -1,0 +1,41 @@
+# Phase 2 — Association dynamique des lots aux échantillons (D26–D29)
+
+Suite directe du lot c1b21b4. Le référentiel de stock reste unique :
+aucune liste fermée de réactifs, aucune duplication de catalogue et
+aucun changement des quatre champs historiques des solvants. La page
+interne de l'échantillon permet d'associer un lot courant sélectionné
+depuis le journal, avec une date de référence déclarée. Le serveur
+résout la révision et copie les métadonnées du lot (code, catégorie,
+nom, lot, fournisseur, acquisition, fabrication, péremption).
+
+Les dates connues encadrent la date déclarée ; une date inconnue reste
+vide. La date déclarée ne peut être future. Un lot inutilisable ou une
+révision remplacée est refusé. Un même couple code/lot ne peut être actif
+deux fois ; plusieurs lots différents restent possibles. Une annulation
+exige un motif et conserve l'association et la preuve initiales. Chaque
+événement porte un numéro, un acteur et une date UTC. Les anciennes
+fiches restent lisibles sans migration.
+
+Le rattachement n'est ni une preuve automatique d'utilisation réelle
+ni une sortie de stock : pas de débit, pas de création d'article,
+pas de modification du journal stock. Une quantité à zéro ne suffit
+pas à refuser une déclaration rétrospective. Les règles de stock restent
+inchangées. La lecture exige les droits de stock et de lecture de
+l'échantillon/résultats. L'écriture exige également les droits natifs de
+modification, un échantillon reçu ou à vérifier, sans décision technique
+ni approbation inscrite, sans partition/retest (recette spécifique à
+prévoir). La preuve signée est liée à l'échantillon, à la version
+d'association et à la révision du stock. Vérification CSRF, dépendances
+de lecture ZODB et transaction de la requête ; aucun commit manuel.
+
+Tests de logique pure : révision remplacée, dates, nouveau réactif,
+lot dupliqué, correction historisée, conservation de la preuve, absence
+de mouvement et compatibilité des articles anciens. La sélection
+actuelle parcourt le journal ; à mesurer sur des volumes importants
+avant d'introduire un index persistant rétrocompatible.
+
+À qualifier en vraie instance synthétique : rendu, POST, ACL, persistance,
+concurrence, sauvegarde/restauration, intégration éventuelle aux
+empreintes scientifiques et COA. Aucun changement COA ou d'import XLSX
+dans ce lot. Ne pas présenter cette association comme preuve scientifique
+qualifiée avant ces validations. Production et main inchangées.

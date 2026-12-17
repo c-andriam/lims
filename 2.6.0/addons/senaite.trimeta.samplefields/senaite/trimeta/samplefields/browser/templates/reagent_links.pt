@@ -1,0 +1,76 @@
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      metal:use-macro="context/main_template/macros/master">
+<metal:main fill-slot="main">
+  <div id="trimeta-reagent-links">
+    <h1>Traçabilité des lots de réactifs</h1>
+    <p>Échantillon : <strong tal:content="context/getId"></strong>
+      <a class="btn btn-sm btn-link" tal:attributes="href view/sample_url">Retour à la fiche</a></p>
+    <p class="text-muted">Les lots proviennent du catalogue de stock, sans liste fixe de solvants.
+      Le rattachement est une déclaration de référence, pas un mouvement de stock ni une preuve automatique de consommation.</p>
+    <div tal:condition="not:view/editable" class="alert alert-info">Traçabilité en lecture seule.</div>
+    <div tal:condition="view/editable">
+      <form method="post" tal:attributes="action view/url" tal:condition="view/candidates">
+        <input type="hidden" name="_authenticator" tal:attributes="value view/csrf" />
+        <input type="hidden" name="proof" tal:attributes="value view/proof" />
+        <input type="hidden" name="operation" value="link" />
+        <label for="reagent-number">Article et lot</label>
+        <select id="reagent-number" name="number" required="required" class="form-control">
+          <option value="">Choisir un lot</option>
+          <option tal:repeat="r view/candidates" tal:attributes="value r/stock_revision" tal:content="r/label"></option>
+        </select>
+        <label for="reagent-date">Date de référence déclarée</label>
+        <input type="date" id="reagent-date" name="used_on" required="required" class="form-control" tal:attributes="max view/today" />
+        <button class="btn btn-primary my-2" type="submit">Associer le lot</button>
+      </form>
+      <p tal:condition="not:view/candidates">Aucun lot éligible dans le stock.</p>
+    </div>
+    <h2>Lots associés</h2>
+    <p tal:condition="not:view/active">Aucune association enregistrée.</p>
+    <div class="table-responsive" tal:condition="view/active">
+      <table class="table table-sm table-striped">
+        <thead><tr><th>Article / catégorie</th><th>Lot / révision</th><th>Fournisseur</th><th>Fabrication</th><th>Acquisition</th><th>Péremption</th><th>Date déclarée</th><th tal:condition="view/editable">Correction</th></tr></thead>
+        <tbody><tr tal:repeat="r view/active">
+          <td><span tal:content="r/evidence/name"></span> · <span tal:content="r/evidence/category"></span></td>
+          <td><span tal:content="r/evidence/stock_code"></span> / <span tal:content="r/evidence/lot"></span> (r<span tal:content="r/evidence/stock_revision"></span>)</td>
+          <td tal:content="python:r['evidence']['supplier'] or '—'"></td>
+          <td tal:content="python:r['evidence']['manufactured'] or '—'"></td>
+          <td tal:content="python:r['evidence']['acquired'] or '—'"></td>
+          <td tal:content="python:r['evidence']['expiry'] or '—'"></td>
+          <td tal:content="r/used_on"></td>
+          <td tal:condition="view/editable"><form method="post" tal:attributes="action view/url">
+            <input type="hidden" name="_authenticator" tal:attributes="value view/csrf" />
+            <input type="hidden" name="proof" tal:attributes="value view/proof" />
+            <input type="hidden" name="operation" value="revoke" />
+            <input type="hidden" name="number" tal:attributes="value r/number" />
+            <label>Motif obligatoire <input name="reason" maxlength="512" required="required" class="form-control form-control-sm" /></label>
+            <button class="btn btn-sm btn-outline-danger" type="submit">Annuler l'association</button>
+          </form></td>
+        </tr></tbody>
+      </table>
+    </div>
+    <h2>Historique des associations</h2>
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <thead><tr><th>Révision</th><th>Date UTC</th><th>Utilisateur</th><th>Opération</th><th>Détail</th></tr></thead>
+        <tbody><tr tal:repeat="r view/entries">
+          <td tal:content="r/number"></td><td tal:content="r/timestamp"></td><td tal:content="r/actor"></td>
+          <td tal:content="python:'Association' if r['action'] == 'link' else 'Annulation'"></td>
+          <td>
+            <tal:link condition="python:r['action'] == 'link'">
+              <span tal:content="r/evidence/name"></span> · <span tal:content="r/evidence/lot"></span>
+              (r<span tal:content="r/evidence/stock_revision"></span>) · <span tal:content="r/used_on"></span>
+              | Fabrication : <span tal:content="python:r['evidence']['manufactured'] or '—'"></span>
+              | Acquisition : <span tal:content="python:r['evidence']['acquired'] or '—'"></span>
+              | Péremption : <span tal:content="python:r['evidence']['expiry'] or '—'"></span>
+            </tal:link>
+            <tal:revoke condition="python:r['action'] == 'revoke'">
+              Association n°<span tal:content="r/target"></span> : <span tal:content="r/reason"></span>
+            </tal:revoke>
+          </td>
+        </tr></tbody>
+      </table>
+    </div>
+  </div>
+</metal:main>
+</html>
