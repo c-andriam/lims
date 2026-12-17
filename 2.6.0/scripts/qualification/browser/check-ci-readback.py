@@ -1050,6 +1050,7 @@ try:
     login("LabManager")
     point = transaction.savepoint(optimistic=True)
     try:
+        original_designation = sample.getField("Designation").get(sample)
         sample.getField("Designation").set(sample, "QA corrected published designation")
         renewal = approval_form(sample)
         require(renewal and renewal["review"], "Published metadata review unavailable")
@@ -1080,6 +1081,30 @@ try:
         denied_report(lambda: readable_report_pdf(new_reports[0]))
         require(readable_report_pdf(released).data == archived,
                 "Old published bytes changed after renewed approval")
+
+        # A -> B -> A: equal metadata is not equal approval evidence.
+        login("LabManager")
+        sample.getField("Designation").set(sample, original_designation)
+        renewal = approval_form(sample)
+        require(renewal and renewal["review"], "Return to original metadata not reviewable")
+        require(renewal["coa_metadata"] == approved["coa_metadata_digest"],
+                "Fixture did not restore original metadata values")
+        review_request(reason="QA review after restoring original values")
+        restored_approval = current_approval(sample)
+        require(restored_approval["coa_metadata_digest"] == approved["coa_metadata_digest"]
+                and restored_approval != approved,
+                "Distinct approval required for identical metadata")
+        login("Publisher")
+        denied_report(lambda: require_current_attachment(released))
+        denied_report(lambda: require_current_attachment(reissued))
+        denied_report(lambda: require_current_attachment(new_reports[0]))
+        latest_reports = reissue(sample)
+        require(len(latest_reports) == 1, "Missing current-decision report")
+        require_current_attachment(latest_reports[0])
+        login("Client")
+        require(readable_report_pdf(released).data == archived,
+                "Historical PDF lost after A-B-A review")
+        print("PASS identical metadata values cannot reactivate a superseded COA decision")
     finally:
         login("Publisher")
         point.rollback()

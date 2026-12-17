@@ -18,7 +18,9 @@ from senaite.impress.storage import PdfReportStorageAdapter
 from senaite.trimeta.samplefields.coa.pdf import get_pdf
 from senaite.trimeta.samplefields.coa.metadata import require_approved_metadata
 from senaite.trimeta.samplefields.security.events import enforce_transition
-from senaite.trimeta.samplefields.security.ledger import read_ledger
+from senaite.trimeta.samplefields.security.ledger import read_ledger, current_approval
+from senaite.trimeta.samplefields.security.fingerprint import scientific_fingerprint
+from senaite.trimeta.samplefields.security.resolver import protect_read
 
 TEMPLATES = ("senaite.trimeta.samplefields:COA-Trimeta.pt",
              "senaite.trimeta.samplefields:COA-Trimeta-EN.pt")
@@ -32,6 +34,16 @@ def require_publishable(sample):
     transition = "republish" if state == "published" else "publish"
     enforce_transition(sample, transition)
     return read_ledger(sample)["snapshot"]
+
+
+def approved_report_binding(sample):
+    """Bind content to one precise approval, not only its data values."""
+    snapshot = require_publishable(sample)
+    digest = require_approved_metadata(sample)
+    approval = current_approval(sample)
+    if not approval or approval.get("snapshot") != snapshot:
+        raise Unauthorized("Missing current approval")
+    return snapshot, digest, scientific_fingerprint(approval)
 
 
 def require_reissue_scope(context, request, sample):
@@ -85,8 +97,7 @@ class FinalReportStorage(PdfReportStorageAdapter):
         if template not in TEMPLATES or not uids or len(set(uids)) != len(uids):
             raise Unauthorized("Unsupported final report")
         samples = [api.get_object_by_uid(uid) for uid in uids]
-        snapshots = [require_publishable(sample) for sample in samples]
-        metadata_digests = [require_approved_metadata(sample) for sample in samples]
+        bindings = [approved_report_binding(sample) for sample in samples]
         published = [api.get_workflow_status_of(sample) == "published" for sample in samples]
         for sample, reissue in zip(samples, published):
             if reissue:
@@ -95,8 +106,8 @@ class FinalReportStorage(PdfReportStorageAdapter):
         try:
             view = PublishView(self.context, self.request)
             reports = []
-            for uid, sample, snapshot, reissue, digest in zip(
-                    uids, samples, snapshots, published, metadata_digests):
+            for uid, sample, reissue, binding in zip(uids, samples, published, bindings):
+                snapshot, digest, decision = binding
                 wrappers = view.generate_reports_for(
                     [uid], template=template, report_options={"provisional": False})
                 if len(wrappers) != 1 or wrappers[0].get_uids() != [uid]:
@@ -114,9 +125,10 @@ class FinalReportStorage(PdfReportStorageAdapter):
                     report = api.create(sample, "ARReport", AnalysisRequest=uid,
                                         ContainedAnalysisRequests=[uid], Pdf=binary,
                                         Html=wrapper.html, Metadata=metadata)
-                if require_approved_metadata(sample) != digest:
-                    raise Unauthorized("COA metadata changed during generation")
+                if approved_report_binding(sample) != binding:
+                    raise Unauthorized("COA approval changed during generation")
                 report._trimeta_coa_metadata_digest = digest
+                report._trimeta_coa_approval_digest = decision
                 report._trimeta_final_evidence = (
                     snapshot, hashlib.sha256(binary).hexdigest())
                 reports.append(report)
@@ -132,8 +144,10 @@ class FinalReportStorage(PdfReportStorageAdapter):
 
 def require_current_attachment(report):
     sample = report.getAnalysisRequest()
-    snapshot = require_publishable(sample)
-    digest = require_approved_metadata(sample)
+    protect_read(report)
+    snapshot, digest, decision = approved_report_binding(sample)
+    if getattr(aq_base(report), "_trimeta_coa_approval_digest", None) != decision:
+        raise Unauthorized("Reissue report for the current approval decision")
     if getattr(aq_base(report), "_trimeta_coa_metadata_digest", None) != digest:
         raise Unauthorized("Reissue the metadata-approved report before sending")
     proof = getattr(aq_base(report), "_trimeta_final_evidence", None)
