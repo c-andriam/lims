@@ -71,6 +71,51 @@ try:
                                 for name, label, numeric in FIELDS),
                 "Listing changed scientific inputs")
     print("PASS native metrology listing, advisory status and read-only rendering")
+    # Native life-history listing with four different intervention types.
+    from DateTime import DateTime
+    from AccessControl import Unauthorized
+    from zope.component import queryMultiAdapter
+    from senaite.trimeta.samplefields.browser.equipment_life import EquipmentLifeView
+    checkpoint = transaction.savepoint(optimistic=True)
+    try:
+        for kind in ("InstrumentMaintenanceTask", "InstrumentCertification",
+                     "InstrumentValidation"):
+            api.create(instrument, kind, title="QA " + kind, Instrument=instrument)
+        life = queryMultiAdapter((instrument, request), name="trimeta-equipment-life")
+        require(isinstance(life, EquipmentLifeView), "Life history view not registered")
+        require(not life.context_actions and not life.allow_edit
+                and not life.show_workflow_action_buttons, "History is not read-only")
+        objects = [obj for obj in instrument.objectValues()
+                   if obj.portal_type in life.contentFilter["portal_type"]]
+        require(len(objects) == 6, "Unexpected life history size")
+        require(all(life.allowed_object(obj) for obj in objects), "Missing native intervention")
+        require(life.contentFilter["path"]["depth"] == 1
+                and life.contentFilter["path"]["query"] == api.get_path(instrument),
+                "History scope not restricted")
+        other_instrument = api.create(site.bika_setup.bika_instruments, "Instrument",
+                                      title="QA other instrument")
+        foreign_task = api.create(other_instrument, "InstrumentCalibration",
+                                  title="QA foreign calibration", Instrument=other_instrument)
+        require(not life.allowed_object(foreign_task), "Foreign instrument leaked")
+        for obj in objects:
+            row = {"url": obj.absolute_url(), "Title": obj.Title(), "replace": {}}
+            life.folderitem(obj, row, 0)
+            require(row["TrimetaLifeType"] and row["TrimetaLifeCreated"],
+                    "Life history row incomplete")
+        require("trimeta_equipment_life" in [action.getId() for action in
+                site.portal_types.Instrument.listActions()], "Life history tab missing")
+        external = site.acl_users.getUserById("qa_client")
+        newSecurityManager(request, external.__of__(site.acl_users))
+        try:
+            EquipmentLifeView(instrument, request)
+        except Unauthorized:
+            pass
+        else:
+            raise AssertionError("External client allowed to see equipment history")
+    finally:
+        newSecurityManager(None, admin.__of__(app.acl_users))
+        checkpoint.rollback()
+    print("PASS native equipment life history, four types, scope and external denial")
     client = site.clients["client-1"]
     require(client.getId() == "client-1" and len(client.objectIds("AnalysisRequest")) == 2,
             "Unexpected sample fixture")

@@ -200,4 +200,11 @@
       layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
       />
 
+  <browser:page
+      for="bika.lims.interfaces.IInstrument"
+      name="trimeta-equipment-life"
+      class=".equipment_life.EquipmentLifeView"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
 </configure>

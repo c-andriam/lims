@@ -191,4 +191,12 @@
       handler=".v1016.upgrade"
       profile="senaite.trimeta.samplefields:default"
       />
+  <genericsetup:upgradeStep
+      title="Trimeta 1016 -> 1017 : fiche de vie des equipements"
+      description="Ajoute une action de lecture sans migration des donnees."
+      source="1016"
+      destination="1017"
+      handler=".v1017.upgrade"
+      profile="senaite.trimeta.samplefields:default"
+      />
 </configure>
