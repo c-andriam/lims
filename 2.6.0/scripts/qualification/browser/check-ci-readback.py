@@ -433,6 +433,79 @@ try:
     require(readable_report_pdf(released).data == archived, "Historical readback changed")
     foreign_unchanged()
     print("PASS selected report release, historical PDF readback and tampered evidence denial")
+
+    # Separate client and mixed-role actors, created only in the isolated fixture.
+    from senaite.trimeta.samplefields.tests import utils
+    from senaite.trimeta.samplefields.security.native import read_native_facts
+    from senaite.trimeta.samplefields.security.permissions import PUBLISH_COA
+
+    def login_id(actor_id):
+        user = site.acl_users.getUserById(actor_id)
+        require(user is not None, "Missing synthetic isolation actor")
+        newSecurityManager(request, user.__of__(site.acl_users))
+        require(getSecurityManager().getUser().getId() == actor_id,
+                "Unexpected synthetic isolation identity")
+
+    def add_actor(actor_id, roles):
+        require(site.acl_users.getUserById(actor_id) is None,
+                "Synthetic isolation identity already exists")
+        site.portal_membership.addMember(
+            actor_id, os.urandom(24).encode("hex"), roles, [])
+        require(site.acl_users.getUserById(actor_id) is not None,
+                "Synthetic isolation actor not created")
+
+    newSecurityManager(request, admin.__of__(app.acl_users))
+    point = transaction.savepoint(optimistic=True)
+    try:
+        second_client = utils.create_client(site, "RECETTE - Second client fictif", "QADEMO2")
+        foreign_uid = api.get_uid(second_client)
+        require(foreign_uid != api.get_uid(client), "Second client not distinct")
+        add_actor("qa_foreign_client", ["Client"])
+        second_contact = utils.create_contact(second_client, "Contact", "Second")
+        second_contact.setUsername("qa_foreign_client")
+        second_contact.reindexObject()
+        second_client.manage_setLocalRoles("qa_foreign_client", ["Client"])
+        second_client.reindexObjectSecurity()
+
+        add_actor("qa_mixed_client_publisher", ["Client", "Publisher"])
+        mixed_contact = utils.create_contact(second_client, "Contact", "Mixte")
+        mixed_contact.setUsername("qa_mixed_client_publisher")
+        mixed_contact.reindexObject()
+        second_client.manage_setLocalRoles("qa_mixed_client_publisher", ["Client"])
+        second_client.reindexObjectSecurity()
+        add_actor("qa_mixed_manager_publisher", ["Manager", "Publisher"])
+
+        for actor in ("qa_foreign_client", "qa_mixed_client_publisher"):
+            login_id(actor)
+            require(api.get_uid(api.get_current_client()) == foreign_uid,
+                    "Wrong second client identity")
+            require(getSecurityManager().checkPermission("View", second_client),
+                    "Second client lacks own scope")
+            denied_report(lambda: readable_report_pdf(released))
+            denied_report(lambda: readable_report_pdf(withheld))
+            require(not WorkflowGuard(sample, resolve_context).guard("republish"),
+                    "External actor allowed to republish")
+        print("PASS second-client scope and mixed external publisher denial")
+
+        login_id("qa_mixed_manager_publisher")
+        facts = read_native_facts(getSecurityManager(), sample, "publish", "republish")
+        require(not facts["authenticated"] and not facts["capabilities"],
+                "Administrative role received scientific publication capability")
+        require(not WorkflowGuard(sample, resolve_context).guard("republish"),
+                "Administrative role bypassed scientific gate")
+        login("Publisher")
+        require(getSecurityManager().checkPermission(PUBLISH_COA, sample)
+                and WorkflowGuard(sample, resolve_context).guard("republish"),
+                "Legitimate publisher lost capability")
+        print("PASS administrative exclusion and legitimate publisher control")
+    finally:
+        newSecurityManager(request, admin.__of__(app.acl_users))
+        point.rollback()
+    login("Client")
+    require(readable_report_pdf(released).data == archived,
+            "Isolation checks altered published bytes")
+    denied_report(lambda: readable_report_pdf(withheld))
+    foreign_unchanged()
     print("PASS no SMTP invocation; remaining uncommitted test changes will be aborted")
 finally:
     transaction.abort()
