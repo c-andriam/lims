@@ -470,6 +470,11 @@ jobs:
                   actual = {key: body.get(key) for key in expected}
                   print("QA native header submitted:", actual, flush=True)
                   assert actual == expected, "Native header POST did not carry expected values"
+                  # Report server-side error presence without exposing arbitrary field values.
+                  errors = header.locator('[role="alert"].alert-danger')
+                  print("QA native header validation alerts:", errors.count(), flush=True)
+                  print("QA native header extraction error:",
+                        header.locator("#trimeta-extraction-error").count(), flush=True)
 
               edit_extraction("2026-12-14")
               expect(page.locator("#trimeta-extraction-error")).to_contain_text("La date de fin d'extraction ne peut pas précéder")
@@ -479,7 +484,19 @@ jobs:
               same_day = sample_rows(export_samples())
               expected_same_day = [dict(row) for row in after_import[1:]]
               expected_same_day[1][end + "3"] = "2026-12-15"
-              assert same_day[1:] == expected_same_day, "Native header same-day edit changed unrelated data"
+              if same_day[1:] != expected_same_day:
+                  # Report only column names and synthetic extraction dates, not full rows.
+                  print("QA native header row counts:", len(same_day[1:]), len(expected_same_day), flush=True)
+                  for index, (actual_row, expected_row) in enumerate(zip(same_day[1:], expected_same_day), 2):
+                      for cell in sorted(set(actual_row) | set(expected_row)):
+                          if actual_row.get(cell) != expected_row.get(cell):
+                              column = cell.rstrip("0123456789")
+                              field = same_day[0].get(column + "1", column)
+                              print("QA native header mismatch:", index, field, flush=True)
+                              if field in ("ExtractionDate", "ExtractionEndDate"):
+                                  print("QA synthetic date actual/expected:", repr(actual_row.get(cell)),
+                                        repr(expected_row.get(cell)), flush=True)
+              assert same_day[1:] == expected_same_day, "Native header same-day edit did not persist exactly the requested change"
               edit_extraction("2026-12-16")
               assert sample_rows(export_samples())[1:] == after_import[1:], "Native header did not restore original dates"
               print("PASS native extraction header: reversed dates refused, same-day accepted, valid dates restored", flush=True)
