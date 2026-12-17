@@ -483,6 +483,125 @@ jobs:
                   assert event.locator('[data-label="Utilisateur"]').inner_text() == "qa_analyst"
                   assert event.locator('[data-label="Opération"]').inner_text() == "Consommation"
                   print("PASS analyst: read-only places, restricted operations, forged receipt denied, audited consumption", flush=True)
+
+                  # The assigned analyst imports measurements, never submits results.
+                  import csv
+                  from io import StringIO
+                  from decimal import Decimal
+
+                  worksheet_url = base + "worksheets/WS-001/manage_results"
+
+                  def result_form(format_name):
+                      assert analyst.goto(worksheet_url).status == 200
+                      panel = analyst.locator("#trimeta-import-worksheet")
+                      expect(panel).to_be_attached()
+                      if panel.get_attribute("open") is None:
+                          panel.locator("summary").click()
+                      form = panel.locator("form").filter(
+                          has=analyst.locator('input[type="file"][accept=".' + format_name + '"]'))
+                      expect(form).to_be_visible()
+                      return form
+
+                  def export_results(format_name):
+                      form = result_form(format_name)
+                      with analyst.expect_download() as event:
+                          form.locator('button[value="export"]').click()
+                      expected = {"xlsx": "Trimeta-analyses.xlsx", "csv": "Trimeta-resultats.csv"}
+                      assert event.value.suggested_filename == expected[format_name]
+                      return event.value.path().read_bytes()
+
+                  def read_csv(data):
+                      rows = list(csv.DictReader(StringIO(data.decode("utf-8-sig")), delimiter=";"))
+                      assert len(rows) == 2 and {r["Echantillon"] for r in rows} == set(sample_ids)
+                      assert len({r["Identifiant"] for r in rows}) == 2
+                      assert all(r["Feuille"] == "WS-001" and r["Modele"].startswith("T1-") for r in rows)
+                      return {r["Echantillon"]: r for r in rows}
+
+                  def csv_projection(data):
+                      return {name: (r["Identifiant"], r["Actuel"], r["Revision"])
+                              for name, r in read_csv(data).items()}
+
+                  def read_analysis_book(data):
+                      with ZipFile(BytesIO(data)) as archive:
+                          sheet = ET.fromstring(archive.read(sheet_path))
+                          strings = []
+                          if "xl/sharedStrings.xml" in archive.namelist():
+                              strings = ["".join(si.itertext()) for si in ET.fromstring(archive.read("xl/sharedStrings.xml"))]
+                          def text(cell):
+                              if cell.get("t") == "s":
+                                  return strings[int(cell.findtext(ns + "v"))]
+                              return cell.findtext(ns + "is/" + ns + "t") or ""
+                          rows = [{cell.get("r"): text(cell) for cell in row}
+                                  for row in sheet.find(ns + "sheetData")]
+                          assert len(rows) == 4 and rows[0]["A1"].startswith("T1-")
+                          assert [rows[1][col + "2"] for col in ("A", "B", "C", "D")] == [
+                              "UID", "Echantillon", "Analyse", "Result"]
+                          records = {row["B" + str(n)]: (n, row["A" + str(n)], row["D" + str(n)])
+                                     for n, row in enumerate(rows[2:], 3)}
+                          assert set(records) == set(sample_ids)
+                          return records
+
+                  def upload_results(format_name, data, success=None):
+                      form = result_form(format_name)
+                      filename = "Trimeta-analyses.xlsx" if format_name == "xlsx" else "Trimeta-resultats.csv"
+                      form.locator('input[name="worksheet_file"]').set_input_files({
+                          "name": filename, "mimeType": mime if format_name == "xlsx" else "text/csv",
+                          "buffer": data})
+                      with analyst.expect_navigation(wait_until="domcontentloaded") as response:
+                          form.locator('button[value="import"]').click()
+                      assert response.value.status == 200
+                      message = ("Fichier refusé. Aucune écriture." if success is None else
+                                 "%d analyse(s) mise(s) à jour, sans soumission." % success)
+                      expect(analyst.get_by_text(message, exact=False).first).to_be_visible()
+
+                  baseline_csv = csv_projection(export_results("csv"))
+                  original_book = export_results("xlsx")
+                  original_results = read_analysis_book(original_book)
+                  for name, (_, uid, value) in original_results.items():
+                      assert baseline_csv[name][0] == "A-" + uid
+                      assert baseline_csv[name][1] == value
+                  wanted = dict(zip(sample_ids, ("1,25", "2,50")))
+                  edits = {"D" + str(original_results[name][0]): value for name, value in wanted.items()}
+                  bad = dict(edits)
+                  bad["D" + str(original_results[sample_ids[1]][0])] = "not-a-number"
+                  upload_results("xlsx", change_sample_cells(original_book, bad))
+                  assert csv_projection(export_results("csv")) == baseline_csv
+                  valid_book = change_sample_cells(original_book, edits)
+                  upload_results("xlsx", valid_book, 2)
+                  saved = csv_projection(export_results("csv"))
+                  reread = read_analysis_book(export_results("xlsx"))
+                  for name, value in wanted.items():
+                      old_uid, _, old_rev = baseline_csv[name]
+                      uid, actual, revision = saved[name]
+                      assert uid == old_uid and revision.startswith("V-") and old_rev.startswith("V-")
+                      assert int(revision[2:]) == int(old_rev[2:]) + 1
+                      assert Decimal(actual.replace(",", ".")) == Decimal(value.replace(",", "."))
+                      assert reread[name][1] == original_results[name][1]
+                      assert Decimal(reread[name][2].replace(",", ".")) == Decimal(value.replace(",", "."))
+                  upload_results("xlsx", valid_book)
+                  assert csv_projection(export_results("csv")) == saved
+                  print("PASS analysis XLSX: atomic refusal, two measurements, revision increment, stale model", flush=True)
+
+                  # Exercise the independent CSV path using a fresh signed template.
+                  csv_data = export_results("csv")
+                  csv_rows = list(csv.reader(StringIO(csv_data.decode("utf-8-sig")), delimiter=";"))
+                  header = csv_rows[0]
+                  for row in csv_rows[1:]:
+                      if row[header.index("Echantillon")] == sample_ids[0]:
+                          row[header.index("Resultat")] = "1,75"
+                  buffer = StringIO(newline="")
+                  csv.writer(buffer, delimiter=";", quoting=csv.QUOTE_ALL).writerows(csv_rows)
+                  changed_csv = buffer.getvalue().encode("utf-8-sig")
+                  upload_results("csv", changed_csv, 1)
+                  final = csv_projection(export_results("csv"))
+                  first, second = sample_ids
+                  assert final[first][0] == saved[first][0]
+                  assert Decimal(final[first][1].replace(",", ".")) == Decimal("1.75")
+                  assert int(final[first][2][2:]) == int(saved[first][2][2:]) + 1
+                  assert final[second] == saved[second]
+                  upload_results("csv", changed_csv)
+                  assert csv_projection(export_results("csv")) == final
+                  print("PASS analysis CSV: one measurement, independent revision, untouched second sample, replay refused", flush=True)
               finally:
                   analyst_session.close()
 
