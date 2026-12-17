@@ -499,6 +499,33 @@ try:
     client = site.clients["client-1"]
     require(client.getId() == "client-1" and len(client.objectIds("AnalysisRequest")) == 2,
             "Unexpected sample fixture")
+    # Verify the browser-created stock and sample evidence after backup/restore.
+    from senaite.trimeta.samplefields.browser.reagent_links import history_for
+    from senaite.trimeta.samplefields.inventory import active_reagent_links
+    persisted_stock = IAnnotations(site)[STORE]
+    methanol = persisted_stock["items"]["QA-METH-001"]
+    require(methanol["lot"] == "QA-METH-B" and methanol["balance"] == Decimal("2"),
+            "Reagent stock readback mismatch")
+    require((methanol["manufactured"], methanol["acquired"], methanol["expiry"]) ==
+            ("2026-01-01", "2026-02-01", "2027-01-01"), "Stock dates readback mismatch")
+    require(persisted_stock["items"]["PIP-001"]["acquired"] == "2026-03-01",
+            "Equipment acquisition readback mismatch")
+    links = history_for(client["QAT-0001"])
+    require(len(links) == 3 and tuple(r["action"] for r in links) ==
+            ("link", "link", "revoke"), "Reagent link history readback mismatch")
+    require(links[0]["evidence"]["lot"] == "QA-METH-A" and
+            links[1]["evidence"]["lot"] == "QA-METH-B" and
+            links[2]["target"] == 1 and links[2]["reason"] == "Correction recette QA",
+            "Historical reagent evidence changed")
+    for entry in links[:2]:
+        evidence = entry["evidence"]
+        recorded = inv.reagent_evidence(persisted_stock["journal"][evidence["stock_revision"]])
+        require(recorded == evidence and entry["actor"] == "qa_labmanager" and
+                entry["used_on"] == "2026-12-15", "Reagent evidence does not match journal")
+    require(len(active_reagent_links(links)) == 1 and
+            active_reagent_links(links)[0]["evidence"]["lot"] == "QA-METH-B" and
+            not history_for(client["QAT-0002"]), "Reagent sample scope readback mismatch")
+    print("PASS persisted reagent associations and stock dates after restore")
     baseline = []
     for sample_id, origin, result, count in (
             ("QAT-0001", "Recette CI A", "1.75", 2),

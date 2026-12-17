@@ -39,3 +39,23 @@ concurrence, sauvegarde/restauration, intégration éventuelle aux
 empreintes scientifiques et COA. Aucun changement COA ou d'import XLSX
 dans ce lot. Ne pas présenter cette association comme preuve scientifique
 qualifiée avant ces validations. Production et main inchangées.
+
+## Recette automatisée complémentaire
+
+La recette navigateur ajoute une catégorie et un lot de méthanol fictifs,
+vérifie les trois dates en relecture, refuse deux incohérences sans
+nouvelle révision et enregistre l'acquisition d'une pipette sans date de
+fabrication. Elle vérifie ensuite le lien depuis la fiche, le refus
+d'une date antérieure à l'acquisition, le rejet du rejeu et du doublon,
+la conservation du lot historique après modification du stock, la
+correction motivée, la séparation des deux échantillons et l'absence
+de débit ou de mouvement. Les accès directs des rôles vérificateur,
+éditeur de certificats et client sont testés. Les vérifications sont
+placées avant le test existant du formulaire individuel afin d'isoler
+les nouveaux résultats. Le contrôle post-restauration vérifie également
+les dates, le journal et les associations enregistrées.
+
+Les résultats restent à confirmer sur la CI. La qualification
+concurrente, l'autorisation d'écriture par rôle et les cas de verrouillage
+après décision nécessitent encore une recette dédiée. Aucun test existant
+n'est désactivé ni assoupli.

@@ -328,6 +328,188 @@ jobs:
               assert latest_revision() == initial + 2
               print("PASS XLSX: French choices, valid batch, atomic rollback, replay rejection", flush=True)
 
+
+              # Stock dates and dynamic reagent links: independent of the native
+              # sample header edit, with deliberately new stock vocabulary.
+              meth = "QA-METH-001"
+              stock_dates = {"manufactured": "2026-01-01", "acquired": "2026-02-01",
+                             "expiry": "2027-01-01"}
+              assert page.goto(stock_url + "?tab=supply").status == 200
+              form = stock.locator('form[method="post"]')
+              for field, value in dict(stock_dates, code=meth, name="Methanol fictif",
+                                       category="Solvant QA nouveau", unit="L", amount="2",
+                                       condition="Bon", minimum="1", lot="QA-METH-A").items():
+                  form.locator('[name="%s"]' % field).fill(value)
+              form.locator('[name="level"]').select_option("required")
+              form.locator('[name="place"]').select_option("Placard 1")
+              form.get_by_role("button", name="Enregistrer", exact=True).click()
+              expect(stock.locator(".stock-items")).to_be_visible()
+              stock.get_by_text(meth, exact=True).wait_for()
+              first_stock_revision = latest_revision()
+
+              def edit_stock(article):
+                  assert page.goto(stock_url + "?tab=edit&code=" + article).status == 200
+                  return stock.locator('form[method="post"]')
+
+              def save_stock(form, refused=False):
+                  with page.expect_navigation(wait_until="domcontentloaded") as result:
+                      form.get_by_role("button", name="Enregistrer", exact=True).click()
+                  assert result.value.status == 200
+                  if refused:
+                      expect(page.get_by_text("Aucune écriture.", exact=False).first).to_be_visible()
+                  else:
+                      expect(stock.locator(".stock-items")).to_be_visible()
+
+              form = edit_stock(meth)
+              for field, value in stock_dates.items():
+                  expect(form.locator('[name="%s"]' % field)).to_have_value(value)
+              form.locator('[name="expiry"]').fill("2025-12-31")
+              save_stock(form, True)
+              assert latest_revision() == first_stock_revision
+              form = edit_stock(meth)
+              expect(form.locator('[name="expiry"]')).to_have_value(stock_dates["expiry"])
+              form.locator('[name="acquired"]').fill("2025-12-31")
+              save_stock(form, True)
+              assert latest_revision() == first_stock_revision
+              form = edit_stock(meth)
+              expect(form.locator('[name="acquired"]')).to_have_value(stock_dates["acquired"])
+              form = edit_stock("PIP-001")
+              expect(form.locator('[name="manufactured"]')).to_have_count(0)
+              form.locator('[name="acquired"]').fill("2026-03-01")
+              save_stock(form)
+              form = edit_stock("PIP-001")
+              expect(form.locator('[name="acquired"]')).to_have_value("2026-03-01")
+              revision_before_link = latest_revision()
+              assert revision_before_link == first_stock_revision + 1
+              print("PASS stock dates: persisted manufacture/acquisition/expiry, chronology rollback, equipment acquisition", flush=True)
+
+              sample_url = base + "clients/client-1/QAT-0001"
+              links_url = sample_url + "/@@trimeta-reagent-links"
+              links = page.locator("#trimeta-reagent-links")
+
+              def open_links(url=links_url):
+                  assert page.goto(url).status == 200
+                  expect(links).to_be_visible()
+
+              def link_form():
+                  return links.locator("form").filter(
+                      has=page.locator('input[name="operation"][value="link"]'))
+
+              def select_lot(form, lot):
+                  opts = form.locator('select[name="number"] option').filter(has_text=lot)
+                  expect(opts).to_have_count(1)
+                  revision = opts.get_attribute("value")
+                  form.locator('select[name="number"]').select_option(revision)
+                  return revision
+
+              def submit_link(form, date, refused=False):
+                  form.locator('input[name="used_on"]').fill(date)
+                  with page.expect_navigation(wait_until="domcontentloaded") as result:
+                      form.get_by_role("button", name="Associer le lot", exact=True).click()
+                  assert result.value.status == 200
+                  if refused:
+                      expect(page.get_by_text("Aucune écriture.", exact=False).first).to_be_visible()
+                  else:
+                      expect(page.get_by_text("Association historisée.", exact=False).first).to_be_visible()
+
+              assert page.goto(sample_url).status == 200
+              link = page.get_by_role("link", name="Lots de réactifs", exact=True)
+              expect(link).to_be_visible()
+              link.click()
+              expect(links).to_be_visible()
+              expect(links.get_by_text("Aucune association enregistrée.", exact=True)).to_be_visible()
+              form = link_form()
+              assert int(select_lot(form, "QA-METH-A")) == first_stock_revision
+              submit_link(form, "2026-01-15", True)
+              expect(links.get_by_text("Aucune association enregistrée.", exact=True)).to_be_visible()
+              form = link_form()
+              select_lot(form, "QA-METH-A")
+              old_proof = form.locator('input[name="proof"]').input_value()
+              submit_link(form, "2026-12-15")
+              expect(links.get_by_text("Aucune association enregistrée.", exact=True)).to_have_count(0)
+              active = links.locator("table").first.locator("tbody tr")
+              expect(active).to_have_count(1)
+              expect(active.first).to_contain_text("QA-METH-A")
+              expect(active.first).to_contain_text("2026-01-01")
+              expect(active.first).to_contain_text("2026-02-01")
+              expect(active.first).to_contain_text("2027-01-01")
+              assert latest_revision() == revision_before_link
+              balances({meth: "2 L"})
+              open_links()
+              form = link_form()
+              select_lot(form, "QA-METH-A")
+              form.locator('input[name="proof"]').evaluate("(element, value) => element.value = value", old_proof)
+              submit_link(form, "2026-12-15", True)
+              expect(active).to_have_count(1)
+              form = link_form()
+              select_lot(form, "QA-METH-A")
+              submit_link(form, "2026-12-15", True)
+              expect(active).to_have_count(1)
+
+              # Change the catalog lot; its existing sample evidence must stay intact.
+              form = edit_stock(meth)
+              form.locator('[name="lot"]').fill("QA-METH-B")
+              save_stock(form)
+              second_stock_revision = latest_revision()
+              assert second_stock_revision == revision_before_link + 1
+              open_links()
+              expect(active.first).to_contain_text("QA-METH-A")
+              form = link_form()
+              assert int(select_lot(form, "QA-METH-B")) == second_stock_revision
+              submit_link(form, "2026-12-15")
+              expect(active).to_have_count(2)
+              revoke = active.filter(has_text="QA-METH-A").locator("form")
+              revoke.locator('input[name="reason"]').fill("Correction recette QA")
+              with page.expect_navigation(wait_until="domcontentloaded") as result:
+                  revoke.get_by_role("button", name="Annuler l'association", exact=True).click()
+              assert result.value.status == 200
+              expect(active).to_have_count(1)
+              expect(active.first).to_contain_text("QA-METH-B")
+              history = links.locator("table").last.locator("tbody tr")
+              expect(history).to_have_count(3)
+              expect(history.filter(has_text="QA-METH-A")).to_have_count(1)
+              expect(history.first).to_contain_text("Correction recette QA")
+              expect(history.first).to_contain_text("qa_labmanager")
+              assert latest_revision() == second_stock_revision
+              balances({meth: "2 L"})
+              open_links(base + "clients/client-1/QAT-0002/@@trimeta-reagent-links")
+              expect(links.get_by_text("Aucune association enregistrée.", exact=True)).to_be_visible()
+              open_links()
+              expect(active.first).to_contain_text("QA-METH-B")
+              expect(history).to_have_count(3)
+              print("PASS reagent links: extensible category, server chronology, replay/duplicate denial, immutable lot, correction, sample isolation, no stock movement", flush=True)
+
+              # Each role uses a new browser context and its own synthetic account.
+              def login_role(index, role):
+                  user = "qa_" + role
+                  session = browser.new_context(locale="fr-FR", viewport={"width": 1440, "height": 940})
+                  tab = session.new_page()
+                  tab.set_default_timeout(15000)
+                  assert tab.goto(base + "login_form").status == 200
+                  tab.locator('input[name="__ac_name"]').fill(user)
+                  field = tab.locator('input[name="__ac_password"]')
+                  field.fill(passwords[index])
+                  with tab.expect_navigation(wait_until="domcontentloaded"):
+                      field.press("Enter")
+                  assert any(cookie["name"] == "__ac" and cookie["value"] for cookie in session.cookies()), ("No login session", role)
+                  return session, tab
+
+              def denied(tab, path):
+                  response = tab.goto(path)
+                  assert response is not None and response.status < 500
+                  assert tab.locator("#trimeta-stock").count() == 0
+                  assert response.status in (401, 403) or "insufficient-privileges" in tab.url or "login_form" in tab.url, (response.status, tab.url)
+
+              # Direct URL access must not reveal stock evidence to excluded roles.
+              for index, role_name in ((1, "verifier"), (3, "publisher"), (4, "client")):
+                  session, tab = login_role(index, role_name)
+                  try:
+                      denied(tab, links_url)
+                      assert tab.locator("#trimeta-reagent-links").count() == 0
+                  finally:
+                      session.close()
+              print("PASS reagent links: direct URL denied for verifier, publisher and client", flush=True)
+
               # Qualify two sample headers using the actual exported XLSX.
               sample_url = base + "clients/client-1/QAT-0001"
               sample_ids = ("QAT-0001", "QAT-0002")
@@ -500,27 +682,6 @@ jobs:
               edit_extraction("2026-12-16")
               assert sample_rows(export_samples())[1:] == after_import[1:], "Native header did not restore original dates"
               print("PASS native extraction header: reversed dates refused, same-day accepted, valid dates restored", flush=True)
-
-              # Each role uses a new browser context and its own synthetic account.
-              def login_role(index, role):
-                  user = "qa_" + role
-                  session = browser.new_context(locale="fr-FR", viewport={"width": 1440, "height": 940})
-                  tab = session.new_page()
-                  tab.set_default_timeout(15000)
-                  assert tab.goto(base + "login_form").status == 200
-                  tab.locator('input[name="__ac_name"]').fill(user)
-                  field = tab.locator('input[name="__ac_password"]')
-                  field.fill(passwords[index])
-                  with tab.expect_navigation(wait_until="domcontentloaded"):
-                      field.press("Enter")
-                  assert any(cookie["name"] == "__ac" and cookie["value"] for cookie in session.cookies()), ("No login session", role)
-                  return session, tab
-
-              def denied(tab, path):
-                  response = tab.goto(path)
-                  assert response is not None and response.status < 500
-                  assert tab.locator("#trimeta-stock").count() == 0
-                  assert response.status in (401, 403) or "insufficient-privileges" in tab.url or "login_form" in tab.url, (response.status, tab.url)
 
               role_revision = latest_revision()
               analyst_session, analyst = login_role(0, "analyst")
