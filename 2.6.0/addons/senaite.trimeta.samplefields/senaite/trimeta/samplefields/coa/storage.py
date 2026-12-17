@@ -2,6 +2,8 @@
 """Store final Trimeta reports from server-side data and current approvals."""
 import hashlib
 
+import transaction
+
 from AccessControl import Unauthorized
 from Acquisition import aq_base
 from bika.lims import api
@@ -34,25 +36,34 @@ class FinalReportStorage(PdfReportStorageAdapter):
             raise Unauthorized("Unsupported final report")
         samples = [api.get_object_by_uid(uid) for uid in uids]
         snapshots = [require_publishable(sample) for sample in samples]
-        view = PublishView(self.context, self.request)
-        reports = []
-        for uid, sample, snapshot in zip(uids, samples, snapshots):
-            wrappers = view.generate_reports_for(
-                [uid], template=template, report_options={"provisional": False})
-            if len(wrappers) != 1 or wrappers[0].get_uids() != [uid]:
-                raise Unauthorized("Unexpected report scope")
-            wrapper = wrappers[0]
-            binary = wrapper.pdf
-            if not binary:
-                raise Unauthorized("Empty final report")
-            report = api.create(sample, "ARReport", AnalysisRequest=uid,
-                                ContainedAnalysisRequests=[uid], Pdf=binary,
-                                Html=wrapper.html, Metadata=wrapper.get_metadata(
-                                    contained_requests=[uid]))
-            report._trimeta_final_evidence = (
-                snapshot, hashlib.sha256(binary).hexdigest())
-            reports.append(report)
-        return reports
+        checkpoint = transaction.savepoint(optimistic=True)
+        try:
+            view = PublishView(self.context, self.request)
+            reports = []
+            for uid, sample, snapshot in zip(uids, samples, snapshots):
+                wrappers = view.generate_reports_for(
+                    [uid], template=template, report_options={"provisional": False})
+                if len(wrappers) != 1 or wrappers[0].get_uids() != [uid]:
+                    raise Unauthorized("Unexpected report scope")
+                wrapper = wrappers[0]
+                binary = wrapper.pdf
+                if not binary:
+                    raise Unauthorized("Empty final report")
+                report = api.create(sample, "ARReport", AnalysisRequest=uid,
+                                    ContainedAnalysisRequests=[uid], Pdf=binary,
+                                    Html=wrapper.html, Metadata=wrapper.get_metadata(
+                                        contained_requests=[uid]))
+                report._trimeta_final_evidence = (
+                    snapshot, hashlib.sha256(binary).hexdigest())
+                reports.append(report)
+            return reports
+        except Exception:
+            try:
+                checkpoint.rollback()
+            except Exception:
+                transaction.doom()
+                raise
+            raise
 
 
 def require_current_attachment(report):
