@@ -401,6 +401,13 @@ try:
             "Unselected report released")
     archived = get_pdf(released).data
     login("Client")
+    owner = api.get_current_client()
+    require(owner is not None, "Native current client not resolved")
+    require(api.get_uid(owner) == api.get_uid(client), "Wrong native current client")
+    require(getSecurityManager().checkPermission("View", sample),
+            "Native sample View denied to owner")
+    require(getSecurityManager().checkPermission("View", released),
+            "Native report View denied to owner")
     require(readable_report_pdf(released).data == archived,
             "Client cannot read the exact published PDF")
     denied_report(lambda: readable_report_pdf(withheld))
@@ -462,16 +469,16 @@ try:
         require(foreign_uid != api.get_uid(client), "Second client not distinct")
         add_actor("qa_foreign_client", ["Client"])
         second_contact = utils.create_contact(second_client, "Contact", "Second")
-        second_contact.setUsername("qa_foreign_client")
+        require(second_contact.setUser("qa_foreign_client"),
+                "Native foreign client linkage failed")
         second_contact.reindexObject()
-        second_client.manage_setLocalRoles("qa_foreign_client", ["Client"])
         second_client.reindexObjectSecurity()
 
         add_actor("qa_mixed_client_publisher", ["Client", "Publisher"])
         mixed_contact = utils.create_contact(second_client, "Contact", "Mixte")
-        mixed_contact.setUsername("qa_mixed_client_publisher")
+        require(mixed_contact.setUser("qa_mixed_client_publisher"),
+                "Native mixed client linkage failed")
         mixed_contact.reindexObject()
-        second_client.manage_setLocalRoles("qa_mixed_client_publisher", ["Client"])
         second_client.reindexObjectSecurity()
         add_actor("qa_mixed_manager_publisher", ["Manager", "Publisher"])
 
