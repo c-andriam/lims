@@ -311,6 +311,7 @@ PURE_CASES = [
     ("test_worksheet_quality.py", None),
     ("test_metrology.py", None),
     ("test_reminders.py", None),
+    ("test_notifications.py", None),
     ("test_audit.py", None),
     ("test_corrective.py", None),
     ("test_inventory.py", None),

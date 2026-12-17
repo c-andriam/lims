@@ -40,6 +40,19 @@
       </table>
     </div>
     <p tal:condition="not:view/reminders">Aucune échéance visible pour cet horizon.</p>
+    <h2>Simulation des notifications</h2>
+    <p><strong tal:content="python:len(view.digest)"></strong> alertes uniques pour cette simulation journalière.
+       Aucun destinataire, aucune réservation d'envoi et aucun SMTP.</p>
+    <div class="table-responsive"><table class="table table-sm table-striped" id="trimeta-notification-preview">
+      <thead><tr><th>Catégorie</th><th>Référence</th><th>Objet</th><th>Date</th><th>État</th></tr></thead>
+      <tbody><tr tal:repeat="r view/digest">
+        <td tal:content="r/category_label"></td><td tal:content="r/reference"></td>
+        <td><a tal:attributes="href r/url" tal:content="r/title"></a></td>
+        <td tal:content="r/date"></td><td tal:content="r/state_label"></td>
+      </tr></tbody>
+    </table></div>
+    <p tal:condition="not:view/digest">Aucune alerte pour cette simulation.</p>
+    <p class="text-muted">Les prochains audits proviennent des dates déclarées, sans rapprochement automatique avec un audit ultérieur.</p>
     <p class="text-muted">Les dates de début d'étalonnage sont des interventions planifiées et non des échéances déduites. La validité réelle reste déterminée par SENAITE.</p>
   </div>
 </metal:main>

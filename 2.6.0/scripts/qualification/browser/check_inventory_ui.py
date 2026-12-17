@@ -208,6 +208,9 @@ def check_inventory(page):
             bar = page.locator(selector + " .bg-info")
             expect(bar).to_be_visible()
             assert bar.bounding_box()["width"] > 0
+        if path == "@@trimeta-reminders":
+            expect(page.locator("#trimeta-notification-preview")).to_be_visible()
+            assert "Simulation des notifications" in page.locator(selector).inner_text()
         print("OK rendered", path)
 
     page.set_viewport_size({"width": 1440, "height": 900})

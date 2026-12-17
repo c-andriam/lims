@@ -338,6 +338,35 @@ try:
         request.set("REQUEST_METHOD", previous_method)
         checkpoint.rollback()
     print("PASS effectiveness and closure HTTP: self denial, stale revision, exact decision, closed write denial")
+    previous_method = request.get("REQUEST_METHOD")
+    try:
+        from datetime import date
+        from senaite.trimeta.samplefields.browser.reminders import RemindersView
+        from senaite.trimeta.samplefields.notifications import prepare_digest
+        newSecurityManager(request, manager.__of__(site.acl_users))
+        request.set("REQUEST_METHOD", "GET")
+        view = RemindersView(site, request)
+        today = date(2027, 1, 18)
+        stock_rows, instruments = view.collect(today, 30)
+        quality = view.quality(today, 30)
+        require(any(r["reference"] == "AUD-00000001" and r["state_code"] == "overdue"
+                    for r in quality), "Missing audit reminder")
+        require(any(r["reference"] == "ACT-00000001" and r["state_code"] == "overdue"
+                    for r in quality), "Missing corrective reminder")
+        require(not any(r["reference"] == "ACT-00000003" for r in quality),
+                "Closed corrective action included")
+        candidates = stock_rows + instruments + quality
+        digest = prepare_digest(candidates + candidates, today)
+        keys = [r["key"] for r in digest]
+        require(len(keys) == len(set(keys)) and
+                not prepare_digest(candidates, today, keys), "Digest deduplication failed")
+        require(audit_store["revision"] == 4 and action_store["revision"] == 4,
+                "Simulation mutated audit data")
+    finally:
+        newSecurityManager(None, admin.__of__(app.acl_users))
+        request.set("REQUEST_METHOD", previous_method)
+    print("PASS notification simulation, overdue quality alerts and repeat suppression")
+
 
 
 
