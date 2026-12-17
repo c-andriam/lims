@@ -561,7 +561,7 @@ try:
             require(str(civil(field.get(sample))) == "2026-12-16", "Imported extraction end missing")
         else:
             require(not field.get(sample), "Rejected row acquired extraction end")
-        require(sample_error(sample, {"ExtractionEndDate": DateTime("2026/12/17")}) is not None,
+        require(sample_error(sample, {"ExtractionDate": None, "ExtractionEndDate": DateTime("2026/12/17")}) is not None,
                 "Extraction end accepted without start")
         require(sample_error(sample, {"ExtractionDate": DateTime("2026/12/17"),
                                       "ExtractionEndDate": DateTime("2026/12/16")}) is not None,

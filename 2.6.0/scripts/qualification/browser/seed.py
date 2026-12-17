@@ -65,6 +65,8 @@ try:
                             manager=api.get_uid(department_manager))
     svc.getCategory().setDepartment(api.get_uid(department))
     svc.getCategory().reindexObject()
+    svc.getField("Department").set(svc, api.get_uid(department))
+    svc.reindexObject()
     samples, analyses = [], []
     for n in (1, 2):
         sample = create_analysisrequest(cl, request, {
@@ -76,7 +78,12 @@ try:
         if not read_ledger(sample):
             raise RuntimeError('Scientific ledger missing')
         samples.append(sample)
-        analyses.extend(resolve_sample_analyses(sample))
+        current_analyses = resolve_sample_analyses(sample)
+        if len(current_analyses) != 1 or api.get_uid(current_analyses[0].getDepartment()) != api.get_uid(department):
+            raise RuntimeError("Native service department not copied to analysis")
+        if tuple(api.get_uid(item) for item in sample.getDepartments()) != (api.get_uid(department),):
+            raise RuntimeError("Native sample department missing")
+        analyses.extend(current_analyses)
     folders = [o for o in site.objectValues() if IWorksheetFolder.providedBy(o)]
     if len(folders) != 1 or len(analyses) != 2:
         raise RuntimeError('Invalid synthetic scope')
