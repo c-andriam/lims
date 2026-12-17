@@ -249,7 +249,7 @@ def approve(context, expected_snapshot, coa_metadata_digest=None, **facts):
         from senaite.trimeta.samplefields.security.contributors import valid_revision
         if not valid_revision(coa_metadata_digest):
             raise ValueError("Invalid COA metadata digest")
-        approval["coa_metadata_schema"] = "trimeta-coa-metadata-v1"
+        approval["coa_metadata_schema"] = "trimeta-coa-metadata-v2"
         approval["coa_metadata_digest"] = coa_metadata_digest
     approval["timestamp"] = utc_timestamp()
 

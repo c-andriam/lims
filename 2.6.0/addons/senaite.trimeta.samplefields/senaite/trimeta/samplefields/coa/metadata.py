@@ -7,12 +7,13 @@ from senaite.trimeta.samplefields.security.fingerprint import scientific_fingerp
 from senaite.trimeta.samplefields.security.resolver import protect_read
 from senaite.trimeta.samplefields.security.snapshot import object_uid
 from senaite.trimeta.samplefields.security.ledger import current_approval
+from senaite.trimeta.samplefields.security.scientific_scope import resolve_sample_analyses
 
 FIELDS = ("SampleCode", "AnalysisSheetNumber", "DateReceived", "AnalysisStart",
           "AnalysisEnd", "ReceptionWeight", "ReceptionTemperature", "Designation",
           "ClientSampleID", "Texture", "Color", "Aroma", "QuantityUnderAnalysis",
           "CodeArticle", "Contract", "EntryVoucher")
-SCHEMA = "trimeta-coa-metadata-v1"
+SCHEMA = "trimeta-coa-metadata-v2"
 
 
 def scalar(value):
@@ -21,6 +22,23 @@ def scalar(value):
     if isinstance(value, (Decimal, float)):
         return str(value)
     return value
+
+
+def reference(obj):
+    if obj is None:
+        return None
+    protect_read(obj)
+    return (object_uid(obj), obj.Title())
+
+
+def optional_reference(sample, name):
+    field = sample.getField(name)
+    if field is None:
+        raise Unauthorized("Missing COA reference field")
+    obj = field.get(sample)
+    if obj is None and field.getRaw(sample):
+        raise Unauthorized("Unresolved COA reference")
+    return obj
 
 
 def metadata_digest(sample):
@@ -36,12 +54,23 @@ def metadata_digest(sample):
     if field is None:
         raise Unauthorized("Missing COA reference field")
     fields["FinalValidator"] = field.getRaw(sample)
-    for name, obj in (("client", sample.getClient()),
-                      ("sample_type", sample.getSampleType())):
-        if obj is None:
-            raise Unauthorized("Missing COA reference")
-        protect_read(obj)
-        fields[name] = (object_uid(obj), obj.Title())
+    signatory = optional_reference(sample, "FinalValidator")
+    fields["signatory"] = reference(signatory)
+    if signatory is not None:
+        fields["signatory_job"] = signatory.getField("JobTitle").get(signatory)
+    client, sample_type = sample.getClient(), sample.getSampleType()
+    if client is None or sample_type is None:
+        raise Unauthorized("Missing COA reference")
+    fields["client"] = reference(client)
+    fields["client_name"] = client.getField("Name").get(client)
+    fields["sample_type"] = reference(sample_type)
+    fields["specification"] = reference(optional_reference(sample, "Specification"))
+    # Bind displayed method titles, not only their UIDs in the scientific graph.
+    methods = []
+    for analysis in resolve_sample_analyses(sample):
+        protect_read(analysis)
+        methods.append((object_uid(analysis), reference(analysis.getMethod())))
+    fields["methods"] = sorted(methods, key=lambda row: row[0])
     return scientific_fingerprint(dict(schema=SCHEMA, uid=object_uid(sample), fields=fields))
 
 

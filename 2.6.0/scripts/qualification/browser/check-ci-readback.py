@@ -786,6 +786,27 @@ try:
     require(require_current_attachment(reports[0])[2] == reports[0]._trimeta_final_evidence,
             "Metadata rollback did not restore attachment")
     print("PASS approved COA metadata drift denied before generation and sending")
+    # A change in an independently stored reference must also invalidate
+    # the metadata binding while preserving the scientific graph.
+    from senaite.trimeta.samplefields.coa.metadata import metadata_digest
+    point = transaction.savepoint(optimistic=True)
+    try:
+        owner = sample.getClient()
+        name_field = owner.getField("Name")
+        require(name_field is not None, "Native client name missing")
+        name_field.set(owner, "QA changed client name")
+        require(metadata_digest(sample) != approved["coa_metadata_digest"],
+                "Client metadata change not detected")
+        require(protected_scientific_snapshot(sample)[2] == approved["snapshot"][2],
+                "Client name changed scientific graph")
+        denied_report(lambda: require_current_attachment(reports[0]))
+        denied_report(lambda: adapter.store(forged, "untrusted", [api.get_uid(sample)],
+                                             metadata={"template": TEMPLATES[0]}))
+    finally:
+        point.rollback()
+    require(metadata_digest(sample) == approved["coa_metadata_digest"],
+            "Reference rollback did not restore digest")
+    print("PASS indirect client reference drift denied without scientific graph change")
     login("Client")
     for report in reports:
         denied_report(lambda: readable_report_pdf(report))
