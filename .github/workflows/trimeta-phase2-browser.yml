@@ -327,6 +327,88 @@ jobs:
               balances(after)
               assert latest_revision() == initial + 2
               print("PASS XLSX: French choices, valid batch, atomic rollback, replay rejection", flush=True)
+
+              # Each role uses a new browser context and its own synthetic account.
+              def login_role(index, role):
+                  user = "qa_" + role
+                  session = browser.new_context(locale="fr-FR", viewport={"width": 1440, "height": 940})
+                  tab = session.new_page()
+                  tab.set_default_timeout(15000)
+                  assert tab.goto(base + "login_form").status == 200
+                  tab.locator('input[name="__ac_name"]').fill(user)
+                  field = tab.locator('input[name="__ac_password"]')
+                  field.fill(passwords[index])
+                  with tab.expect_navigation(wait_until="domcontentloaded"):
+                      field.press("Enter")
+                  assert any(cookie["name"] == "__ac" and cookie["value"] for cookie in session.cookies()), ("No login session", role)
+                  return session, tab
+
+              def denied(tab, path):
+                  response = tab.goto(path)
+                  assert response is not None and response.status < 500
+                  assert tab.locator("#trimeta-stock").count() == 0
+                  assert response.status in (401, 403) or "insufficient-privileges" in tab.url or "login_form" in tab.url, (response.status, tab.url)
+
+              role_revision = latest_revision()
+              analyst_session, analyst = login_role(0, "analyst")
+              try:
+                  assert analyst.goto(dashboard).status == 200
+                  expect(analyst.get_by_text("Recette · données fictives", exact=True)).to_be_visible()
+                  assert analyst.goto(stock_url + "?tab=list").status == 200
+                  inventory = analyst.locator("#trimeta-stock")
+                  expect(inventory.locator(".stock-items")).to_be_visible()
+                  expect(inventory.get_by_role("link", name="Modifier", exact=True)).to_have_count(0)
+                  expect(inventory.get_by_role("link", name="+ Consommable", exact=True)).to_have_count(0)
+                  expect(inventory.get_by_role("link", name="+ Matériel", exact=True)).to_have_count(0)
+                  assert analyst.goto(stock_url + "?tab=places").status == 200
+                  expect(inventory.locator(".stock-readonly")).to_be_visible()
+                  expect(inventory.locator('form[method="post"]')).to_have_count(0)
+                  for kind, article, allowed in (("supply", "QA-ETH-001", ["use"]),
+                                                  ("equipment", "PIP-001", ["issue", "return"])):
+                      assert analyst.goto(stock_url + "?tab=move&code=" + article).status == 200
+                      assert inventory.locator('select[name="operation"] option').evaluate_all(
+                          "(options) => options.map(o => o.value).filter(Boolean)") == allowed, kind
+                  denied(analyst, stock_url + "?tab=edit&code=QA-ETH-001")
+                  denied(analyst, stock_url + "?tab=supply")
+                  assert analyst.goto(stock_url + "?tab=move&code=QA-ETH-001").status == 200
+                  form = inventory.locator('form[method="post"]')
+                  # Submit an otherwise valid movement form with a forged manager-only operation.
+                  form.locator('input[name="amount"]').fill("1")
+                  form.locator('select[name="operation"]').evaluate(
+                      "(select) => { select.add(new Option('Entrée', 'receive')); select.value = 'receive'; }")
+                  with analyst.expect_navigation(wait_until="domcontentloaded") as response:
+                      form.get_by_role("button", name="Enregistrer", exact=True).click()
+                  assert response.value.status < 500
+                  assert inventory.count() == 0
+                  assert response.value.status in (401, 403) or "insufficient-privileges" in analyst.url or "login_form" in analyst.url, analyst.url
+                  assert latest_revision() == role_revision
+                  assert analyst.goto(stock_url + "?tab=move&code=QA-ETH-001").status == 200
+                  form.locator('select[name="operation"]').select_option("use")
+                  form.locator('input[name="amount"]').fill("1")
+                  with analyst.expect_navigation(wait_until="domcontentloaded") as response:
+                      form.get_by_role("button", name="Enregistrer", exact=True).click()
+                  assert response.value.status == 200
+                  expect(inventory.locator(".stock-items")).to_be_visible()
+                  balances({"QA-ETH-001": "11,5 L"})
+                  assert latest_revision() == role_revision + 1
+                  event = stock.locator(".stock-log > tbody.stock-record").first
+                  assert event.locator('[data-label="Utilisateur"]').inner_text() == "qa_analyst"
+                  assert event.locator('[data-label="Opération"]').inner_text() == "Consommation"
+                  print("PASS analyst: read-only places, restricted operations, forged receipt denied, audited consumption", flush=True)
+              finally:
+                  analyst_session.close()
+
+              for index, role in ((1, "verifier"), (3, "publisher"), (4, "client")):
+                  session, tab = login_role(index, role)
+                  try:
+                      denied(tab, stock_url + "?tab=list")
+                      denied(tab, stock_url + "?tab=move&code=QA-ETH-001")
+                      denied(tab, stock_url + "?tab=journal")
+                      print("PASS inventory denied:", role, flush=True)
+                  finally:
+                      session.close()
+              assert latest_revision() == role_revision + 1
+              balances({"QA-ETH-001": "11,5 L", code: "11 L", other: "2 L"})
               context.close()
               browser.close()
           PY
