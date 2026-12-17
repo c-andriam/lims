@@ -79,7 +79,16 @@ try:
             ("2026-01-01", "2026-02-01", "2027-01-01"), "Stock dates readback mismatch")
     require(persisted_stock["items"]["PIP-001"]["acquired"] == "2026-03-01",
             "Equipment acquisition readback mismatch")
-    links = history_for(client["QAT-0001"])
+    # Force a cold persistent-object read on the independent restored volume.
+    # Reading must activate the object without writing or using acquired data.
+    from Acquisition import aq_base
+    cold = aq_base(client["QAT-0001"])
+    require(not cold._p_changed, "Restored sample already modified")
+    cold._p_deactivate()
+    require(cold._p_state == -1, "Cold ZODB sample not established")
+    links = history_for(cold)
+    print("QA restored reagent history length:", len(links))
+    require(not cold._p_changed, "Reagent history read modified persistent object")
     require(len(links) == 3 and tuple(r["action"] for r in links) ==
             ("link", "link", "revoke"), "Reagent link history readback mismatch")
     require(links[0]["evidence"]["lot"] == "QA-METH-A" and
@@ -94,6 +103,11 @@ try:
     require(len(active_reagent_links(links)) == 1 and
             active_reagent_links(links)[0]["evidence"]["lot"] == "QA-METH-B" and
             not history_for(client["QAT-0002"]), "Reagent sample scope readback mismatch")
+    # A caller must not be able to mutate the persisted evidence by editing
+    # a returned dictionary.
+    links[0]["evidence"]["lot"] = "QA-LOCAL-COPY"
+    require(history_for(cold)[0]["evidence"]["lot"] == "QA-METH-A",
+            "History reader returned a mutable persistent alias")
     print("PASS persisted reagent associations and stock dates after restore")
     for key, origin, value, count in (("QAT-0001", "Recette CI A", "1.75", 2),
                                       ("QAT-0002", "Recette CI B", "2.50", 1)):

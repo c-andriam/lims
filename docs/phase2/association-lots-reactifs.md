@@ -86,3 +86,18 @@ le verrouillage. Le journal du stock, les associations des deux
 après chaque refus. Ces tests ne modifient ni la politique de droits
 ni les transitions existantes. Ils restent à exécuter en CI ; la
 concurrence réelle entre transactions reste à qualifier séparément.
+
+## Recette 65 — restauration et lecture à froid
+
+La recette Chromium 65 a réussi, y compris le formulaire individuel.
+Le volume restauré a passé le contrôle SHA-256 de Data.fs et la chaîne
+complète de cinq articles et 63 événements. Le premier échec restant
+est la relecture de l'historique local des associations. Le lecteur
+utilisait vars(aq_base(sample)) sans activer l'objet ZODB, alors que le
+lecteur du registre scientifique existant active explicitement l'objet
+avant de lire ses attributs. Le correctif réutilise cette fonction et
+renvoie une copie détachée. Le test force désormais une lecture à froid,
+contrôle l'absence de mutation et vérifie qu'une copie modifiée ne peut
+pas altérer les données persistantes. La cause présumée reste à confirmer
+par la prochaine restauration intégrale ; aucune donnée historique n'est
+recréée ni modifiée par ce correctif.

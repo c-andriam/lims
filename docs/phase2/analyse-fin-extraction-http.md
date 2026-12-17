@@ -43,3 +43,12 @@ une incompatibilité de précision du widget natif. La cause particulière
 de ce champ reste à confirmer par la nouvelle recette.
 Aucun changement du schéma, des droits, des validateurs ou du code
 applicatif. L'assertion de persistance exacte est conservée.
+
+## Résultat de la recette 65
+
+Qualification Chromium réussie : rejet de la chronologie inversée,
+enregistrement de la date de fin identique au début sans aucune autre
+modification exportée, puis restauration de la date initiale. Les deux
+POST valides ne produisent aucune erreur de validation. Le correctif
+des données synthétiques est confirmé. La restauration intégrale reste
+bloquée sur une vérification distincte de l'historique des réactifs.

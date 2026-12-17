@@ -3,6 +3,7 @@
 from __future__ import unicode_literals
 
 import datetime
+from copy import deepcopy
 import hashlib
 import json
 
@@ -19,7 +20,7 @@ from zope.annotation.interfaces import IAnnotations
 
 from .. import inventory as inv
 from ..compat import to_text
-from ..security.ledger import read_ledger
+from ..security.ledger import local_attributes, read_ledger
 from ..security.resolver import protect_read
 from ..security.scope import check_object_scope
 from .inventory import STORE, access
@@ -45,7 +46,11 @@ def editable(sample):
 
 
 def history_for(sample):
-    return vars(aq_base(sample)).get(ATTRIBUTE, ())
+    """Read only sample-local evidence, activating ZODB ghosts first."""
+    history = local_attributes(aq_base(sample)).get(ATTRIBUTE, ())
+    if not isinstance(history, tuple):
+        raise ValueError("Invalid stored reagent history")
+    return deepcopy(history)
 
 
 class ReagentLinksView(BrowserView):
