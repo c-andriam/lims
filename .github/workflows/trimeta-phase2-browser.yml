@@ -627,10 +627,53 @@ jobs:
           test "$(cat "$dest/source-revision")" = "$GITHUB_SHA"
           docker compose -f "$dest/compose.yml" stop -t 60 lims
           test "$(docker inspect senaite-phase2-recette --format '{{.State.Running}} {{.State.ExitCode}}')" = 'false 0'
+          evidence="$RUNNER_TEMP/qa-coa"
+          mkdir -m 0777 "$evidence"
+          chmod 0777 "$evidence"
           docker compose -f "$dest/compose.yml" run --rm --no-deps -T \
             -e QA_READBACK=recette \
             -v "$PWD/scripts/qualification/browser/check-ci-readback.py:/qa-readback.py:ro" \
+            -v "$evidence:/evidence:rw" \
             lims readback
+
+      - name: Inspect generated bilingual PDF content
+        run: |
+          command -v pdftotext >/dev/null || sudo apt-get install -y poppler-utils
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import subprocess
+          import re
+
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "qa-coa"
+          expected = {
+              "draft-fr": ("QAT-0002", "RECETTE-002", "2,50", "sur", "PROVISOIRE",
+                           "Rapport provisoire — non définitif"),
+              "draft-en": ("QAT-0002", "RECETTE-002", "2.50", "of", "PROVISIONAL",
+                           "Provisional report — not final"),
+              "final-fr": ("QAT-0001", "RECETTE-001", "1,75", "sur", None,
+                           "Rapport d'analyses"),
+              "final-en": ("QAT-0001", "RECETTE-001", "1.75", "of", None,
+                           "Analysis Report"),
+          }
+          assert {p.stem for p in root.glob("*.pdf")} == set(expected)
+          for name, (sample, code, result, separator, marker, title) in expected.items():
+              path = root / (name + ".pdf")
+              raw = subprocess.check_output(["pdftotext", "-layout", str(path), "-"]).decode("utf-8")
+              pages = [" ".join(page.split()) for page in raw.split("\f") if page.strip()]
+              assert len(pages) >= 1, name
+              complete = " ".join(pages).replace("’", "'")
+              for value in (sample, code, title, result):
+                  assert value in complete, (name, value)
+              assert ("QAT-0001" if sample == "QAT-0002" else "QAT-0002") not in complete
+              for index, page in enumerate(pages, 1):
+                  assert "Page %d %s %d" % (index, separator, len(pages)) in page, (name, index)
+                  if marker:
+                      assert re.search(r"\b" + marker + r"\b", page), (name, index)
+                  else:
+                      assert not re.search(r"\b(PROVISIONAL|PROVISOIRE)\b", page), (name, index)
+              print("PASS PDF", name, len(pages), "pages")
+          PY
 
       - name: Dispose of synthetic fixture
         if: always()
