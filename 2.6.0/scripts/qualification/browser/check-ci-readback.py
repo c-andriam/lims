@@ -656,7 +656,7 @@ try:
 
     def approval_request(method="POST", token=None, revision=None):
         prepare(method, token)
-        for key in ("uid", "revision", "fingerprint"):
+        for key in ("uid", "revision", "fingerprint", "coa_metadata"):
             request.form[key] = decision[key]
         if revision is not None:
             request.form["revision"] = revision
@@ -671,8 +671,17 @@ try:
     deny(lambda: approval_request())
     deny(lambda: approval_request(token=decision["token"], revision="0"))
     require(current_approval(sample) is None, "Denied approval persisted")
+    point = transaction.savepoint(optimistic=True)
+    try:
+        sample.getField("Designation").set(sample, "QA changed before approval")
+        deny(lambda: approval_request(token=decision["token"]))
+        require(current_approval(sample) is None, "Stale metadata approval accepted")
+    finally:
+        point.rollback()
     approval_request(token=decision["token"])
     approved = current_approval(sample)
+    require(approved.get("coa_metadata_digest") == decision["coa_metadata"],
+            "COA metadata not bound to approval")
     require(approved and approved["actor_id"] == "qa_labmanager"
             and approved["snapshot"] == original["snapshot"]
             and approved["technical_verifiers"] == ("qa_verifier",)
@@ -736,6 +745,13 @@ try:
     require(report_ids(other) == before, "Denied draft storage created a report")
     foreign_unchanged()
 
+    point = transaction.savepoint(optimistic=True)
+    try:
+        sample.getField("Designation").set(sample, "QA changed after approval")
+        denied_report(lambda: adapter.store(forged, "untrusted", [api.get_uid(sample)],
+                                             metadata={"template": TEMPLATES[0]}))
+    finally:
+        point.rollback()
     reports = []
     initial_reports = report_ids(sample)
     for lang, template in zip(("fr", "en"), TEMPLATES):
@@ -761,6 +777,15 @@ try:
         reports.append(report)
     require(len(report_ids(sample)) == len(initial_reports) + 2, "Stored report count mismatch")
     require(current_approval(sample) == approved, "Report generation changed approval")
+    point = transaction.savepoint(optimistic=True)
+    try:
+        sample.getField("Designation").set(sample, "QA changed before sending")
+        denied_report(lambda: require_current_attachment(reports[0]))
+    finally:
+        point.rollback()
+    require(require_current_attachment(reports[0])[2] == reports[0]._trimeta_final_evidence,
+            "Metadata rollback did not restore attachment")
+    print("PASS approved COA metadata drift denied before generation and sending")
     login("Client")
     for report in reports:
         denied_report(lambda: readable_report_pdf(report))

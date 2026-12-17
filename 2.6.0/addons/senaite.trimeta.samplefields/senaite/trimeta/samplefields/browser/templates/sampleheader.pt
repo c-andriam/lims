@@ -46,6 +46,7 @@
           <input type="hidden" name="uid" tal:attributes="value decision/uid" />
           <input type="hidden" name="revision" tal:attributes="value decision/revision" />
           <input type="hidden" name="fingerprint" tal:attributes="value decision/fingerprint" />
+          <input type="hidden" name="coa_metadata" tal:attributes="value decision/coa_metadata" />
           <button type="submit" class="btn btn-primary">
             Approuver les résultats / Approve results
             (v<span tal:content="decision/revision">1</span>)

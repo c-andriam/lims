@@ -16,6 +16,7 @@ from senaite.impress.publishview import PublishView
 from senaite.impress.storage import PdfReportStorageAdapter
 
 from senaite.trimeta.samplefields.coa.pdf import get_pdf
+from senaite.trimeta.samplefields.coa.metadata import require_approved_metadata
 from senaite.trimeta.samplefields.security.events import enforce_transition
 from senaite.trimeta.samplefields.security.ledger import read_ledger
 
@@ -85,6 +86,7 @@ class FinalReportStorage(PdfReportStorageAdapter):
             raise Unauthorized("Unsupported final report")
         samples = [api.get_object_by_uid(uid) for uid in uids]
         snapshots = [require_publishable(sample) for sample in samples]
+        metadata_digests = [require_approved_metadata(sample) for sample in samples]
         published = [api.get_workflow_status_of(sample) == "published" for sample in samples]
         for sample, reissue in zip(samples, published):
             if reissue:
@@ -93,7 +95,8 @@ class FinalReportStorage(PdfReportStorageAdapter):
         try:
             view = PublishView(self.context, self.request)
             reports = []
-            for uid, sample, snapshot, reissue in zip(uids, samples, snapshots, published):
+            for uid, sample, snapshot, reissue, digest in zip(
+                    uids, samples, snapshots, published, metadata_digests):
                 wrappers = view.generate_reports_for(
                     [uid], template=template, report_options={"provisional": False})
                 if len(wrappers) != 1 or wrappers[0].get_uids() != [uid]:
@@ -111,6 +114,9 @@ class FinalReportStorage(PdfReportStorageAdapter):
                     report = api.create(sample, "ARReport", AnalysisRequest=uid,
                                         ContainedAnalysisRequests=[uid], Pdf=binary,
                                         Html=wrapper.html, Metadata=metadata)
+                if require_approved_metadata(sample) != digest:
+                    raise Unauthorized("COA metadata changed during generation")
+                report._trimeta_coa_metadata_digest = digest
                 report._trimeta_final_evidence = (
                     snapshot, hashlib.sha256(binary).hexdigest())
                 reports.append(report)
@@ -127,6 +133,9 @@ class FinalReportStorage(PdfReportStorageAdapter):
 def require_current_attachment(report):
     sample = report.getAnalysisRequest()
     snapshot = require_publishable(sample)
+    digest = require_approved_metadata(sample)
+    if getattr(aq_base(report), "_trimeta_coa_metadata_digest", None) != digest:
+        raise Unauthorized("Reissue the metadata-approved report before sending")
     proof = getattr(aq_base(report), "_trimeta_final_evidence", None)
     if (not proof or tuple(report.getContainedAnalysisRequests()) != (sample,)):
         raise Unauthorized("Reissue the approved report before sending")

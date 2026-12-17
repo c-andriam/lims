@@ -6,6 +6,7 @@ from Products.Five.browser import BrowserView
 from senaite.trimeta.samplefields.security.ledger import approve, read_ledger
 from senaite.trimeta.samplefields.security.policy import authorize
 from senaite.trimeta.samplefields.security.resolver import resolve_context
+from senaite.trimeta.samplefields.coa.metadata import metadata_digest
 
 
 def approval_form(sample):
@@ -14,6 +15,7 @@ def approval_form(sample):
         return None
     uid, revision, fingerprint = read_ledger(sample)["snapshot"]
     return dict(uid=uid, revision=str(revision), fingerprint=fingerprint,
+                coa_metadata=metadata_digest(sample),
                 token=createToken(), url=sample.absolute_url() +
                 "/@@trimeta-final-approval")
 
@@ -33,5 +35,8 @@ class FinalApprovalView(BrowserView):
                           ("uid", "revision", "fingerprint"))
         if submitted != (snapshot[0], str(snapshot[1]), snapshot[2]):
             raise Unauthorized("Reload the scientific revision")
-        approve(self.context, snapshot, **facts)
+        metadata = metadata_digest(self.context)
+        if request.form.get("coa_metadata") != metadata:
+            raise Unauthorized("Reload the COA metadata")
+        approve(self.context, snapshot, coa_metadata_digest=metadata, **facts)
         return request.response.redirect(self.context.absolute_url(), status=303)
