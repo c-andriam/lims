@@ -249,7 +249,7 @@ def approve(context, expected_snapshot, coa_metadata_digest=None, **facts):
         from senaite.trimeta.samplefields.security.contributors import valid_revision
         if not valid_revision(coa_metadata_digest):
             raise ValueError("Invalid COA metadata digest")
-        approval["coa_metadata_schema"] = "trimeta-coa-metadata-v2"
+        approval["coa_metadata_schema"] = "trimeta-coa-metadata-v3"
         approval["coa_metadata_digest"] = coa_metadata_digest
     approval["timestamp"] = utc_timestamp()
 
@@ -277,14 +277,14 @@ def renew_coa_metadata(context, expected_snapshot, previous_digest,
         raise ValueError("Missing valid scientific approval")
     if not valid_revision(coa_metadata_digest):
         raise ValueError("Invalid COA metadata digest")
-    if (previous.get("coa_metadata_schema") == "trimeta-coa-metadata-v2"
+    if (previous.get("coa_metadata_schema") == "trimeta-coa-metadata-v3"
             and previous.get("coa_metadata_digest") == coa_metadata_digest):
         raise ValueError("Metadata already approved")
     reason = text_field(reason, 2000, True)
     approval = create_approval(expected_snapshot, **facts)
     if approval is None:
         raise ValueError("Metadata review denied")
-    approval.update(coa_metadata_schema="trimeta-coa-metadata-v2",
+    approval.update(coa_metadata_schema="trimeta-coa-metadata-v3",
                     coa_metadata_digest=coa_metadata_digest,
                     timestamp=utc_timestamp(), reason=reason,
                     decision="coa_metadata_review",

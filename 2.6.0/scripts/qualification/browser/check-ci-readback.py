@@ -855,6 +855,31 @@ try:
     require(metadata_digest(sample) == approved["coa_metadata_digest"],
             "Reference rollback did not restore digest")
     print("PASS indirect client reference drift denied without scientific graph change")
+    from senaite.trimeta.samplefields.coa.metadata import signature_digest
+    import base64
+    point = transaction.savepoint(optimistic=True)
+    try:
+        signatory = sample.getField("FinalValidator").get(sample)
+        require(signatory is not None, "Synthetic signatory missing")
+        original_signature = signature_digest(signatory)
+        require(original_signature is not None, "Synthetic signature missing")
+        changed = base64.b64decode("R0lGODlhAQABAIAAAP8AAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+        signatory.getField("Signature").set(signatory, changed)
+        require(signature_digest(signatory) != original_signature,
+                "Signature bytes did not change")
+        require(metadata_digest(sample) != approved["coa_metadata_digest"],
+                "Signature change not detected")
+        require(protected_scientific_snapshot(sample)[2] == approved["snapshot"][2],
+                "Signature changed scientific graph")
+        denied_report(lambda: require_current_attachment(reports[0]))
+        denied_report(lambda: adapter.store(forged, "untrusted", [api.get_uid(sample)],
+                                             metadata={"template": TEMPLATES[0]}))
+    finally:
+        point.rollback()
+    require(signature_digest(signatory) == original_signature
+            and metadata_digest(sample) == approved["coa_metadata_digest"],
+            "Signature rollback did not restore approval binding")
+    print("PASS synthetic signature drift denied without scientific graph change")
     login("Client")
     for report in reports:
         denied_report(lambda: readable_report_pdf(report))

@@ -51,12 +51,19 @@ try:
     contact = utils.create_labcontact(site, 'Analyste', 'Recette')
     contact.setUsername('qa_analyst')
     contact.reindexObject()
+    # Synthetic graphic only: no real person's signature.
+    import base64
+    signatory = utils.create_labcontact(site, "QA", "Signataire fictif")
+    signature = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+    signatory.getField("Signature").set(signatory, signature)
+    signatory.reindexObject()
     samples, analyses = [], []
     for n in (1, 2):
         sample = create_analysisrequest(cl, request, {
             'Client': cl, 'Contact': person, 'SampleType': typ,
             'DateSampled': DateTime(), 'SampleCode': 'RECETTE-00%d' % n,
             'ClientSampleID': 'LOT-FICTIF-%d' % n}, [api.get_uid(svc)])
+        sample.getField("FinalValidator").set(sample, api.get_uid(signatory))
         receive_sample(sample)
         if not read_ledger(sample):
             raise RuntimeError('Scientific ledger missing')
