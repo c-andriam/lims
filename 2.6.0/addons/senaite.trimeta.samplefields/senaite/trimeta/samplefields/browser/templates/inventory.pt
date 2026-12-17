@@ -264,6 +264,10 @@
           <select class="form-control form-control-sm" name="place" required="required"><option value="">Choisir</option>
             <option tal:repeat="v view/places" tal:attributes="value v/name; selected python:item.get('place')==v['name']" tal:content="v/name"></option>
           </select></label>
+        <label>Date d’acquisition
+          <input autocomplete="off" type="date" name="acquired" class="form-control form-control-sm" tal:attributes="value item/acquired|nothing" /></label>
+        <label tal:condition="python:view.kind == 'supply'">Date de fabrication
+          <input autocomplete="off" type="date" name="manufactured" class="form-control form-control-sm" tal:attributes="value item/manufactured|nothing" /></label>
         <label>Date de péremption
           <input autocomplete="off" type="date" name="expiry" class="form-control form-control-sm" tal:attributes="value item/expiry|nothing" /></label>
         </div>

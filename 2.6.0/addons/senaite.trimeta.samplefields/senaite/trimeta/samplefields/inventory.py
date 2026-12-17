@@ -163,7 +163,10 @@ def history_details(before, after):
                   ('category', 'Type'), ('lot', 'Numéro de série' if equipment else 'Numéro de lot'),
                   ('supplier', 'Fournisseur'), ('pack', 'Conditionnement'),
                   ('place', 'Emplacement'), ('condition', 'État'), ('level', 'Criticité'),
-                  ('expiry', 'Péremption'), ('unit', 'Unité de mesure')]
+                  ('acquired', 'Acquisition')]
+        if not equipment:
+            fields.append(('manufactured', 'Fabrication'))
+        fields.extend([('expiry', 'Péremption'), ('unit', 'Unité de mesure')])
         if old.get('instrument_uid') or new.get('instrument_uid'):
             fields.append(('instrument_uid', 'UID équipement'))
         quantities = [('balance', 'Disponible'), ('initial', 'Stock initial'),
@@ -179,14 +182,14 @@ def history_details(before, after):
             return '—'
         if numeric:
             return ('%s %s' % (fmt(value), row.get('unit', ''))).strip()
-        if field == 'expiry':
+        if field in ('expiry', 'acquired', 'manufactured'):
             return '/'.join(reversed(value.split('-')))
         return {'level': LEVELS, 'kind': KINDS}.get(field, {}).get(value, value)
 
     def compare(field, label, numeric=False):
         return dict(label=label, previous=display(old, field, numeric),
                     final=display(new, field, numeric),
-                    changed=bool(old and new and old.get(field) != new.get(field)),
+                    changed=bool(old and new and old.get(field, '') != new.get(field, '')),
                     delta=variation(old, new, field) if numeric else None)
 
     return dict(fields=[compare(k, title) for k, title in fields],
@@ -221,6 +224,37 @@ def place_change(action, data, places, rows, lists, note):
     return token, old, dict(name=old['name'] if old else name, occupancy=state, note=note)
 
 
+def stock_date(value, label):
+    """Optional ISO civil date, shared by inventory date fields."""
+    value = clean(value)
+    if value:
+        try:
+            date = datetime.datetime.strptime(value, '%Y-%m-%d').date()
+            require(date.isoformat() == value)
+        except ValueError:
+            raise Refused('Date de %s invalide.' % label)
+    return value
+
+
+def reagent_evidence(event):
+    """Detached snapshot of a recorded supply lot, regardless of category.
+
+    The caller must resolve and authorize the event from the actual stock
+    journal. This is not a stock movement or proof of use.
+    """
+    row = event.get('after') or {}
+    require(row.get('kind') == 'supply' and row.get('code') == event.get('identifier'),
+            'Le mouvement ne référence pas un consommable.')
+    require(row.get('lot'), 'Numéro de lot requis.')
+    revision = event.get('number')
+    require(type(revision) is int and revision > 0, 'Révision invalide.')
+    return dict(stock_code=row['code'], stock_revision=revision,
+                name=row['name'], category=row['category'], lot=row['lot'],
+                supplier=row.get('supplier', ''),
+                manufactured=row.get('manufactured', ''),
+                expiry=row.get('expiry', ''), acquired=row.get('acquired', ''))
+
+
 def describe(row, data, places, lists):
     kind = row['kind']
     level = data.get('level')
@@ -230,18 +264,20 @@ def describe(row, data, places, lists):
     if place['name'] != row.get('place'):
         require(place['occupancy'] not in ('Plein', 'Indisponible'),
                 'Emplacement plein ou indisponible.')
-    expiry = clean(data.get('expiry', ''))
-    if expiry:
-        try:
-            date = datetime.datetime.strptime(expiry, '%Y-%m-%d')
-            require(date.date().isoformat() == expiry)
-        except ValueError:
-            raise Refused('Date de péremption invalide.')
+    expiry = stock_date(data.get('expiry', row.get('expiry', '')), 'péremption')
+    acquired = stock_date(data.get('acquired', row.get('acquired', '')), 'acquisition')
+    manufactured = stock_date(data.get('manufactured', row.get('manufactured', '')), 'fabrication')
+    require(kind == 'supply' or not manufactured, 'Date de fabrication réservée aux consommables.')
+    require(not manufactured or not expiry or manufactured <= expiry,
+            'La péremption ne peut pas précéder la fabrication.')
+    require(not manufactured or not acquired or manufactured <= acquired,
+            'L’acquisition ne peut pas précéder la fabrication.')
     row.update(name=clean(data.get('name', ''), True),
                category=choice(lists, kind, data.get('category', '')),
                condition=choice(lists, 'condition', data.get('condition', '')),
                pack=choice(lists, 'pack', data['pack']) if data.get('pack') else '',
                level=level, place=place['name'], expiry=expiry,
+               acquired=acquired, manufactured=manufactured,
                lot=clean(data.get('lot', '')), supplier=clean(data.get('supplier', '')),
                minimum=quantity(data.get('minimum') or '0', row['unit']))
 

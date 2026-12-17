@@ -19,6 +19,36 @@ class TestInventory(unittest.TestCase):
         values.update(changes)
         return inv.change(action, row, values, self.lists, self.places, '2026-12-15')[0]
 
+    def test_stock_dates_and_extensible_reagent_evidence(self):
+        row = self.move('create', name='Methanol', category='Solvant nouveau',
+                        lot='QA-METH-01', manufactured='2026-01-01',
+                        acquired='2026-02-01', expiry='2027-01-01')
+        event = dict(number=1, identifier=row['code'], after=row)
+        snapshot = inv.reagent_evidence(event)
+        self.assertEqual(snapshot['category'], 'Solvant nouveau')
+        self.assertEqual(snapshot['manufactured'], '2026-01-01')
+        updated = self.move('update', row, name='Methanol', category='Solvant nouveau',
+                            lot='QA-METH-02')
+        self.assertEqual(updated['acquired'], row['acquired'])
+        self.assertEqual(snapshot['lot'], 'QA-METH-01')
+        self.assertEqual(inv.reagent_evidence(event), snapshot)
+        self.assertRaises(inv.Refused, inv.reagent_evidence,
+                          dict(event, after=dict(row, lot='')))
+        self.assertRaises(inv.Refused, inv.reagent_evidence,
+                          dict(event, after=dict(row, kind='equipment')))
+        self.assertRaises(inv.Refused, self.move, 'create',
+                          manufactured='2026-02-01', expiry='2026-01-01')
+        self.assertRaises(inv.Refused, self.move, 'create',
+                          manufactured='2026-02-01', acquired='2026-01-01')
+        self.assertRaises(inv.Refused, self.move, 'create', acquired='2026-02-30')
+        self.assertRaises(inv.Refused, self.move, 'create', kind='equipment',
+                          category='Balance', unit='pieces', amount='1', manufactured='2026-01-01')
+        legacy = dict(row)
+        del legacy['acquired']
+        del legacy['manufactured']
+        self.assertEqual(inv.reagent_evidence(dict(event, after=legacy))['acquired'], '')
+        self.assertEqual(self.move('use', legacy, amount='1')['balance'], Decimal('9.5'))
+
     def test_movement_labels_and_legacy_codes(self):
         for code in ('use', 'issue', 'return', 'count', 'retire', 'receive'):
             label = inv.ACTIONS[code]

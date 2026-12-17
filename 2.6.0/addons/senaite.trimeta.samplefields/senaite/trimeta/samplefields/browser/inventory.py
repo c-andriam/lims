@@ -344,6 +344,7 @@ class Inventory(BrowserView):
                            'supply': 'Nouveau consommable',
                            'equipment': 'Nouveau matériel'}.get(self.tab, self.title)
         self.identity_details = [('supplier', 'Fournisseur'), ('pack', 'Conditionnement'),
+                                 ('acquired', 'Acquisition'), ('manufactured', 'Fabrication'),
                                  ('expiry', 'Péremption'), ('note', 'Observation')]
         self.quantity_details = [('initial', 'Stock initial'), ('received', 'Entrées'),
                                  ('used', 'Consommation'), ('issued', 'En service'),
