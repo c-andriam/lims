@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: phase2-browser-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   browser:
@@ -327,6 +327,94 @@ jobs:
               balances(after)
               assert latest_revision() == initial + 2
               print("PASS XLSX: French choices, valid batch, atomic rollback, replay rejection", flush=True)
+
+              # Qualify two sample headers using the actual exported XLSX.
+              sample_url = base + "clients/client-1/QAT-0001"
+              sample_ids = ("QAT-0001", "QAT-0002")
+
+              def sample_form():
+                  assert page.goto(sample_url).status == 200
+                  panel = page.locator("#trimeta-import-samples")
+                  expect(panel).to_be_attached()
+                  if panel.get_attribute("open") is None:
+                      panel.locator("summary").click()
+                  form = panel.locator("form")
+                  expect(form).to_be_visible()
+                  form.locator('textarea[name="samples"]').fill(sample_ids[1])
+                  return form
+
+              def export_samples():
+                  form = sample_form()
+                  with page.expect_download() as event:
+                      form.locator('button[value="export"]').click()
+                  assert event.value.suggested_filename == "Trimeta.xlsx"
+                  return event.value.path().read_bytes()
+
+              def sample_rows(data):
+                  with ZipFile(BytesIO(data)) as archive:
+                      sheet = ET.fromstring(archive.read(sheet_path))
+                      strings = []
+                      if "xl/sharedStrings.xml" in archive.namelist():
+                          strings = ["".join(si.itertext()) for si in ET.fromstring(archive.read("xl/sharedStrings.xml"))]
+                      def text(cell):
+                          if cell.get("t") == "s":
+                              return strings[int(cell.findtext(ns + "v"))]
+                          return cell.findtext(ns + "is/" + ns + "t") or ""
+                      rows = []
+                      for row in sheet.find(ns + "sheetData"):
+                          rows.append({cell.get("r"): text(cell) for cell in row})
+                      assert len(rows) == 4
+                      assert rows[0]["A1"].startswith("T1-")
+                      assert rows[0]["B1"] == "UID"
+                      assert tuple(row["A" + str(i)] for i, row in enumerate(rows[2:], 3)) == sample_ids
+                      assert rows[2]["B3"] and rows[3]["B4"] and rows[2]["B3"] != rows[3]["B4"]
+                      return rows
+
+              def change_sample_cells(data, changes):
+                  result = BytesIO()
+                  with ZipFile(BytesIO(data)) as source, ZipFile(result, "w") as target:
+                      sheet = ET.fromstring(source.read(sheet_path))
+                      cells = {cell.get("r"): cell for cell in sheet.findall(".//" + ns + "c")}
+                      for address, text in changes.items():
+                          cell = cells[address]
+                          for child in list(cell):
+                              cell.remove(child)
+                          cell.set("t", "inlineStr")
+                          ET.SubElement(ET.SubElement(cell, ns + "is"), ns + "t").text = text
+                      for info in source.infolist():
+                          contents = ET.tostring(sheet, encoding="utf-8", xml_declaration=True) if info.filename == sheet_path else source.read(info)
+                          target.writestr(info, contents)
+                  return result.getvalue()
+
+              def import_samples(data, message):
+                  form = sample_form()
+                  form.locator('input[name="workbook"]').set_input_files({
+                      "name": "Trimeta.xlsx", "mimeType": mime, "buffer": data})
+                  with page.expect_navigation(wait_until="domcontentloaded") as response:
+                      form.locator('button[value="import"]').click()
+                  assert response.value.status == 200
+                  expect(page.get_by_text(message, exact=False).first).to_be_visible()
+
+              sample_original = export_samples()
+              initial_rows = sample_rows(sample_original)
+              origin = next(address[:-1] for address, value in initial_rows[0].items() if value == "Origin")
+              changes = {origin + "3": "Recette CI A", origin + "4": "Recette CI B"}
+              assert all(initial_rows[i - 1][origin + str(i)] != changes[origin + str(i)] for i in (3, 4))
+              # One valid edit precedes a forbidden UID edit in the second row.
+              tampered = dict(changes, B4=initial_rows[2]["B3"])
+              import_samples(change_sample_cells(sample_original, tampered), "en lecture seule")
+              after_refusal = sample_rows(export_samples())
+              assert after_refusal[1:] == initial_rows[1:], "Rejected import changed a sample"
+              valid_samples = change_sample_cells(sample_original, changes)
+              import_samples(valid_samples, "2 fiche(s) mise(s) à jour.")
+              after_import = sample_rows(export_samples())
+              expected_rows = [dict(row) for row in initial_rows[1:]]
+              expected_rows[1][origin + "3"] = changes[origin + "3"]
+              expected_rows[2][origin + "4"] = changes[origin + "4"]
+              assert after_import[1:] == expected_rows, "Unintended sample header changes"
+              import_samples(valid_samples, "Modèle périmé")
+              assert sample_rows(export_samples())[1:] == after_import[1:], "Replay changed samples"
+              print("PASS sample XLSX: two samples, protected UID refusal, provenance round-trip and stale token", flush=True)
 
               # Each role uses a new browser context and its own synthetic account.
               def login_role(index, role):
