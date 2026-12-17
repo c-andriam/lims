@@ -891,6 +891,61 @@ try:
     foreign_unchanged()
     print("PASS selected report release, historical PDF readback and tampered evidence denial")
 
+    # Generate a fresh server-side report AFTER publication, without changing
+    # the sample's native permissions or releasing any unselected report.
+    login("Publisher")
+    before_ids = report_ids(sample)
+    parent_permission = getSecurityManager().checkPermission("Add portal content", sample)
+    require(not parent_permission, "Fixture no longer exercises published add restriction")
+
+    def reissue(context, method="POST", csrf=True):
+        prepare(method=method, token=createToken() if csrf else None)
+        current = queryMultiAdapter((context, request), IPdfReportStorage)
+        return current.store(forged, "untrusted", [api.get_uid(sample)],
+                             metadata={"template": TEMPLATES[0]})
+
+    denied_report(lambda: reissue(sample, method="GET"))
+    denied_report(lambda: reissue(sample, csrf=False))
+    denied_report(lambda: reissue(other))
+    login("Verifier")
+    denied_report(lambda: reissue(sample))
+    login("Publisher")
+    require(report_ids(sample) == before_ids, "Denied reissue created report")
+    point = transaction.savepoint(optimistic=True)
+    try:
+        analysis.getField("Result").set(analysis, "99.7")
+        denied_report(lambda: reissue(sample))
+        require(report_ids(sample) == before_ids, "Scientific drift created report")
+    finally:
+        point.rollback()
+    generated = reissue(sample)
+    require(len(generated) == 1, "Wrong reissue count")
+    reissued = generated[0]
+    require(reissued.getId().startswith("arreport-reissue-")
+            and len(report_ids(sample)) == len(before_ids)+1,
+            "Reissued report not stored with independent ID")
+    require(not getSecurityManager().checkPermission("Add portal content", sample)
+            and api.get_workflow_status_of(sample) == "published"
+            and current_approval(sample) == approved,
+            "Reissue changed permissions or scientific state")
+    reissued_binary = get_pdf(reissued).data
+    require(reissued_binary.startswith(b"%PDF-") and reissued_binary != forged
+            and require_current_attachment(reissued)[2] ==
+                (approved["snapshot"], hashlib.sha256(reissued_binary).hexdigest()),
+            "Reissued evidence mismatch")
+    login("Client")
+    denied_report(lambda: readable_report_pdf(reissued))
+    require(readable_report_pdf(released).data == archived, "Archived PDF changed")
+    login("Publisher")
+    email_view([reissued]).publish_samples()
+    login("Client")
+    require(readable_report_pdf(reissued).data == reissued_binary
+            and readable_report_pdf(released).data == archived,
+            "Reissued or original PDF unavailable after selected publication")
+    denied_report(lambda: readable_report_pdf(withheld))
+    foreign_unchanged()
+    print("PASS published COA reissue, native permission unchanged, selected release and archived PDF intact")
+
     # Separate client and mixed-role actors, created only in the isolated fixture.
     from senaite.trimeta.samplefields.tests import utils
     from senaite.trimeta.samplefields.security.native import read_native_facts
