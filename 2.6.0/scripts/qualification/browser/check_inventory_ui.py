@@ -69,8 +69,13 @@ def check_article_history(page, base):
     # An incomplete code must not match this article in exact mode.
     prefix = "QA-ETH"
     assert page.goto(base + "@@trimeta-inventory?tab=journal&exact=1&search=" + prefix).status == 200
-    expect(stock.locator(".stock-log")).to_be_visible()
-    assert code not in identifiers(), ("Exact prefix matched", identifiers())
+    # At mobile widths the empty table has no visible rows or header.
+    # Verify its presence and the actual empty-state message instead.
+    expect(stock.locator(".stock-log")).to_be_attached()
+    codes = identifiers()
+    assert not codes, ("Exact prefix returned unexpected identifiers", codes)
+    expect(stock.locator(".stock-log tbody.stock-record")).to_have_count(0)
+    expect(stock.get_by_text("Aucune opération.", exact=True)).to_be_visible()
     # The ordinary search form intentionally returns to partial matching.
     stock.locator(".stock-filters input[name=search]").fill(prefix)
     with page.expect_navigation(wait_until="domcontentloaded") as navigation:
