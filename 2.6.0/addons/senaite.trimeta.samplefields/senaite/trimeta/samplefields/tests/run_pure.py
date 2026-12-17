@@ -164,7 +164,8 @@ def install_stubs():
     bika = make_module("bika")
     bika.lims = make_module("bika.lims", api=FakeAPI(),
                             senaiteMessageFactory=lambda msgid: msgid)
-    make_module("bika.lims.interfaces", IAnalysisRequest=Interface, IAnalysis=Interface)
+    make_module("bika.lims.interfaces", IAnalysisRequest=Interface, IAnalysis=Interface,
+                IInstrumentCalibration=Interface)
     make_module("bika.lims.browser")
     make_module("bika.lims.browser.analysisrequest")
     make_module("bika.lims.browser.analysisrequest.tables",
@@ -308,6 +309,7 @@ PURE_CASES = [
     ("test_repetitions.py", None),
     ("test_worksheet_precision.py", None),
     ("test_worksheet_quality.py", None),
+    ("test_metrology.py", None),
     ("test_inventory.py", None),
     ("test_csv_preview.py", None),
     ("test_coa_validation.py", None),

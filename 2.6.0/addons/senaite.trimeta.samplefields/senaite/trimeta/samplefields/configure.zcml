@@ -91,6 +91,11 @@
       for="bika.lims.interfaces.IAnalysisRequest"
       />
 
+  <!-- Champs facultatifs de metrologie sur les etalonnages natifs -->
+  <adapter factory=".metrology_fields.CalibrationMetrologyExtender"
+      provides="archetypes.schemaextender.interfaces.IOrderableSchemaExtender"
+      for="bika.lims.interfaces.IInstrumentCalibration" />
+
   <!-- Section Assurance Qualite (41 champs facultatifs) -->
   <include package=".qualitydata" />
 
