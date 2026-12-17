@@ -89,3 +89,17 @@ hôte de production.
 
 Le présent document complète la recette historique du 16 décembre
 2026 dans [recette-navigateur.md](recette-navigateur.md).
+
+## Actualisation — recette consolidée 41
+
+Au commit `990ff415a323199f7bc59a9dbf9ee9dee2b8a5bf`, les exécutions
+[85](https://github.com/c-andriam/lims/actions/runs/50105355323) et
+[41](https://github.com/c-andriam/lims/actions/runs/50105355269) sont réussies.
+Le journal confirme notamment la réémission après publication, l'absence de
+changement de permission native, les six scénarios de concurrence des audits,
+la restauration étendue et la simulation complète des notifications.
+Les écarts historiques ci-dessus doivent être lus à la lumière de cette
+actualisation : réémission échantillon/client et accès client sélectionné
+sont qualifiés sur fixture. Les limites et écarts actuels figurent dans
+[la matrice de réception actualisée](reception-matrice-actualisee.md).
+Aucune autorisation de déploiement.
