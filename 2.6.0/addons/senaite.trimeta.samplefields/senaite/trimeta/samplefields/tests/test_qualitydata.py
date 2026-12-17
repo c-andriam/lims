@@ -9,7 +9,7 @@ silencieux et grave:
    obligatoire par megarde bloquerait la reception d'echantillons.
 2. Aucun champ n'apparait sur le formulaire de creation. Ces donnees
    sont produites apres l'analyse; les afficher a la reception
-   allongerait le formulaire de 41 lignes vides.
+   allongerait le formulaire de lignes vides.
 """
 
 import unittest
@@ -25,6 +25,7 @@ from senaite.trimeta.samplefields.tests.utils import SampleFactory
 # charges. Un ecart signale un champ ajoute ou perdu.
 EXPECTED_SECTION_SIZES = {
     "extraction": 4,
+    "filtration": 2,
     "hplc": 4,
     "desiccator": 3,
     "awmeter": 3,

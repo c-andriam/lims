@@ -21,6 +21,7 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
         if request is None or not any(name in request.form for name in FIELDS):
             return super(TrimetaSampleHeaderViewlet, self).handle_form_submit(request)
         point = transaction.savepoint(optimistic=True)
+        self._deferred_status = []
         try:
             errors = super(TrimetaSampleHeaderViewlet, self).handle_form_submit(request)
             if errors:
@@ -31,6 +32,10 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
                 point.rollback()
                 return {"ExtractionEndDate": translate(
                     MessageFactory("senaite.trimeta.samplefields")(message), context=request)}
+            messages = self._deferred_status
+            self._deferred_status = None
+            for text, level in messages:
+                self.add_status_message(text, level)
             return errors
         except Exception:
             try:
@@ -39,6 +44,15 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
                 transaction.doom()
                 raise
             raise
+        finally:
+            self._deferred_status = None
+
+    def add_status_message(self, message, level="info"):
+        pending = getattr(self, "_deferred_status", None)
+        if pending is not None:
+            pending.append((message, level))
+            return
+        return super(TrimetaSampleHeaderViewlet, self).add_status_message(message, level)
 
     def excel_token(self):
         from plone.protect import createToken

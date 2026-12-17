@@ -504,3 +504,12 @@ msgstr "Renseignez la date de début d'extraction avant la date de fin."
 
 msgid "Extraction end date cannot precede start date."
 msgstr "La date de fin d'extraction ne peut pas précéder la date de début."
+
+msgid "Filtration and dilution"
+msgstr "Filtration et dilution"
+
+msgid "Filtration and dilution date"
+msgstr "Date de filtration et dilution"
+
+msgid "Filtration and dilution operator"
+msgstr "Opérateur de filtration et dilution"

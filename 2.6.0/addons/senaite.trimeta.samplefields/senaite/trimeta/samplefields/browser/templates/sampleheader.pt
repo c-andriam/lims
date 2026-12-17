@@ -79,6 +79,9 @@
 
         <!-- Hidden fields -->
         <input type="hidden" name="sampleheader_form_submitted" value="1" />
+        <div id="trimeta-extraction-error" class="alert alert-danger" role="alert"
+             tal:condition="python:errors.get('ExtractionEndDate')"
+             tal:content="python:errors.get('ExtractionEndDate')"/>
 
         <!-- Display Controls -->
         <div class="sampleheader-controls d-flex justify-content-end">

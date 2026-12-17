@@ -76,11 +76,17 @@ try:
         require(sample.getField("Origin").get(sample) == origin, "Wrong restored provenance")
         from senaite.trimeta.samplefields.qualitydata.chronology import civil
         start, end = [civil(sample.getField(name).get(sample)) for name in ("ExtractionDate", "ExtractionEndDate")]
+        filtration = civil(sample.getField("FiltrationDilutionDate").get(sample))
+        operator = sample.getField("FiltrationDilutionOperator").getRaw(sample)
         if key == "QAT-0001":
             require(str(start) == "2026-12-15" and str(end) == "2026-12-16",
                     "Restored extraction dates differ")
+            require(str(filtration) == "2026-12-16"
+                    and operator and operator == sample.getField("FinalValidator").getRaw(sample),
+                    "Restored filtration date/operator mismatch")
         else:
             require(start is None and end is None, "Rejected second row persisted dates")
+            require(filtration is None and not operator, "Unexpected filtration data")
         require(Decimal(str(analysis.getResult()).replace(",", ".")) == Decimal(value),
                 "Wrong restored measurement")
         require(analysis.getWorksheet().getId() == "WS-001"

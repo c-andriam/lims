@@ -74,6 +74,11 @@ SECTIONS = (
         count_field("ExtractionCount", _(u"Number of extractions")),
     ]),
 
+    ("filtration", _(u"Filtration and dilution"), [
+        date_field("FiltrationDilutionDate", _(u"Filtration and dilution date")),
+        operator_field("FiltrationDilutionOperator", _(u"Filtration and dilution operator")),
+    ]),
+
     ("hplc", _(u"HPLC analysis"), [
         date_field("HPLCDate", _(u"HPLC assay date")),
         operator_field("HPLCOperator", _(u"HPLC operator")),
