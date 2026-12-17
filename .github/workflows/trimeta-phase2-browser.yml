@@ -458,9 +458,18 @@ jobs:
                   end_widget.fill(end_date)
                   end_widget.dispatch_event("change")
                   expect(header.locator('input[type=hidden][name="ExtractionEndDate"]')).to_have_value(end_date)
-                  with page.expect_navigation(wait_until="domcontentloaded") as response:
-                      header.locator('input[name="sampleheader_form_save"]').click()
+                  from urllib.parse import parse_qs
+                  with page.expect_request(lambda req: req.is_navigation_request() and req.method == "POST") as posted:
+                      with page.expect_navigation(wait_until="domcontentloaded") as response:
+                          header.locator("#trimeta-sampleheader-save").click()
                   assert response.value.status == 200
+                  body = parse_qs(posted.value.post_data or "", keep_blank_values=True)
+                  expected = {"sampleheader_form_submitted": ["1"], "sampleheader_form_save": ["1"],
+                              "ExtractionDate": ["2026-12-15"], "ExtractionEndDate": [end_date]}
+                  # Only synthetic date/marker values, never session tokens or full POST bodies.
+                  actual = {key: body.get(key) for key in expected}
+                  print("QA native header submitted:", actual, flush=True)
+                  assert actual == expected, "Native header POST did not carry expected values"
 
               edit_extraction("2026-12-14")
               expect(page.locator("#trimeta-extraction-error")).to_contain_text("La date de fin d'extraction ne peut pas précéder")

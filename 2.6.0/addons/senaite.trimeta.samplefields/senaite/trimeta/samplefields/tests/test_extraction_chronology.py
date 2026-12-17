@@ -16,6 +16,16 @@ class TestExtractionChronology(unittest.TestCase):
         self.assertIsNone(error(start, datetime.date(2026, 12, 18)))
         self.assertIsNotNone(error(start, datetime.date(2026, 12, 16)))
 
+    def test_native_widget_dates_are_strict(self):
+        from senaite.trimeta.samplefields.qualitydata.chronology import submitted_values
+        self.assertEqual(submitted_values({"ExtractionDate": "2026-12-15",
+                                          "ExtractionEndDate": ""}),
+                         {"ExtractionDate": datetime.date(2026, 12, 15),
+                          "ExtractionEndDate": None})
+        for raw in ("2026-2-1", "2026-02-30", "2026-12-15T12:00", ["2026-12-15"], None):
+            with self.assertRaises(ValueError):
+                submitted_values({"ExtractionEndDate": raw})
+
     def test_combined_values(self):
         class Sample(object):
             def getField(self, name):

@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
 """C05: vue native conservee, seul le gabarit de presentation change."""
 import transaction
+from AccessControl import Unauthorized
+from plone.protect import PostOnly
+from senaite.trimeta.samplefields.security.resolver import protect_read
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from zope.i18nmessageid import MessageFactory
-from senaite.trimeta.samplefields.qualitydata.chronology import validation_errors, VALIDATED_FIELDS
+from senaite.trimeta.samplefields.qualitydata.chronology import validation_errors, VALIDATED_FIELDS, submitted_values
 from zope.i18n import translate
 from senaite.trimeta.samplefields.browser.sample_decimal import (
     SAMPLE_DECIMAL_FIELDS, display_decimal, normalize_sample_decimal)
@@ -20,6 +23,25 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
         # Validate the combined values, not each field against stale data.
         if request is None or not any(name in request.form for name in VALIDATED_FIELDS):
             return super(TrimetaSampleHeaderViewlet, self).handle_form_submit(request)
+        PostOnly(request)
+        if not self.is_edit_allowed():
+            raise Unauthorized("Sample header is read-only")
+        protect_read(self.context)
+        for name in VALIDATED_FIELDS:
+            if name in request.form:
+                field = self.fields.get(name)
+                if field is None or not field.checkPermission("edit", self.context):
+                    raise Unauthorized("Quality field is read-only")
+        messages = MessageFactory("senaite.trimeta.samplefields")
+        try:
+            changes = submitted_values(request.form)
+        except ValueError as error:
+            return {str(error): u"Date invalide / Invalid date"}
+        invalid = validation_errors(self.context, changes, names=changes)
+        if invalid:
+            return dict((name, translate(messages(message), context=request))
+                        for name, message in invalid.items())
+
         point = transaction.savepoint(optimistic=True)
         self._deferred_status = []
         try:

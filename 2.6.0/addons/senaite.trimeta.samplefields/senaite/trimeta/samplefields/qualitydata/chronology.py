@@ -63,3 +63,31 @@ def validation_errors(sample, changes=None, names=None):
         if manufacture and expiration and expiration < manufacture:
             errors[expiry] = "Solvent expiry date cannot precede manufacture date."
     return errors
+
+
+def submitted_values(form):
+    """Parse the ISO civil dates emitted by the native date widget.
+
+    Empty input explicitly clears a field. Malformed values must not
+    silently become empty dates or be normalized to another date.
+    """
+    changes = {}
+    for name in VALIDATED_FIELDS:
+        if name not in form:
+            continue
+        raw = form[name]
+        if name.endswith("Lot"):
+            if not hasattr(raw, "strip"):
+                raise ValueError(name)
+            changes[name] = raw
+        elif raw == "":
+            changes[name] = None
+        else:
+            try:
+                date = datetime.datetime.strptime(raw, "%Y-%m-%d").date()
+                if date.isoformat() != raw:
+                    raise ValueError(name)
+            except (TypeError, ValueError):
+                raise ValueError(name)
+            changes[name] = date
+    return changes

@@ -79,6 +79,9 @@
 
         <!-- Hidden fields -->
         <input type="hidden" name="sampleheader_form_submitted" value="1" />
+        <!-- A disabled submit control can be omitted by browser serialization.
+             The save marker belongs to this single-purpose POST form. -->
+        <input type="hidden" name="sampleheader_form_save" value="1" />
         <div id="trimeta-extraction-error" class="alert alert-danger" role="alert"
              tal:condition="python:errors.get('ExtractionEndDate')"
              tal:content="python:errors.get('ExtractionEndDate')"/>
@@ -346,7 +349,7 @@
           <input tal:condition="python:view.is_edit_allowed()"
                  class="btn btn-sm btn-primary mt-2"
                  type="submit"
-                 name="sampleheader_form_save"
+                 id="trimeta-sampleheader-save"
                  value="Save"
                  i18n:attributes="value label_save;"/>
           <button tal:condition="excel_token" type="button" id="trimeta-excel-jump"
