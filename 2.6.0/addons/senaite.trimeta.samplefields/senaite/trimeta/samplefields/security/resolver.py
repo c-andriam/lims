@@ -47,7 +47,7 @@ logger = logging.getLogger(
 )
 
 
-def resolve_context(context, transition_id, action):
+def resolve_context(context, transition_id, action, metadata_review=False):
     """Resolve authorization without trusting submitted request facts."""
 
     try:
@@ -56,6 +56,7 @@ def resolve_context(context, transition_id, action):
             context,
             transition_id,
             action,
+            metadata_review=metadata_review,
         )
 
     except ConflictError:
@@ -73,7 +74,7 @@ def protect_read(context):
     obj._p_jar.readCurrent(obj)
 
 
-def _resolve_context(manager, context, transition_id, action):
+def _resolve_context(manager, context, transition_id, action, metadata_review=False):
 
     facts = read_native_facts(
         manager, context, action, transition_id
@@ -247,6 +248,15 @@ def _resolve_context(manager, context, transition_id, action):
     facts["technical_verifiers"] = verifiers
 
     if action == "final_approve":
+
+        if metadata_review:
+            # A fresh metadata decision, not a new technical verification.
+            facts["state_allowed"] = (
+                sample_state in ("verified", "published")
+                and all(state in ("verified", "published") for state in states.values())
+                and publication_approval_valid(sample, sample_state, contributors, verifiers)
+            )
+            return facts
 
         facts["state_allowed"] = (
             sample_state == "verified"

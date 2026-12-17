@@ -691,6 +691,50 @@ try:
     deny(lambda: approval_request(token=decision["token"]))
     print("PASS version-bound independent final approval, CSRF and stale request denial")
 
+    # Simulate a legacy approval only in an aborted savepoint.
+    from senaite.trimeta.samplefields.security.ledger import ATTRIBUTE
+    from senaite.trimeta.samplefields.coa.metadata import require_approved_metadata
+    point = transaction.savepoint(optimistic=True)
+    try:
+        record = read_ledger(sample)
+        old = dict(record["approvals"][-1])
+        old.pop("coa_metadata_schema")
+        old.pop("coa_metadata_digest")
+        record["approvals"] = record["approvals"][:-1] + (old,)
+        setattr(sample, ATTRIBUTE, record)
+        login("LabManager")
+        renewal = approval_form(sample)
+        require(renewal and renewal["review"], "Legacy review unavailable")
+
+        def review_request(reason="QA documented metadata review", token=True, previous=None):
+            prepare(token=createToken() if token else None)
+            for key in ("uid", "revision", "fingerprint", "coa_metadata", "previous_approval"):
+                request.form[key] = renewal[key]
+            if previous is not None:
+                request.form["previous_approval"] = previous
+            request.form.update(decision="metadata_review", reason=reason)
+            return queryMultiAdapter((sample, request), name="trimeta-final-approval")()
+
+        login("Verifier")
+        deny(review_request)
+        login("LabManager")
+        deny(lambda: review_request(token=False))
+        deny(lambda: review_request(reason=""))
+        deny(lambda: review_request(previous="0"*64))
+        review_request()
+        latest = current_approval(sample)
+        history = read_ledger(sample)["approvals"]
+        require(history[:-1] == record["approvals"] and latest["decision"] == "coa_metadata_review"
+                and latest["snapshot"] == old["snapshot"] and latest["actor_id"] == "qa_labmanager"
+                and latest["previous_approval_digest"] == renewal["previous_approval"]
+                and require_approved_metadata(sample) == latest["coa_metadata_digest"],
+                "Legacy review evidence mismatch")
+        deny(review_request)
+    finally:
+        point.rollback()
+    require(current_approval(sample) == approved, "Legacy simulation changed approval")
+    print("PASS legacy metadata review, append-only evidence, independence and replay denial")
+
     # Real PDF generation and storage, never SMTP or a production database.
     import hashlib
     from senaite.impress.interfaces import IPdfReportStorage

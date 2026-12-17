@@ -47,8 +47,17 @@
           <input type="hidden" name="revision" tal:attributes="value decision/revision" />
           <input type="hidden" name="fingerprint" tal:attributes="value decision/fingerprint" />
           <input type="hidden" name="coa_metadata" tal:attributes="value decision/coa_metadata" />
+          <input type="hidden" name="decision" tal:attributes="value python:'metadata_review' if decision['review'] else 'approve'" />
+          <input type="hidden" name="previous_approval" tal:attributes="value decision/previous_approval" />
+          <div tal:condition="decision/review" class="alert alert-warning">
+            Les métadonnées du COA nécessitent une nouvelle décision. Vérifiez les champs de l'échantillon et les références actuelles.
+            L'approbation antérieure reste dans l'historique.
+            <label for="trimeta-metadata-review-reason">Motif de réapprobation</label>
+            <textarea id="trimeta-metadata-review-reason" name="reason" class="form-control" maxlength="2000" required="required"></textarea>
+          </div>
           <button type="submit" class="btn btn-primary">
-            Approuver les résultats / Approve results
+            <span tal:condition="not:decision/review">Approuver les résultats / Approve results</span>
+            <span tal:condition="decision/review">Réapprouver les métadonnées / Review COA metadata</span>
             (v<span tal:content="decision/revision">1</span>)
           </button>
         </form>

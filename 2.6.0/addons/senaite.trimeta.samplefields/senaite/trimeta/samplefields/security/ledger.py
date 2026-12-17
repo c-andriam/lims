@@ -260,6 +260,40 @@ def approve(context, expected_snapshot, coa_metadata_digest=None, **facts):
     return deepcopy(approval)
 
 
+def renew_coa_metadata(context, expected_snapshot, previous_digest,
+                       coa_metadata_digest, reason, **facts):
+    """Append a present-time decision; never backfill the old approval."""
+    from senaite.trimeta.samplefields.security.contributors import valid_revision
+    from senaite.trimeta.samplefields.security.fingerprint import scientific_fingerprint
+    from senaite.trimeta.samplefields.security.approval import approval_is_valid
+    from senaite.trimeta.samplefields.audit import text_field
+
+    record = require_current(context, expected_snapshot)
+    previous = current_approval(context)
+    if not previous or scientific_fingerprint(previous) != previous_digest:
+        raise ValueError("Stale metadata decision")
+    if not approval_is_valid(previous, expected_snapshot, "verified",
+                             facts.get("contributors"), facts.get("technical_verifiers")):
+        raise ValueError("Missing valid scientific approval")
+    if not valid_revision(coa_metadata_digest):
+        raise ValueError("Invalid COA metadata digest")
+    if (previous.get("coa_metadata_schema") == "trimeta-coa-metadata-v2"
+            and previous.get("coa_metadata_digest") == coa_metadata_digest):
+        raise ValueError("Metadata already approved")
+    reason = text_field(reason, 2000, True)
+    approval = create_approval(expected_snapshot, **facts)
+    if approval is None:
+        raise ValueError("Metadata review denied")
+    approval.update(coa_metadata_schema="trimeta-coa-metadata-v2",
+                    coa_metadata_digest=coa_metadata_digest,
+                    timestamp=utc_timestamp(), reason=reason,
+                    decision="coa_metadata_review",
+                    previous_approval_digest=previous_digest)
+    record["approvals"] += (approval,)
+    setattr(context, ATTRIBUTE, record)
+    return deepcopy(approval)
+
+
 def record_technical_verification(
         context, expected_snapshot, analysis_uid, actor_id):
     """Record a trusted technical verification for a revision."""
