@@ -41,6 +41,7 @@
     </div>
     <p tal:condition="not:view/reminders">Aucune échéance visible pour cet horizon.</p>
     <h2>Simulation des notifications</h2>
+    <a class="btn btn-sm btn-outline-primary mb-3" tal:condition="view/can_configure" tal:attributes="href string:${context/portal_url}/@@trimeta-notification-config">Configurer la simulation</a>
     <p><strong tal:content="python:len(view.digest)"></strong> alertes uniques pour cette simulation journalière.
        Aucun destinataire, aucune réservation d'envoi et aucun SMTP.</p>
     <div class="table-responsive"><table class="table table-sm table-striped" id="trimeta-notification-preview">

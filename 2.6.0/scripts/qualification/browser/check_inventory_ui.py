@@ -193,6 +193,7 @@ def check_inventory(page):
     page.set_viewport_size({"width": 1440, "height": 900})
     for path, selector, content in (
         ("@@trimeta-reminders", "#trimeta-reminders", "Réapprovisionnement"),
+        ("@@trimeta-notification-config", "#trimeta-notification-config", "Configuration des notifications"),
         ("@@trimeta-audit", "#trimeta-audit", "AUD-00000001"),
         ("@@trimeta-audit?id=AUD-00000003", "#trimeta-audit", "Audit clôturé"),
         ("@@trimeta-corrective?audit_id=AUD-00000001&window=2026-12-17",

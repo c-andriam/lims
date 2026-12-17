@@ -414,6 +414,45 @@ try:
         [smtp_suite(), worker_suite(), scheduler_suite()]))
     require(result.wasSuccessful(), "Native SMTP/worker qualification failed")
     print("PASS native SMTP and transactional worker on dedicated ZODB")
+    from senaite.trimeta.samplefields.browser.notification_config import (
+        STORE as CONFIG_STORE, NotificationConfigView)
+    config = IAnnotations(site)[CONFIG_STORE]
+    checkpoint = transaction.savepoint(optimistic=True)
+    previous_method = request.get("REQUEST_METHOD")
+    try:
+        manager = site.acl_users.getUserById("qa_labmanager")
+        newSecurityManager(request, manager.__of__(site.acl_users))
+        request.set("REQUEST_METHOD", "POST")
+        request.form.clear()
+        request.form.update(dict(revision="1", hour="10", minute="0", window_minutes="15",
+                                 horizon="30", max_attempts="3", day_0="1", cat_stock="1",
+                                 reason="QA change", _authenticator=createToken()))
+        view = queryMultiAdapter((site, request), name="trimeta-notification-config")
+        require(isinstance(view, NotificationConfigView), "Configuration view missing")
+        view()
+        require(config["revision"] == 2 and config["config"]["hour"] == 10
+                and not config["config"]["enabled"], "Configuration POST failed")
+        view()
+        require(config["revision"] == 2, "Stale configuration POST accepted")
+        request.form.update(revision="2", route="real")
+        view()
+        require(config["revision"] == 2, "Real route accepted")
+        analyst = site.acl_users.getUserById("qa_analyst")
+        newSecurityManager(request, analyst.__of__(site.acl_users))
+        for method in ("POST", "GET"):
+            request.set("REQUEST_METHOD", method)
+            try:
+                view()
+            except Unauthorized:
+                pass
+            else:
+                raise AssertionError("Analyst accessed configuration")
+    finally:
+        newSecurityManager(None, admin.__of__(app.acl_users))
+        request.form.clear()
+        request.set("REQUEST_METHOD", previous_method)
+        checkpoint.rollback()
+    print("PASS configuration HTTP, role denial, stale revision and route protection")
 
 
 

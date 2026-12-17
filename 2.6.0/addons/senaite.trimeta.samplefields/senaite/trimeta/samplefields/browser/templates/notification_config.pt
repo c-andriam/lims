@@ -1,0 +1,56 @@
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:tal="http://xml.zope.org/namespaces/tal"
+ xmlns:metal="http://xml.zope.org/namespaces/metal" metal:use-macro="context/main_template/macros/master">
+<metal:main fill-slot="main">
+<div id="trimeta-notification-config">
+  <h1>Configuration des notifications</h1>
+  <p class="alert alert-info">Simulation uniquement. Aucun destinataire réel, aucun envoi SMTP et aucun service planifié actif. Heure Madagascar (UTC+3).</p>
+  <a class="btn btn-sm btn-secondary" tal:attributes="href string:${context/portal_url}/@@trimeta-reminders">Retour aux rappels</a>
+  <form method="post" tal:attributes="action view/url" class="mt-3">
+    <tal:auth replace="structure context/@@authenticator/authenticator"/>
+    <input type="hidden" name="revision" tal:attributes="value view/revision"/>
+    <label><input type="checkbox" name="enabled" value="1" tal:attributes="checked python:view.config['enabled']"/> Activer la politique de simulation</label>
+    <div class="row">
+      <div class="form-group col-sm-6 col-lg-4" tal:repeat="f view/numbers">
+        <label tal:attributes="for python:f[0]" tal:content="python:dict(view.fields)[f[0]]"></label>
+        <input class="form-control" type="number" required="required"
+         tal:attributes="id python:f[0]; name python:f[0]; min python:f[1]; max python:f[2]; value python:f[3]"/>
+      </div>
+    </div>
+    <fieldset class="mb-3"><legend>Jours d'exécution</legend>
+      <label class="mr-3" tal:repeat="f view/days">
+        <input type="checkbox" value="1" tal:attributes="name python:f[0]; checked python:f[2]"/>
+        <span tal:content="python:f[1]"></span>
+      </label>
+    </fieldset>
+    <fieldset class="mb-3"><legend>Catégories</legend>
+      <label class="mr-3" tal:repeat="f view/categories">
+        <input type="checkbox" value="1" tal:attributes="name python:f[0]; checked python:f[2]"/>
+        <span tal:content="python:f[1]"></span>
+      </label>
+    </fieldset>
+    <p>Destination : <strong>qa_sink (fictive)</strong></p>
+    <label for="reason">Motif de modification</label>
+    <textarea id="reason" name="reason" class="form-control" required="required" maxlength="512" rows="3"></textarea>
+    <button class="btn btn-primary mt-3">Enregistrer la simulation</button>
+  </form>
+  <h2 class="mt-4">Historique des paramètres</h2>
+  <p tal:condition="not:view/history">Aucune modification enregistrée.</p>
+  <details class="mb-2" tal:repeat="e view/history">
+    <summary>Révision <span tal:content="e/number"></span> · <span tal:content="e/date"></span> UTC · <span tal:content="e/actor"></span></summary>
+    <p tal:content="e/reason"></p>
+    <div class="table-responsive"><table class="table table-sm">
+      <thead><tr><th>Paramètre</th><th>Avant</th><th>Après</th></tr></thead>
+      <tbody><tr tal:repeat="f view/fields">
+        <th tal:content="python:f[1]"></th>
+        <td tal:content="python:e['before'][f[0]]"></td><td tal:content="python:e['after'][f[0]]"></td>
+      </tr></tbody>
+    </table></div>
+  </details>
+  <form method="get">
+    <button class="btn btn-sm btn-secondary" name="page" tal:condition="python:view.page&gt;1" tal:attributes="value python:view.page-1">Précédent</button>
+    <span>Page <span tal:content="view/page"></span> / <span tal:content="view/pages"></span></span>
+    <button class="btn btn-sm btn-secondary" name="page" tal:condition="python:view.page&lt;view.pages" tal:attributes="value python:view.page+1">Suivant</button>
+  </form>
+</div>
+</metal:main>
+</html>

@@ -160,6 +160,15 @@ try:
             and queue["items"][previous["id"]] == previous,
             "Restored notification attempt chain mismatch")
     print("PASS restored simulation queue and complete attempt history")
+    from senaite.trimeta.samplefields.browser.notification_config import STORE as CONFIG_STORE
+    config = IAnnotations(site)[CONFIG_STORE]
+    require(config["revision"] == 1 and not config["config"]["enabled"]
+            and config["config"]["hour"] == 9
+            and config["journal"][1]["before"]["hour"] == 8
+            and config["journal"][1]["after"] == config["config"]
+            and config["journal"][1]["actor"] == "qa_labmanager",
+            "Restored configuration history mismatch")
+    print("PASS restored disabled notification policy and history")
 finally:
     transaction.abort()
     setRequest(None)

@@ -315,6 +315,7 @@ PURE_CASES = [
     ("test_notification_queue.py", None),
     ("test_notification_transport.py", None),
     ("test_notification_policy.py", None),
+    ("test_notification_config.py", None),
     ("test_audit.py", None),
     ("test_corrective.py", None),
     ("test_inventory.py", None),

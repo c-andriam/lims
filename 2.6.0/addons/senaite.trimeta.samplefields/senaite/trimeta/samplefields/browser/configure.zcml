@@ -230,4 +230,9 @@
       name="trimeta-corrective" class=".corrective.CorrectiveView"
       permission="zope2.View"
       layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
+  <browser:page
+      for="Products.CMFPlone.interfaces.IPloneSiteRoot"
+      name="trimeta-notification-config" class=".notification_config.NotificationConfigView"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
 </configure>

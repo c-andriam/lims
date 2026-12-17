@@ -112,6 +112,7 @@ class RemindersView(BrowserView):
         self.today = DateTime().asdatetime().date()
         self.stock, self.reminders = self.collect(self.today, self.horizon)
         self.inventory_url = self.context.absolute_url() + "/@@trimeta-inventory"
+        self.can_configure = audit_access(self.context) == "manage"
         self.quality_rows = self.quality(self.today, self.horizon)
         self.digest = prepare_digest(self.stock + self.reminders + self.quality_rows, self.today)
         for row in self.digest:

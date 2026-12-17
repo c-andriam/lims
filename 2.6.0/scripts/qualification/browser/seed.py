@@ -149,6 +149,12 @@ try:
     nq.finish(queue, key, 4, "b"*32, "simulated_success", "",
               "qa_labmanager", "2026-12-17 12:04:00")
     IAnnotations(site)[QUEUE_STORE] = queue
+    from senaite.trimeta.samplefields.browser.notification_config import STORE as CONFIG_STORE, fresh as config_fresh
+    from senaite.trimeta.samplefields import notification_config as nc
+    config = config_fresh()
+    nc.update(config, 0, dict(config["config"], hour=9, categories=("stock",)),
+              "qa_labmanager", "2026-12-17 12:05:00", "QA configuration")
+    IAnnotations(site)[CONFIG_STORE] = config
     # Synthetic binary payload used only by the isolated recovery test.
     from ZODB.blob import Blob
     site._trimeta_qa_recovery_blob = Blob(b"Trimeta synthetic recovery fixture v1\n")
