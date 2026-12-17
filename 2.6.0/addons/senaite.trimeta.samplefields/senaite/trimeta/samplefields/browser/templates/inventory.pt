@@ -56,8 +56,25 @@
     #trimeta-stock .stock-facts dd { font-weight:600; margin:0; }
     #trimeta-stock .stock-extra { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; }
     #trimeta-stock .stock-extra:not(:empty) { border-top:1px solid #dee2e6; padding-top:.5rem; margin-top:.6rem; }
-    #trimeta-stock .stock-change { display:grid; grid-template-columns:1fr 1fr 1fr;
-      gap:.5rem; padding:.25rem; max-width:60rem; border-bottom:1px solid #dee2e6; }
+    #trimeta-stock .stock-up { color:#106637; }
+    #trimeta-stock .stock-down { color:#b42328; }
+    #trimeta-stock .stock-neutral { color:#526273; font-weight:400; }
+    #trimeta-stock .stock-comparison { display:grid; align-items:start; gap:1rem;
+      grid-template-columns:repeat(auto-fit,minmax(min(100%,32rem),1fr)); margin-top:.75rem; }
+    #trimeta-stock .stock-comparison section { min-width:0; }
+    #trimeta-stock .stock-audit { width:100%; background:white; border:1px solid #dee2e6; }
+    #trimeta-stock .stock-audit th, #trimeta-stock .stock-audit td {
+      padding:.3rem .45rem; border-top:1px solid #dee2e6; text-align:left; }
+    #trimeta-stock .stock-audit thead th { background:#eef2f5; }
+    #trimeta-stock .stock-audit tbody th { font-weight:500; }
+    #trimeta-stock .stock-audit .stock-modified { background:#e6f3fb; }
+    #trimeta-stock .stock-audit .stock-modified td:nth-child(3) { font-weight:600; }
+    #trimeta-stock .stock-numbers tr > :not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; }
+    @media(max-width:550px) {
+      #trimeta-stock .stock-panel > td { padding:.4rem; }
+      #trimeta-stock .stock-audit { font-size:.78rem; }
+      #trimeta-stock .stock-audit th, #trimeta-stock .stock-audit td { padding:.25rem .15rem; }
+    }
     #trimeta-stock .stock-locations { display:grid; grid-template-columns:minmax(0,1fr) 20rem;
       gap:1.25rem; align-items:start; max-width:78rem; }
     #trimeta-stock .stock-locations fieldset { margin-top:0; }
@@ -88,18 +105,18 @@
     @media(max-width:900px) {
       #trimeta-stock .stock-list .stock-panel { grid-template-columns:1fr; margin-top:-.75rem; }
 
-      #trimeta-stock .stock-list thead { position:absolute; clip:rect(0,0,0,0); }
-      #trimeta-stock .stock-list, #trimeta-stock .stock-list tbody { display:block; width:100%; }
-      #trimeta-stock .stock-list tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+      #trimeta-stock .stock-list > thead { position:absolute; clip:rect(0,0,0,0); }
+      #trimeta-stock .stock-list, #trimeta-stock .stock-list > tbody { display:block; width:100%; }
+      #trimeta-stock .stock-list > tbody > tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
         border:1px solid #dee2e6; margin-bottom:.75rem; }
-      #trimeta-stock .stock-list td { border:none; width:auto; }
-      #trimeta-stock .stock-list td:before { content:attr(data-label); display:block;
+      #trimeta-stock .stock-list > tbody > tr > td { border:none; width:auto; }
+      #trimeta-stock .stock-list > tbody > tr > td:before { content:attr(data-label); display:block;
         color:#526273; font-size:.85rem; margin-bottom:.25rem; }
-      #trimeta-stock .stock-list td:last-child { grid-column:1/-1; border-top:1px solid #dee2e6; }
+      #trimeta-stock .stock-list > tbody > tr > td:last-child { grid-column:1/-1; border-top:1px solid #dee2e6; }
       #trimeta-stock .nav-link { padding:.5rem; }
     }
     @media(max-width:480px) {
-      #trimeta-stock .stock-list tr { grid-template-columns:minmax(0,1fr); }
+      #trimeta-stock .stock-list > tbody > tr { grid-template-columns:minmax(0,1fr); }
       #trimeta-stock .stock-bar input[type=file] { width:100%; }
     }
   </style>
@@ -180,7 +197,7 @@
         </td>
         <td><div class="stock-actions"><a class="btn btn-sm btn-primary" tal:attributes="href python:view.url+'?tab=move&amp;code='+r['code']">Mouvement</a>
           <a tal:condition="view/manager" tal:attributes="href python:view.url+'?tab=edit&amp;code='+r['code']">Modifier</a>
-          <a tal:attributes="href python:view.url+'?tab=journal&amp;search='+r['code']">Historique</a></div></td>
+          <a tal:attributes="href python:view.url+'?tab=journal&amp;exact=1&amp;search='+r['code']">Historique</a></div></td>
       </tr>
       <tr class="stock-panel" tal:attributes="id string:stock-info-${r/code}"><td colspan="9">
         <dl class="stock-facts">
@@ -308,9 +325,10 @@
     </div>
   </tal:places>
   <tal:journal condition="python:tab=='journal'">
+    <p tal:condition="view/exact" class="mb-2">Historique de l’article <strong tal:content="view/search"></strong></p>
     <table class="table table-sm stock-list stock-log">
       <thead><tr><th>N°</th><th>Date et heure (UTC)</th><th>Utilisateur</th><th>Article ou lieu</th>
-        <th>Opération</th><th class="stock-amount">Avant</th><th class="stock-amount">Après</th><th>Détails</th></tr></thead>
+        <th>Opération</th><th class="stock-amount">Avant</th><th class="stock-amount">Après</th><th class="stock-amount">Variation</th><th>Détails</th></tr></thead>
       <tbody class="stock-record" tal:repeat="e view/history"><tr>
         <td data-label="N°" tal:content="e/number"></td>
         <td data-label="Date et heure (UTC)" tal:content="e/display_date"></td>
@@ -320,23 +338,39 @@
         <td data-label="Opération" tal:content="e/action"></td>
         <td data-label="Avant" class="stock-amount" tal:content="e/previous"></td>
         <td data-label="Après" class="stock-amount"><strong tal:content="e/final"></strong></td>
+        <td class="stock-amount" data-label="Variation"><strong tal:attributes="class e/details/delta/style" tal:content="e/details/delta/text"></strong></td>
         <td><button type="button" hidden="hidden" class="stock-toggle"
           tal:attributes="aria-controls string:stock-event-${e/number}; aria-label string:Détails de l’opération ${e/number}">Détails</button></td>
       </tr>
-      <tr class="stock-panel" tal:attributes="id string:stock-event-${e/number}"><td colspan="8">
+      <tr class="stock-panel" tal:attributes="id string:stock-event-${e/number}"><td colspan="9">
         <div class="stock-bar mb-1" tal:condition="e/raw">
           <strong>Quantité saisie</strong> <span tal:content="e/raw"></span> <span tal:content="e/unit"></span>
           <strong class="ml-2">Quantité retenue</strong> <span tal:content="e/retained"></span>
         </div>
-        <tal:changes condition="e/changes">
-          <div class="stock-change"><strong>Champ</strong><strong>Avant</strong><strong>Après</strong></div>
-          <div class="stock-change" tal:repeat="pair e/changes">
-            <span tal:content="python:pair[0]"></span><span tal:content="python:pair[1] or '—'"></span>
-            <span tal:content="python:pair[2] or '—'"></span>
-          </div>
-        </tal:changes>
-        <div tal:condition="e/note"><strong>Observation</strong> <span tal:content="e/note"></span></div>
-        <span tal:condition="python:not (e['note'] or e['changes'] or e['raw'])">Aucun détail complémentaire.</span>
+        <div class="mb-2" tal:condition="e/note"><strong>Observation de l’opération</strong> <span tal:content="e/note"></span></div>
+        <div class="stock-comparison">
+          <section>
+            <h3 class="h6">Fiche au moment de l’opération</h3>
+            <table class="stock-audit">
+              <thead><tr><th>Champ</th><th>Avant</th><th>Après</th></tr></thead>
+              <tbody><tr tal:repeat="f e/details/fields" tal:attributes="class python:'stock-modified' if f['changed'] else None">
+                <th scope="row" tal:content="f/label"></th>
+                <td tal:content="f/previous"></td><td tal:content="f/final"></td>
+              </tr></tbody>
+            </table>
+          </section>
+          <section tal:condition="e/details/quantities">
+            <h3 class="h6">Quantités et seuil</h3>
+            <table class="stock-audit stock-numbers">
+              <thead><tr><th>Indicateur</th><th>Avant</th><th>Après</th><th>Variation</th></tr></thead>
+              <tbody><tr tal:repeat="f e/details/quantities" tal:attributes="class python:'stock-modified' if f['changed'] else None">
+                <th scope="row" tal:content="f/label"></th>
+                <td tal:content="f/previous"></td><td tal:content="f/final"></td>
+                <td><strong tal:attributes="class f/delta/style" tal:content="f/delta/text"></strong></td>
+              </tr></tbody>
+            </table>
+          </section>
+        </div>
       </td></tr></tbody>
     </table>
     <p class="alert alert-info" tal:condition="not:view/history">Aucune opération.</p>
@@ -344,6 +378,7 @@
   <form autocomplete="off" method="get" class="form-inline" tal:condition="python:view.pages &gt; 1">
     <input autocomplete="off" type="hidden" name="tab" tal:attributes="value tab" />
     <input autocomplete="off" type="hidden" name="family" tal:attributes="value view/family" />
+    <input type="hidden" name="exact" value="1" tal:condition="view/exact" />
     <input autocomplete="off" type="hidden" name="search" tal:attributes="value view/search" />
     <button class="btn btn-sm btn-secondary" name="page" tal:condition="python:view.page &gt; 1" tal:attributes="value python:view.page-1">Précédent</button>
     <span class="mx-2">Page <span tal:content="view/page"></span> / <span tal:content="view/pages"></span></span>

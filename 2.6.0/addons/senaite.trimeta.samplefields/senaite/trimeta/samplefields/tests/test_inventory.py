@@ -30,6 +30,41 @@ class TestInventory(unittest.TestCase):
         for value in ('Entrée', 'receive', 'issue', 'Retour', '', ' ', 'create', 'x'):
             self.assertRaises(inv.Refused, inv.movement_code, value, [('use', 'Consommation')], 4)
 
+    def test_history_consumption_and_receipt(self):
+        initial = self.move('create')
+        initial['note'] = 'Conserver'
+        used = self.move('use', initial, amount='1.8')
+        history = inv.history_details(initial, used)
+        self.assertEqual(history['delta'], dict(text='-2 L', style='stock-down'))
+        self.assertEqual(history['fields'][-1]['final'], 'Conserver')
+        self.assertFalse(any(f['changed'] for f in history['fields']))
+        self.assertEqual(history['quantities'][3]['delta']['text'], '+2 L')
+        received = self.move('receive', used, amount='0,5')
+        self.assertEqual(inv.history_details(used, received)['delta'],
+                         dict(text='+0,5 L', style='stock-up'))
+
+    def test_history_creation_edit_and_missing_values(self):
+        row = self.move('create')
+        self.assertEqual(inv.history_details(None, row)['delta']['text'], '—')
+        new = dict(row, minimum=Decimal('0'), supplier='Nouveau', note='A')
+        data = inv.history_details(row, new)
+        self.assertEqual(data['delta']['text'], '0 L')
+        self.assertEqual(data['quantities'][-1]['delta']['text'], '-1 L')
+        self.assertEqual([f['label'] for f in data['fields'] if f['changed']],
+                         ['Fournisseur', 'Observation de la fiche'])
+        self.assertEqual(inv.history_details(row, dict(row, unit='kg'))['delta']['text'], '—')
+        self.assertFalse(inv.history_details(self.places['placard 1'], None)['quantities'])
+
+    def test_history_equipment_issued_returned(self):
+        row = self.move('create', kind='equipment', category='Pipette', amount='2', unit='pieces')
+        issued = self.move('issue', row, amount='1')
+        returned = self.move('return', issued, amount='1')
+        self.assertEqual(inv.history_details(row, issued)['delta']['style'], 'stock-down')
+        data = inv.history_details(issued, returned)
+        self.assertEqual(data['delta']['style'], 'stock-up')
+        self.assertEqual(data['quantities'][3]['delta']['style'], 'stock-down')
+        self.assertEqual(data['quantities'][3]['label'], 'En service')
+
     def test_litre(self):
         for text, expected in [('1.2', '1'), ('1,5', '1.5'), ('1,8', '2'),
                                ('1.249999', '1'), ('1.25', '1.5'), ('1,75', '2'),

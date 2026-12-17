@@ -115,19 +115,7 @@ def presentation(row, today):
 
 def describe_event(event):
     old, new = event['before'] or {}, event['after'] or {}
-    labels = dict(name='Désignation', place='Lieu', category='Type', pack='Conditionnement',
-                  level='Criticité', condition='État', supplier='Fournisseur',
-                  minimum='Seuil', expiry='Péremption', lot='Lot / série', occupancy='Occupation')
-    changes = []
-    for k in sorted(labels):
-        if k not in new or new.get(k, '') == old.get(k, ''):
-            continue
-        values = [r.get(k, '') for r in (old, new)]
-        if k == 'level':
-            values = [inv.LEVELS.get(v, '') for v in values]
-        if k == 'minimum':
-            values = [inv.fmt(r.get(k)) for r in (old, new)]
-        changes.append((labels[k], values[0], values[1]))
+    details = inv.history_details(old, new)
     unit = new.get('unit', '')
     display_date = event['date']
     if len(display_date) == 19 and display_date[4:5] == display_date[7:8] == '-':
@@ -136,7 +124,7 @@ def describe_event(event):
 
     def quantity(value):
         return ('%s %s' % (value, unit)).strip() if value else '—'
-    return dict(event, changes=changes, unit=unit,
+    return dict(event, details=details, unit=unit,
                 previous=quantity(inv.fmt(old.get('balance'))),
                 final=quantity(inv.fmt(new.get('balance'))),
                 retained=quantity(event.get('amount')),
@@ -377,11 +365,19 @@ class Inventory(BrowserView):
             self.at_limit = sum(0 < r['balance'] == r['minimum'] for r in items)
             self.critical_empty = sum(not r['balance'] and r['level'] == 'required' for r in items)
             self.rows = [presentation(r, self.now[:10]) for r in items[start:start+50]]
+        self.exact = False
         if self.tab == 'journal':
+            self.exact = form.get('exact') == '1' and bool(self.search)
             journal = store['journal']
             if self.search:
-                keys = [n for n in reversed(journal.keys()) if inv.key(self.search) in
-                        inv.key(journal[n]['identifier'])]
+                if self.exact:
+                    code = inv.code(self.search)
+                    keys = [n for n in reversed(journal.keys())
+                            if (journal[n]['after'] or {}).get('code') == code]
+                else:
+                    term = inv.key(self.search)
+                    keys = [n for n in reversed(journal.keys())
+                            if term in inv.key(journal[n]['identifier'])]
                 self.total = len(keys)
                 indices = keys[start:start+50]
             else:

@@ -115,6 +115,58 @@ def fmt(number):
     return value.replace('.', ',')
 
 
+def variation(before, after, field):
+    """Compare recorded decimals, never the raw entry or the current stock."""
+    if (before.get(field) is None or after.get(field) is None or
+            not before.get('unit') or before['unit'] != after.get('unit')):
+        return dict(text='—', style='stock-neutral')
+    delta = after[field] - before[field]
+    style = 'stock-up' if delta > ZERO else 'stock-down' if delta < ZERO else 'stock-neutral'
+    return dict(text=('%s%s %s' % ('+' if delta > ZERO else '', fmt(delta),
+                                    before['unit'])), style=style)
+
+
+def history_details(before, after):
+    """Build read-only field comparisons from an inventory event."""
+    old, new = before or {}, after or {}
+    record = new or old
+    fields = [('name', 'Emplacement'), ('occupancy', 'Remplissage')]
+    quantities = []
+    if 'kind' in record:
+        equipment = record['kind'] == 'equipment'
+        fields = [('code', 'Code article'), ('name', 'Désignation'), ('kind', 'Famille'),
+                  ('category', 'Type'), ('lot', 'Numéro de série' if equipment else 'Numéro de lot'),
+                  ('supplier', 'Fournisseur'), ('pack', 'Conditionnement'),
+                  ('place', 'Emplacement'), ('condition', 'État'), ('level', 'Criticité'),
+                  ('expiry', 'Péremption'), ('unit', 'Unité de mesure')]
+        quantities = [('balance', 'Disponible'), ('initial', 'Stock initial'),
+                      ('received', 'Entrées cumulées'),
+                      ('issued', 'En service') if equipment else ('used', 'Consommation cumulée'),
+                      ('retired', 'Rebut cumulé'), ('adjusted', 'Écart cumulé'),
+                      ('minimum', 'Seuil d’alerte')]
+    fields.append(('note', 'Observation de la fiche'))
+
+    def display(row, field, numeric):
+        value = row.get(field)
+        if value is None or value == '':
+            return '—'
+        if numeric:
+            return ('%s %s' % (fmt(value), row.get('unit', ''))).strip()
+        if field == 'expiry':
+            return '/'.join(reversed(value.split('-')))
+        return {'level': LEVELS, 'kind': KINDS}.get(field, {}).get(value, value)
+
+    def compare(field, label, numeric=False):
+        return dict(label=label, previous=display(old, field, numeric),
+                    final=display(new, field, numeric),
+                    changed=bool(old and new and old.get(field) != new.get(field)),
+                    delta=variation(old, new, field) if numeric else None)
+
+    return dict(fields=[compare(k, title) for k, title in fields],
+                quantities=[compare(k, title, True) for k, title in quantities],
+                delta=variation(old, new, 'balance'))
+
+
 def alert(row, today):
     result = []
     if row['balance'] <= row['minimum']:

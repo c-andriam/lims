@@ -312,3 +312,25 @@ Contrôles du 16 décembre 2026 sur données synthétiques
   QA-ETH-001, sans observation, passent le lecteur XLSX du serveur.
   Aucun débit sur les fiches de la recette partagée. Les écritures
   ont été testées séparément dans le scénario synthétique isolé.
+
+### Historique détaillé par article
+
+Depuis Inventaire, Historique filtre le journal par code exact. La recherche
+manuelle du journal reste partielle. Le bouton Détails affiche les valeurs
+avant et après à partir des fiches mémorisées dans l’événement. Il ne lit
+pas la fiche courante pour compléter une ancienne opération.
+
+La colonne Variation mesure le changement du disponible. Dans le détail,
+chaque indicateur est comparé à sa propre valeur précédente, y compris le
+seuil. Une consommation augmente la consommation cumulée et diminue le
+disponible. Le vert et le signe + indiquent une hausse, le rouge et le
+signe − une baisse. Zéro reste neutre. Un tiret indique une donnée absente
+ou une comparaison impossible, notamment lors de la création. Le fond bleu
+signale les champs modifiés. Les observations de la fiche et de l’opération
+sont distinctes.
+
+Le 16 décembre 2026, contrôle visuel dans Chrome sur les données fictives.
+Entrée de 4 L, consommation de 1 L et déplacement du Placard 1 au Placard 3
+sans variation du disponible. Les tests unitaires couvrent aussi la création,
+le changement de seuil, la mise à disposition, le retour et les unités
+incompatibles. Les événements existants ne sont pas réécrits.
