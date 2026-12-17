@@ -14,6 +14,7 @@ HISTORY_ACTIONS = (
     ("trimeta_breakdowns", _(u"Breakdown history"), "trimeta-breakdown-history"),
     ("trimeta_maintenance", _(u"Maintenance history"), "trimeta-maintenance-history"),
     ("trimeta_equipment_life", _(u"Fiche de vie"), "trimeta-equipment-life"),
+    ("trimeta_equipment_stock", _(u"Mouvements de stock"), "trimeta-equipment-stock"),
 )
 
 

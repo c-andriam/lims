@@ -17,6 +17,8 @@ from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from Products.statusmessages.interfaces import IStatusMessage
 from zope.annotation.interfaces import IAnnotations
 
+from bika.lims import api
+from senaite.core.catalog import SETUP_CATALOG
 from .. import inventory as inv
 from ..compat import to_text
 from .sample_book import MAX_BYTES, Invalid, read_book, write_book
@@ -47,6 +49,17 @@ def fresh():
                                   places=inv.locations(), lists=dict(inv.DEFAULTS)))
 
 
+def readable_instrument(uid):
+    uid = inv.instrument_uid(uid)
+    obj = api.get_object_by_uid(uid, default=None)
+    manager = getSecurityManager()
+    inv.require(obj is not None and api.get_portal_type(obj) == 'Instrument'
+                and api.get_uid(obj) == uid
+                and manager.checkPermission('View', obj),
+                'Équipement introuvable ou inaccessible.')
+    return obj
+
+
 def post_entry(store, operation, form, actor, manager, now):
     if not manager and operation not in OPERATIONS:
         raise Unauthorized('Inventory manager required')
@@ -54,6 +67,8 @@ def post_entry(store, operation, form, actor, manager, now):
     inv.require(not set(form).intersection({
         'balance', 'initial', 'adjusted', 'used', 'received', 'issued', 'retired',
         'actor', 'revision', 'journal'}), 'Champ protégé.')
+    if 'instrument_uid' in form and (not manager or operation != 'update'):
+        raise Unauthorized('Equipment linkage requires inventory manager')
     lists, places = dict(store['lists']), dict(store['places'])
     items = store['items']
     note = inv.clean(form.get('note', ''), limit=512)
@@ -70,6 +85,13 @@ def post_entry(store, operation, form, actor, manager, now):
         identifier = inv.code(form.get('code', ''))
         old = items.get(identifier)
         new, amount = inv.change(operation, old, form, lists, places, now[:10])
+        if 'instrument_uid' in form:
+            uid = form['instrument_uid']
+            inv.require(not old.get('instrument_uid') or uid == old['instrument_uid'],
+                        'Le rattachement existant est conservé.')
+            if uid:
+                readable_instrument(uid)
+                new = inv.link_instrument(new, items, uid)
         if amount is not None:
             raw = inv.clean(form['amount'])
         new['note'] = note if operation in ('create', 'update') else old['note']
@@ -365,11 +387,32 @@ class Inventory(BrowserView):
             self.at_limit = sum(0 < r['balance'] == r['minimum'] for r in items)
             self.critical_empty = sum(not r['balance'] and r['level'] == 'required' for r in items)
             self.rows = [presentation(r, self.now[:10]) for r in items[start:start+50]]
+        self.instrument_uid = ''
+        self.instrument_title = ''
+        self.instrument_options = []
+        if self.tab == 'edit' and equipment and not self.item.get('instrument_uid'):
+            if self.item['unit'] == 'Pièce(s)' and self.item['balance'] + self.item['issued'] == 1:
+                linked = set(row.get('instrument_uid') for row in store['items'].values())
+                for brain in api.search({'portal_type': 'Instrument'}, catalog=SETUP_CATALOG):
+                    obj = api.get_object(brain)
+                    uid = api.get_uid(obj)
+                    if uid not in linked and getSecurityManager().checkPermission('View', obj):
+                        self.instrument_options.append(dict(uid=uid, title=obj.Title()))
+                self.instrument_options.sort(key=lambda row: (row['title'], row['uid']))
         self.exact = False
         if self.tab == 'journal':
             self.exact = form.get('exact') == '1' and bool(self.search)
             journal = store['journal']
-            if self.search:
+            uid = form.get('instrument_uid', '')
+            if uid:
+                obj = readable_instrument(uid)
+                self.instrument_uid = inv.instrument_uid(uid)
+                self.instrument_title = obj.Title()
+                keys = [n for n in reversed(journal.keys())
+                        if inv.instrument_event(journal[n], self.instrument_uid)]
+                self.total = len(keys)
+                indices = keys[start:start+50]
+            elif self.search:
                 if self.exact:
                     code = inv.code(self.search)
                     keys = [n for n in reversed(journal.keys())

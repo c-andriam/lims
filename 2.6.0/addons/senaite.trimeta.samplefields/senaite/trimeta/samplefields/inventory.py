@@ -126,6 +126,31 @@ def variation(before, after, field):
                                     before['unit'])), style=style)
 
 
+def instrument_uid(raw):
+    value = clean(raw, True, 32)
+    require(re.match(r'^[a-fA-F0-9]{32}\Z', value),
+            'Identifiant équipement invalide.')
+    return value.lower()
+
+
+def link_instrument(row, items, uid):
+    """Rattachement explicite, univoque et sans modification du passe."""
+    uid = instrument_uid(uid)
+    require(row['kind'] == 'equipment' and row['unit'] == 'Pièce(s)'
+            and row['balance'] + row['issued'] == 1,
+            'Le rattachement exige un matériel individuel.')
+    require(not row.get('instrument_uid') or row['instrument_uid'] == uid,
+            'Un rattachement existant ne peut pas être remplacé.')
+    require(not any(other.get('instrument_uid') == uid and other['code'] != row['code']
+                    for other in items.values()), 'Équipement déjà rattaché.')
+    return dict(row, instrument_uid=uid)
+
+
+def instrument_event(event, uid):
+    """Seuls les mouvements portant effectivement le lien sont attribues."""
+    return (event.get('after') or {}).get('instrument_uid') == uid
+
+
 def history_details(before, after):
     """Build read-only field comparisons from an inventory event."""
     old, new = before or {}, after or {}
@@ -139,6 +164,8 @@ def history_details(before, after):
                   ('supplier', 'Fournisseur'), ('pack', 'Conditionnement'),
                   ('place', 'Emplacement'), ('condition', 'État'), ('level', 'Criticité'),
                   ('expiry', 'Péremption'), ('unit', 'Unité de mesure')]
+        if old.get('instrument_uid') or new.get('instrument_uid'):
+            fields.append(('instrument_uid', 'UID équipement'))
         quantities = [('balance', 'Disponible'), ('initial', 'Stock initial'),
                       ('received', 'Entrées cumulées'),
                       ('issued', 'En service') if equipment else ('used', 'Consommation cumulée'),
@@ -235,6 +262,8 @@ def change(action, old, data, lists, places, today):
         describe(row, data, places, lists)
     if action == 'update':
         return row, None
+    if row.get('instrument_uid'):
+        require(action != 'receive', 'Un équipement individuel ne peut pas être réapprovisionné.')
     amount = quantity(data.get('amount', ''), row['unit'])
     require(amount or action in ('count', 'create'), 'Quantité nulle interdite.')
     equipment = row['kind'] == 'equipment'
@@ -262,6 +291,9 @@ def change(action, old, data, lists, places, today):
         row[counter] += amount
         row['balance'] -= amount
     require(ZERO <= row['balance'] <= LIMIT, 'Stock insuffisant ou capacité dépassée.')
+    if row.get('instrument_uid'):
+        require(row['balance'] + row['issued'] <= 1,
+                'Un équipement individuel ne peut pas représenter plusieurs pièces.')
     require(row['balance'] == row['initial'] + row['received'] + row['adjusted']
             - row['used'] - row['issued'] - row['retired'], 'Écart de stock.')
     return row, amount

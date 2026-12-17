@@ -236,6 +236,15 @@
           <span tal:content="python:f[1]+(' *' if f[3] else '')"></span>
           <input autocomplete="off" class="form-control form-control-sm" tal:attributes="name python:f[0]; value python:item.get(f[0],''); data-stock-list python:f[2] or None; placeholder python:'Choisir ou saisir' if f[2] else None; required python:f[3] or None" />
         </label>
+        <label tal:condition="python:tab=='edit' and item.get('instrument_uid')">Équipement rattaché
+          <span class="form-control-plaintext" tal:content="item/instrument_uid"></span></label>
+        <label tal:condition="view/instrument_options">Rattacher un équipement SENAITE
+          <select class="form-control form-control-sm" name="instrument_uid">
+            <option value="">Aucun rattachement</option>
+            <option tal:repeat="inst view/instrument_options" tal:attributes="value inst/uid" tal:content="inst/title"></option>
+          </select>
+          <small>Association individuelle définitive, sans attribution des mouvements antérieurs.</small>
+        </label>
         <label class="mb-0">Criticité *
           <select class="form-control form-control-sm" name="level" required="required">
             <option value="">Choisir</option>
@@ -325,6 +334,7 @@
     </div>
   </tal:places>
   <tal:journal condition="python:tab=='journal'">
+    <p tal:condition="view/instrument_uid" class="mb-2">Mouvements depuis le rattachement : <strong tal:content="view/instrument_title"></strong></p>
     <p tal:condition="view/exact" class="mb-2">Historique de l’article <strong tal:content="view/search"></strong></p>
     <table class="table table-sm stock-list stock-log">
       <thead><tr><th>N°</th><th>Date et heure (UTC)</th><th>Utilisateur</th><th>Article ou lieu</th>
@@ -376,6 +386,7 @@
     <p class="alert alert-info" tal:condition="not:view/history">Aucune opération.</p>
   </tal:journal>
   <form autocomplete="off" method="get" class="form-inline" tal:condition="python:view.pages &gt; 1">
+    <input tal:condition="view/instrument_uid" type="hidden" name="instrument_uid" tal:attributes="value view/instrument_uid" />
     <input autocomplete="off" type="hidden" name="tab" tal:attributes="value tab" />
     <input autocomplete="off" type="hidden" name="family" tal:attributes="value view/family" />
     <input type="hidden" name="exact" value="1" tal:condition="view/exact" />

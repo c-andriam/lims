@@ -65,6 +65,25 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(data['quantities'][3]['delta']['style'], 'stock-down')
         self.assertEqual(data['quantities'][3]['label'], 'En service')
 
+    def test_instrument_link_unique_and_no_retroactive_history(self):
+        uid = 'a' * 32
+        row = self.move('create', kind='equipment', category='Balance', amount='1', unit='pieces')
+        linked = inv.link_instrument(row, {}, uid)
+        self.assertNotIn('instrument_uid', row)
+        self.assertFalse(inv.instrument_event({'after': row}, uid))
+        self.assertTrue(inv.instrument_event({'after': linked}, uid))
+        self.assertFalse(inv.instrument_event({'after': linked}, 'b' * 32))
+        self.assertRaises(inv.Refused, inv.link_instrument, linked, {}, 'b' * 32)
+        other = dict(row, code='OTHER')
+        self.assertRaises(inv.Refused, inv.link_instrument, other, {row['code']: linked}, uid)
+        self.assertRaises(inv.Refused, inv.link_instrument, dict(row, balance=Decimal(2)), {}, uid)
+        self.assertRaises(inv.Refused, inv.link_instrument, self.move('create'), {}, uid)
+        self.assertRaises(inv.Refused, self.move, 'receive', linked, amount='1')
+        self.assertRaises(inv.Refused, self.move, 'count', linked, amount='2')
+        issued = self.move('issue', linked, amount='1')
+        self.assertEqual(issued['instrument_uid'], uid)
+        self.assertEqual(self.move('return', issued, amount='1')['instrument_uid'], uid)
+
     def test_litre(self):
         for text, expected in [('1.2', '1'), ('1,5', '1.5'), ('1,8', '2'),
                                ('1.249999', '1'), ('1.25', '1.5'), ('1,75', '2'),

@@ -199,4 +199,9 @@
       handler=".v1017.upgrade"
       profile="senaite.trimeta.samplefields:default"
       />
+  <genericsetup:upgradeStep
+      title="Trimeta 1017 -> 1018 : historique stock lie"
+      description="Ajoute l'action des mouvements de stock lies a un equipement."
+      source="1017" destination="1018" handler=".v1018.upgrade"
+      profile="senaite.trimeta.samplefields:default" />
 </configure>

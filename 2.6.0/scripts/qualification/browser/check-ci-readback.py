@@ -116,6 +116,47 @@ try:
         newSecurityManager(None, admin.__of__(app.acl_users))
         checkpoint.rollback()
     print("PASS native equipment life history, four types, scope and external denial")
+    from zope.annotation.interfaces import IAnnotations
+    from senaite.trimeta.samplefields.browser.inventory import STORE, post_entry
+    from senaite.trimeta.samplefields import inventory as inv
+    from senaite.trimeta.samplefields.browser.equipment_stock import EquipmentStockView
+    store = IAnnotations(site)[STORE]
+    checkpoint = transaction.savepoint(optimistic=True)
+    try:
+        form = dict(code="QA-BALANCE", kind="equipment", category="Balance",
+                    name="QA balance", unit=u"Pi\u00e8ce(s)", amount="1",
+                    condition="Bon", level="required", place="Placard 1", minimum="0")
+        now = "2026-12-17 12:00:00"
+        actor = "qa_labmanager"
+        created = post_entry(store, "create", form, actor, True, now)
+        require(not inv.instrument_event(created, instrument_uid), "Retroactive stock link")
+        linked = post_entry(store, "update", dict(form, instrument_uid=instrument_uid),
+                            actor, True, now)
+        require(inv.instrument_event(linked, instrument_uid)
+                and linked["before"].get("instrument_uid") is None,
+                "Incorrect stock link audit")
+        issued = post_entry(store, "issue", dict(code="QA-BALANCE", amount="1"),
+                            actor, True, now)
+        require(inv.instrument_event(issued, instrument_uid), "Link lost on movement")
+        require(store["items"]["QA-BALANCE"]["instrument_uid"] == instrument_uid,
+                "Link not persisted in item")
+        require(sum(inv.instrument_event(event, instrument_uid) for event in
+                    store["journal"].values()) == 2, "Wrong linked history scope")
+        before = store["revision"]
+        try:
+            post_entry(store, "update", dict(form, instrument_uid=""),
+                       actor, True, now)
+        except inv.Refused:
+            pass
+        else:
+            raise AssertionError("Equipment unlink allowed")
+        require(store["revision"] == before, "Rejected unlink changed revision")
+        require("trimeta_equipment_stock" in [action.getId() for action in
+                site.portal_types.Instrument.listActions()], "Stock tab missing")
+    finally:
+        checkpoint.rollback()
+    print("PASS explicit equipment stock linkage, immutable audit and scoped movements")
+
     client = site.clients["client-1"]
     require(client.getId() == "client-1" and len(client.objectIds("AnalysisRequest")) == 2,
             "Unexpected sample fixture")
