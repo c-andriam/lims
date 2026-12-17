@@ -320,19 +320,27 @@ try:
     from senaite.trimeta.samplefields.coa.email import TrimetaEmailView
     login("Publisher")
 
-    def email_view(selected):
+    def email_view(selected, method="POST", csrf=True):
         # The offline runner reuses HTTPRequest across simulated requests.
         # Reset only the request-local view memoization, as a new HTTP request does.
         from zope.annotation.interfaces import IAnnotations
         from plone.memoize.view import ViewMemo
         IAnnotations(request, {}).pop(ViewMemo.key, None)
-        prepare(token=createToken())
+        prepare(method=method, token=createToken() if csrf else None)
         request.form["uids"] = [api.get_uid(report) for report in selected]
         view = queryMultiAdapter((sample, request), name="email")
         require(isinstance(view, TrimetaEmailView), "Incorrect email publication view")
         require([api.get_uid(report) for report in view.reports] ==
                 [api.get_uid(report) for report in selected], "Unexpected report selection")
         return view
+
+    deny(lambda: email_view(reports, method="GET").publish_samples())
+    deny(lambda: email_view(reports, csrf=False).publish_samples())
+    deny(lambda: email_view([]).publish_samples())
+    deny(lambda: email_view([other]).publish_samples())
+    require(all(not getattr(report, "_trimeta_published_evidence", None)
+                for report in reports), "Denied request released a PDF")
+    print("PASS email publication rejects GET, missing CSRF, empty and invalid selections")
 
     # Real MIME construction must preserve both stored binaries and unique filenames.
     mail = email_view(reports)
