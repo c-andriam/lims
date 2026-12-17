@@ -1,0 +1,99 @@
+# -*- coding: utf-8 -*-
+"""Read-only functional verification of a restored, disposable CI database."""
+import os
+from decimal import Decimal
+import transaction
+from AccessControl.SecurityManagement import newSecurityManager
+from Testing.makerequest import makerequest
+from bika.lims import api
+from zope.annotation.interfaces import IAnnotations
+from zope.component.hooks import setSite
+from zope.globalrequest import setRequest
+from zope.interface import alsoProvides
+from senaite.trimeta.samplefields.interfaces import ISenaiteTrimetaLayer
+from senaite.trimeta.samplefields.browser.inventory import STORE
+from senaite.trimeta.samplefields.security.ledger import read_ledger, current_approval
+from senaite.trimeta.samplefields.security.revision import protected_scientific_snapshot
+from senaite.trimeta.samplefields.security.scientific_scope import resolve_sample_analyses
+
+
+def require(value, message):
+    if not value:
+        raise AssertionError(message)
+
+
+require(os.environ.get("QA_RESTORE") == "recette" and all(
+    os.path.isfile("/data/" + marker) for marker in (".recette", ".ready", ".seeded")),
+    "Dedicated restored fixture required")
+require(not os.path.lexists("/data/.trimeta-restore-in-progress"),
+        "Incomplete restoration marker")
+app = makerequest(app)
+site = app["senaite"]
+setSite(site)
+request = site.REQUEST
+setRequest(request)
+alsoProvides(request, ISenaiteTrimetaLayer)
+try:
+    admin = app.acl_users.getUserById("admin")
+    require(admin is not None, "Missing qualification administrator")
+    newSecurityManager(None, admin.__of__(app.acl_users))
+    site.setupCurrentSkin(request)
+    require(getattr(site, "_trimeta_qa_seed", False), "Synthetic site required")
+    stock = IAnnotations(site)[STORE]
+    expected = {"QA-ETH-001": "11.5", "PIP-001": "1",
+                "QA-PAGE-001": "11", "QA-PAGE-0010": "2"}
+    require(set(stock["items"].keys()) == set(expected), "Wrong stock scope")
+    for code, amount in expected.items():
+        require(stock["items"][code]["balance"] == Decimal(amount), "Wrong restored balance")
+    journal = stock["journal"]
+    revision = stock["revision"]
+    require(revision == 60 and list(journal.keys()) == list(range(1, revision + 1)),
+            "Missing or unexpected journal events")
+    history = {}
+    for number in range(1, revision + 1):
+        event = journal[number]
+        code = event["identifier"]
+        require(event["number"] == number and code in expected, "Unexpected journal event")
+        require(event["before"] == history.get(code), "Broken journal chain")
+        history[code] = event["after"]
+    for code in expected:
+        require(history[code] == stock["items"][code], "Journal does not match stock")
+    last = journal[revision]
+    require(last["actor"] == "qa_analyst" and last["identifier"] == "QA-ETH-001"
+            and last["before"]["balance"] == Decimal("12.5")
+            and last["after"]["balance"] == Decimal("11.5"), "Wrong final movement")
+    print("PASS restored inventory: 4 articles, 60 consecutive events and complete before/after chain")
+
+    client = site.clients["client-1"]
+    require(set(client.objectIds("AnalysisRequest")) == {"QAT-0001", "QAT-0002"},
+            "Wrong restored sample scope")
+    for key, origin, value, count in (("QAT-0001", "Recette CI A", "1.75", 2),
+                                      ("QAT-0002", "Recette CI B", "2.50", 1)):
+        sample = client[key]
+        analyses = resolve_sample_analyses(sample)
+        require(len(analyses) == 1, "Wrong restored analysis scope")
+        analysis = analyses[0]
+        require(sample.getField("Origin").get(sample) == origin, "Wrong restored provenance")
+        require(Decimal(str(analysis.getResult()).replace(",", ".")) == Decimal(value),
+                "Wrong restored measurement")
+        require(analysis.getWorksheet().getId() == "WS-001"
+                and analysis.getAnalyst() == "qa_analyst"
+                and api.get_workflow_status_of(analysis) == "assigned", "Wrong restored assignment")
+        record = read_ledger(sample)
+        snapshot = protected_scientific_snapshot(sample)
+        require(record["snapshot"][0] == snapshot[0] and record["snapshot"][2] == snapshot[2],
+                "Restored scientific fingerprint mismatch")
+        require(len([e for e in record["revisions"] if e["actor_id"] == "qa_analyst"
+                     and e["reason"] == "data_change"]) == count, "Wrong restored revisions")
+        require(current_approval(sample) is None and not record.get("technical_verifications"),
+                "Unexpected scientific decision after restoration")
+    print("PASS restored scientific records and fingerprints")
+    with site._trimeta_qa_recovery_blob.open("r") as stream:
+        require(stream.read() == b"Trimeta synthetic recovery fixture v1\n",
+                "Restored binary payload mismatch")
+    print("PASS restored persistent binary blob")
+finally:
+    transaction.abort()
+    setRequest(None)
+    setSite(None)
+    app.REQUEST.close()
