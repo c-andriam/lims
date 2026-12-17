@@ -31,5 +31,36 @@ class TestExtractionChronology(unittest.TestCase):
             ExtractionEndDate=datetime.date(2026, 12, 18))))
 
 
+class TestSolventDates(unittest.TestCase):
+    def test_each_solvent(self):
+        from senaite.trimeta.samplefields.qualitydata.chronology import (
+            validation_errors, SOLVENT_PREFIXES)
+
+        class Sample(object):
+            def getField(self, name):
+                return self
+
+            def get(self, sample):
+                return None
+
+        sample = Sample()
+        start = datetime.date(2026, 1, 1)
+        end = datetime.date(2026, 12, 31)
+        for prefix in SOLVENT_PREFIXES:
+            lot, made, expiry = [prefix + suffix for suffix in
+                                 ("Lot", "ManufactureDate", "ExpiryDate")]
+            self.assertEqual(validation_errors(sample, {}, names=(lot,)), {})
+            self.assertIn(lot, validation_errors(sample, {made: start}, names=(made,)))
+            self.assertIn(expiry, validation_errors(sample, {
+                lot: "QA-LOT", made: end, expiry: start}, names=(expiry,)))
+            self.assertEqual(validation_errors(sample, {
+                lot: "QA-LOT", made: start, expiry: end}, names=(lot, made, expiry)), {})
+            self.assertEqual(validation_errors(sample, {
+                lot: "QA-LOT", expiry: end}, names=(lot, expiry)), {})
+
+
 def test_suite():
-    return unittest.defaultTestLoader.loadTestsFromTestCase(TestExtractionChronology)
+    suite = unittest.TestSuite()
+    for case in (TestExtractionChronology, TestSolventDates):
+        suite.addTest(unittest.defaultTestLoader.loadTestsFromTestCase(case))
+    return suite

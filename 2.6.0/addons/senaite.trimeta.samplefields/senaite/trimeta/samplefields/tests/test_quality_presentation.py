@@ -44,9 +44,9 @@ class TestQualityPresentation(unittest.TestCase):
         self.assertEqual(visible_nonconformities(
             sections, INSTRUMENT_CHECKS, values.__getitem__), ())
 
-    def test_all_44_fields_once_in_schema_order(self):
+    def test_all_52_fields_once_in_schema_order(self):
         result = self.partition()
-        self.assertEqual(len(self.names), 44)
+        self.assertEqual(len(self.names), 52)
         self.assertEqual(len(result["quality_sections"]), 8)
         self.assertEqual(self.flatten(result), self.names)
 
@@ -114,12 +114,12 @@ class TestQualityPresentation(unittest.TestCase):
         self.assertIn('table-layout: fixed', template)
         sections = self.partition()["quality_sections"]
         rows = sum((len(names) + 2) // 3 for _sid, _title, names in sections)
-        self.assertEqual(rows, 18)  # grille generique, hors tableau specialise
+        self.assertEqual(rows, 20)  # grille generique, hors tableau specialise
         instrument_names = next(names for sid, title, names in sections if sid == "instruments")
         checks = instrument_rows(INSTRUMENT_CHECKS, instrument_names)
         self.assertEqual(len(checks), 8)
         self.assertEqual([name for row in checks for name in row[1:]], instrument_names)
-        self.assertEqual(len(self.flatten(self.partition())), 44)
+        self.assertEqual(len(self.flatten(self.partition())), 52)
 
 
     def test_sample_header_labels_are_not_truncated(self):

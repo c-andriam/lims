@@ -82,6 +82,11 @@
         <div id="trimeta-extraction-error" class="alert alert-danger" role="alert"
              tal:condition="python:errors.get('ExtractionEndDate')"
              tal:content="python:errors.get('ExtractionEndDate')"/>
+        <tal:quality_errors repeat="entry python:sorted(errors.items())">
+          <div class="alert alert-danger" role="alert"
+               tal:condition="python:entry[0] != 'ExtractionEndDate'"
+               tal:content="python:entry[1]"/>
+        </tal:quality_errors>
 
         <!-- Display Controls -->
         <div class="sampleheader-controls d-flex justify-content-end">

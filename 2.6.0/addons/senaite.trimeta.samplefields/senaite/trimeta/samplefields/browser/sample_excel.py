@@ -27,7 +27,7 @@ from .sample_book import MAX_BYTES, MAX_ROWS, MAX_COLUMNS, Invalid, check
 from .sample_book import read_book, write_book
 from .sample_decimal import DECIMAL
 from .sampleheader import TrimetaSampleHeaderViewlet
-from ..qualitydata.chronology import sample_error, FIELDS
+from ..qualitydata.chronology import validation_errors, VALIDATED_FIELDS
 from zope.i18nmessageid import MessageFactory
 
 STAFF = {'Manager', 'LabManager', 'LabClerk', 'Analyst', 'Verifier',
@@ -255,10 +255,11 @@ def import_samples(context, request, data, selected=None):
                 changes[name] = parse(layouts[k][name][0], sample, new)
             except (ValueError, TypeError, Invalid, UnicodeError):
                 raise Invalid(where + u' incorrect.')
-        if any(name in changes for name in FIELDS):
-            message = sample_error(sample, changes)
-            check(not message, u'Ligne %d : %s' % (k+3, translate(
-                MessageFactory("senaite.trimeta.samplefields")(message), context=request)) if message else u'')
+        if any(name in changes for name in VALIDATED_FIELDS):
+            invalid = validation_errors(sample, changes, names=changes)
+            for name, message in sorted(invalid.items()):
+                raise Invalid(u'Ligne %d, %s : %s' % (k+3, name, translate(
+                    MessageFactory("senaite.trimeta.samplefields")(message), context=request)))
         if 'SampleCode' in changes:
             code = changes['SampleCode']
             catalog = api.get_tool(SAMPLE_CATALOG)

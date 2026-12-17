@@ -87,6 +87,15 @@ try:
         else:
             require(start is None and end is None, "Rejected second row persisted dates")
             require(filtration is None and not operator, "Unexpected filtration data")
+        for prefix in ("Ethanol", "Acetonitrile", "HPLCWater", "Isopropanol"):
+            lot = sample.getField(prefix + "Lot").get(sample)
+            made = civil(sample.getField(prefix + "ManufactureDate").get(sample))
+            expires = civil(sample.getField(prefix + "ExpiryDate").get(sample))
+            if key == "QAT-0001":
+                require(lot == "QA-" + prefix and str(made) == "2026-01-01"
+                        and str(expires) == "2027-01-01", "Restored solvent lot/dates differ")
+            else:
+                require(not lot and made is None and expires is None, "Unexpected solvent values")
         require(Decimal(str(analysis.getResult()).replace(",", ".")) == Decimal(value),
                 "Wrong restored measurement")
         require(analysis.getWorksheet().getId() == "WS-001"

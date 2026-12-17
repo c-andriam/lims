@@ -513,3 +513,33 @@ msgstr "Date de filtration et dilution"
 
 msgid "Filtration and dilution operator"
 msgstr "Opérateur de filtration et dilution"
+
+msgid "Ethanol manufacture date"
+msgstr "Éthanol - date de fabrication"
+
+msgid "Ethanol expiry date"
+msgstr "Éthanol - date de péremption"
+
+msgid "Acetonitrile manufacture date"
+msgstr "Acétonitrile - date de fabrication"
+
+msgid "Acetonitrile expiry date"
+msgstr "Acétonitrile - date de péremption"
+
+msgid "HPLC water manufacture date"
+msgstr "Eau HPLC - date de fabrication"
+
+msgid "HPLC water expiry date"
+msgstr "Eau HPLC - date de péremption"
+
+msgid "Isopropanol manufacture date"
+msgstr "Isopropanol - date de fabrication"
+
+msgid "Isopropanol expiry date"
+msgstr "Isopropanol - date de péremption"
+
+msgid "Solvent lot required when dates are provided."
+msgstr "Renseignez le lot du solvant lorsque des dates sont renseignées."
+
+msgid "Solvent expiry date cannot precede manufacture date."
+msgstr "La date de péremption du solvant ne peut pas précéder la fabrication."

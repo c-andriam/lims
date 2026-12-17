@@ -30,7 +30,7 @@ EXPECTED_SECTION_SIZES = {
     "desiccator": 3,
     "awmeter": 3,
     "instruments": 16,   # 8 appareils x (date + conformite)
-    "consumables": 7,
+    "consumables": 15,
     "validation": 5,
 }
 

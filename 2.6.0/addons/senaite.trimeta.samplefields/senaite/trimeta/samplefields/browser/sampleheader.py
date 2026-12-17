@@ -3,7 +3,7 @@
 import transaction
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from zope.i18nmessageid import MessageFactory
-from senaite.trimeta.samplefields.qualitydata.chronology import sample_error, FIELDS
+from senaite.trimeta.samplefields.qualitydata.chronology import validation_errors, VALIDATED_FIELDS
 from zope.i18n import translate
 from senaite.trimeta.samplefields.browser.sample_decimal import (
     SAMPLE_DECIMAL_FIELDS, display_decimal, normalize_sample_decimal)
@@ -18,7 +18,7 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
 
     def handle_form_submit(self, request=None):
         # Validate the combined values, not each field against stale data.
-        if request is None or not any(name in request.form for name in FIELDS):
+        if request is None or not any(name in request.form for name in VALIDATED_FIELDS):
             return super(TrimetaSampleHeaderViewlet, self).handle_form_submit(request)
         point = transaction.savepoint(optimistic=True)
         self._deferred_status = []
@@ -27,11 +27,12 @@ class TrimetaSampleHeaderViewlet(SampleHeaderViewlet):
             if errors:
                 point.rollback()
                 return errors
-            message = sample_error(self.context)
-            if message:
+            invalid = validation_errors(self.context, names=request.form.keys())
+            if invalid:
                 point.rollback()
-                return {"ExtractionEndDate": translate(
-                    MessageFactory("senaite.trimeta.samplefields")(message), context=request)}
+                messages = MessageFactory("senaite.trimeta.samplefields")
+                return dict((name, translate(messages(message), context=request))
+                            for name, message in invalid.items())
             messages = self._deferred_status
             self._deferred_status = None
             for text, level in messages:

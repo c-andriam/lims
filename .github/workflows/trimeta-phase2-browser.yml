@@ -408,6 +408,17 @@ jobs:
               changes = {origin + "3": "Recette CI A", origin + "4": "Recette CI B",
                          start + "3": "2026-12-15", end + "3": "2026-12-16",
                          filtration + "3": "2026-12-16", filtration_operator + "3": fixture_contact}
+              solvent_columns = {}
+              for prefix in ("Ethanol", "Acetonitrile", "HPLCWater", "Isopropanol"):
+                  for suffix, value in (("Lot", "QA-" + prefix), ("ManufactureDate", "2026-01-01"), ("ExpiryDate", "2027-01-01")):
+                      field = prefix + suffix
+                      column = next(address[:-1] for address, label in initial_rows[0].items() if label == field)
+                      solvent_columns[field] = column
+                      changes[column + "3"] = value
+              bad_solvent = dict(changes)
+              bad_solvent[solvent_columns["EthanolExpiryDate"] + "3"] = "2025-12-31"
+              import_samples(change_sample_cells(sample_original, bad_solvent), "péremption du solvant")
+              assert sample_rows(export_samples())[1:] == initial_rows[1:], "Invalid solvent dates changed samples"
               invalid_dates = dict(changes)
               invalid_dates[start + "4"] = "2026-12-17"
               invalid_dates[end + "4"] = "2026-12-16"
@@ -429,6 +440,8 @@ jobs:
               expected_rows[1][end + "3"] = changes[end + "3"]
               expected_rows[1][filtration + "3"] = changes[filtration + "3"]
               expected_rows[1][filtration_operator + "3"] = fixture_contact
+              for column in solvent_columns.values():
+                  expected_rows[1][column + "3"] = changes[column + "3"]
               assert after_import[1:] == expected_rows, "Unintended sample header changes"
               import_samples(valid_samples, "Modèle périmé")
               assert sample_rows(export_samples())[1:] == after_import[1:], "Replay changed samples"
