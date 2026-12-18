@@ -567,3 +567,9 @@ msgstr "Détail de l’analyse"
 
 msgid "Next metrological verification"
 msgstr "Prochaine vérification métrologique"
+
+msgid "Client sample code"
+msgstr "Code échantillon client"
+
+msgid "Code assigned by the client, distinct from the lot."
+msgstr "Code attribué par le client, distinct du lot."

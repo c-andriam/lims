@@ -359,6 +359,10 @@
             <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Purchase order (PO)', u'Commande client (PO)')">Purchase order (PO)</td>
             <td style="overflow-wrap:break-word;" tal:content="python:view.coa_client_order(model)"></td>
           </tr>
+          <tr tal:define="client_code model/ClientAssignedSampleCode|nothing" tal:condition="client_code">
+            <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Client sample code', u'Code échantillon client')"></td>
+            <td style="overflow-wrap:break-word;" tal:content="client_code"></td>
+          </tr>
           <tr>
             <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Lot', u'Lot')">Lot</td>
             <td tal:define="value model/ClientSampleID|nothing" tal:content="python:value if value is not None and value != '' else u'—'"></td>

@@ -134,6 +134,18 @@ class ReceptionFieldsExtender(object):
             ),
         ),
 
+        # A9. ClientSampleID already stores the lot, including on old samples.
+        ExtStringField(
+            "ClientAssignedSampleCode",
+            required=False,
+            schemata="Reception",
+            widget=StringWidget(
+                visible=ADD_VISIBLE,
+                label=_(u"Client sample code"),
+                description=_(u"Code assigned by the client, distinct from the lot."),
+            ),
+        ),
+
         # 2. Code article (remplace l'ancien "Sample Reference", juge
         # redondant avec un autre champ)
         ItemCodeField(

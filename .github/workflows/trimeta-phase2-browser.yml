@@ -969,6 +969,12 @@ jobs:
               # Values come from separate, already approval-bound sample fields.
               # Check labels in both languages and distinct weights.
               number = "2" if sample == "QAT-0002" else "1"
+              client_label = "Code échantillon client" if name.endswith("-fr") else "Client sample code"
+              if number == "1":
+                  assert client_label + " CLI-0007" in complete, name
+              else:
+                  assert "CLI-0007" not in complete and client_label not in complete, name
+              assert "LOT-FICTIF-" + number in complete, name
               order = "Commande client (PO)" if name.endswith("-fr") else "Purchase order (PO)"
               expected_po = "QA-PO-001" if number == "1" else "—"
               assert order + " " + expected_po in complete, (name, order, expected_po)

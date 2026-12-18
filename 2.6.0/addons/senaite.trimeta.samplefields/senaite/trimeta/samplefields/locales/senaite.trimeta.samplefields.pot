@@ -75,3 +75,9 @@ msgstr ""
 
 msgid "Next metrological verification"
 msgstr ""
+
+msgid "Client sample code"
+msgstr ""
+
+msgid "Code assigned by the client, distinct from the lot."
+msgstr ""

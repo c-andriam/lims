@@ -17,10 +17,11 @@ from senaite.trimeta.samplefields.schema_modifier import DateReceivedSchemaModif
 from senaite.trimeta.samplefields.tests.base import TrimetaTestCase
 from senaite.trimeta.samplefields.tests.utils import SampleFactory
 
-# Les 15 champs de la section Reception, avec leur caractere obligatoire
+# Reception : 15 champs obligatoires et le code client facultatif
 # tel que specifie dans le document AMELIORATIONS SENAITE LIMS.
 RECEPTION_FIELDS = (
     ("SampleCode", True),
+    ("ClientAssignedSampleCode", False),
     ("CodeArticle", True),
     ("Designation", True),
     ("ReceptionWeight", True),

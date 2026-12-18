@@ -104,6 +104,7 @@ class TestReceptionLabels(unittest.TestCase):
         catalog = gettext.GNUTranslations(io.BytesIO(i18n.build_mo(messages)))
         for msgid, expected in (
                 (u"Technical Sample Weight (g)", u"Poids de l'Échantillontech (g)"),
+                (u"Client sample code", u"Code échantillon client"),
                 (u"Sample received by", u"Personne ayant réceptionné")):
             self.assertEqual(messages[msgid], expected)
             self.assertEqual(to_text(catalog.gettext(msgid)), expected)

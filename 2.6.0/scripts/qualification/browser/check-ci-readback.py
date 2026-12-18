@@ -1074,6 +1074,25 @@ try:
     # A change in an independently stored reference must also invalidate
     # the metadata binding while preserving the scientific graph.
     from senaite.trimeta.samplefields.coa.metadata import metadata_digest
+    client_code = sample.getField("ClientAssignedSampleCode")
+    require(client_code.get(sample) == "CLI-0007" and sample.getClientSampleID() == "LOT-FICTIF-1",
+            "Client sample code confused with lot")
+    for replacement in ("CLI-OTHER", ""):
+        point = transaction.savepoint(optimistic=True)
+        try:
+            client_code.set(sample, replacement)
+            require(metadata_digest(sample) != approved["coa_metadata_digest"],
+                    "Client code change not detected")
+            require(protected_scientific_snapshot(sample)[2] == approved["snapshot"][2],
+                    "Client code changed scientific graph")
+            denied_report(lambda: require_current_attachment(reports[0]))
+            denied_report(lambda: adapter.store(forged, "untrusted", [api.get_uid(sample)],
+                                                 metadata={"template": TEMPLATES[0]}))
+        finally:
+            point.rollback()
+        require(metadata_digest(sample) == approved["coa_metadata_digest"],
+                "Client code rollback failed")
+    print("PASS separate client code, lot, approval and rollback")
     point = transaction.savepoint(optimistic=True)
     try:
         order_field.set(sample, "QA-PO-002")

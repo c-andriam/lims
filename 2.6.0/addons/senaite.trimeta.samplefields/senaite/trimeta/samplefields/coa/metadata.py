@@ -101,6 +101,13 @@ def metadata_digest(sample):
         if field is None:
             raise Unauthorized("Missing COA metadata field")
         fields[name] = scalar(field.get(sample))
+    # Keep the previous digest for historical samples with no client code.
+    code_field = sample.getField("ClientAssignedSampleCode")
+    if code_field is None:
+        raise Unauthorized("Missing client sample code field")
+    code = code_field.get(sample)
+    if code:
+        fields["ClientAssignedSampleCode"] = code
     field = sample.getField("FinalValidator")
     if field is None:
         raise Unauthorized("Missing COA reference field")

@@ -116,6 +116,7 @@ try:
         }
         if n == 1:
             reception["ClientOrderNumber"] = "QA-PO-001"
+            reception["ClientAssignedSampleCode"] = "CLI-0007"
         for name, value in reception.items():
             field = sample.getField(name)
             if field is None:
