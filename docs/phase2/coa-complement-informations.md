@@ -116,3 +116,13 @@ comparées aux URL natives conservées dans des fichiers temporaires
 non publiés. La mise en production exige le buildout avec la nouvelle
 dépendance et la vérification du domaine HTTPS réel. Aucun changement
 sur les PDF historiques ni les autorisations. Qualification en attente.
+
+## Correction de qualification 77
+
+La génération des six PDF et le contrôle SHA-256 de qrcode ont réussi.
+Le premier Code 128 a été décodé mais la lecture de son fichier de référence
+URL a échoué : umask 077 dans le conteneur, UID différent du runner.
+Le fichier synthétique .url reçoit maintenant le même mode 0644 que le PDF.
+Il reste exclu de la liste explicite des artefacts. Aucune permission de
+l’application ou des données réelles n’est modifiée. Le décodage QR réel
+reste à qualifier ; la recette 77 n’est pas déclarée réussie.

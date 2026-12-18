@@ -953,6 +953,9 @@ try:
         # Independent expected value for the image decoder; not uploaded.
         with open(dest + ".url", "wb") as stream:
             stream.write(source_sample.absolute_url().encode("utf-8"))
+        # The isolated container uses umask 077 and a different UID from CI.
+        # As for the synthetic PDF, permit the host decoder to read the fixture.
+        os.chmod(dest + ".url", 0o644)
 
     before = report_ids(other)
     login("Client")
