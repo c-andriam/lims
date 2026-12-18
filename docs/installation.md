@@ -11,12 +11,32 @@ Python 3 et curl avec le gestionnaire de paquets de la machine. Python 2.7,
 Plone et les dépendances SENAITE sont fournis par l'image 2.6.0 ; ne pas
 installer ces anciennes dépendances sur l'hôte.
 
+Depuis la racine du dépôt ou depuis `2.6.0/`, sur la machine cible, lancer
+
 ```sh
-cd 2.6.0
-cp .env.example .env    # seulement si .env n'existe pas encore
-# Adapter SENAITE_PORT et SENAITE_HOST dans .env
-make first-setup
+make
 ```
+
+**Prévoir une fenêtre de maintenance au premier lancement**, y compris sur le
+serveur historique. La commande déploie les fichiers présents sur disque.
+Elle valide Compose, les images, les traductions et les tests purs avant
+l’arrêt. Elle installe le site neuf ou sauvegarde la base existante avant
+de mettre à jour le profil. Sur le serveur historique, Docker Compose v2
+est requis. Voir la procédure ci-dessous avant la première migration.
+
+Le fichier privé `2.6.0/.private/last-healthy.json` mémorise le dernier
+déploiement vérifié. À code, image, conteneur, port et volume identiques,
+le serveur actif reste en marche. Un serveur arrêté est démarré. Après
+un échec HTTP ou HTTPS, un seul redémarrage du service concerné est tenté.
+Le délai initial à chaud est de 30 secondes (`PROBE_TIMEOUT`), le délai
+complet de 600 secondes (`READY_TIMEOUT`) par contrôle. Le succès exige
+une réponse du backend et la page de connexion HTTPS avec certificat vérifié.
+En cas d’échec persistant, la commande retourne une erreur. Aucune
+restauration automatique ne remplace les données.
+
+Sur une machine locale sans l’adresse du laboratoire, sans configuration
+explicite, `make` choisit 127.0.0.1 pour HTTPS. Adapter si besoin
+`2.6.0/.env` selon le modèle `.env.example`.
 
 `first-setup` réutilise l'image locale si elle existe, sauvegarde la base
 existante avec le serveur arrêté, répare les permissions du code, exécute
@@ -171,8 +191,7 @@ existant. La commande attend une réponse HTTP 200 de la page de connexion
 via HTTPS (certificat vérifié) et retourne une erreur si le délai
 `READY_TIMEOUT` (600 secondes par défaut) est dépassé. Elle ne lance
 ni restauration, ni migration du profil, ni suppression de volume.
-Un site neuf nécessite toujours `make first-setup` dans `2.6.0/`
-avant le démarrage normal.
+Pour un site neuf, lancer directement `make`.
 
 Adresse : https://192.168.4.233:8443/senaite/ .
 Changer `LIMS_HTTPS_HOST` et `LIMS_HTTPS_PORT` dans `2.6.0/.env`
@@ -202,12 +221,10 @@ une configuration administrative initiale.
 Le conteneur Docker `senaite` du projet Compose `senaite`
 (`/root/senaite/docker-compose.yml`) monte le volume
 `senaite_senaite_data` sur `/data`. Il publie déjà le port 8080.
-`make start` reconnaît ce projet, vérifie le volume, puis conserve le
-conteneur s'il tourne ou le redémarre s'il est arrêté. Seul le proxy
+`make start` refuse le serveur non migré. Utiliser `make` pour le migrer. Seul le proxy
 HTTPS est géré dans un projet Compose indépendant
 (`lims-existing-https`), avec le réseau hôte et une écoute limitée à
-l'adresse HTTPS configurée. Le code de l'extension du nouveau dépôt
-n'est pas déployé automatiquement sur ce serveur historique.
+l'adresse HTTPS configurée.
 
 Après ajout de l'utilisateur administrateur au groupe docker, ouvrir
 une nouvelle session (ou `newgrp docker`) et vérifier `docker info`.
@@ -224,7 +241,7 @@ seul ne peut donc pas afficher les améliorations. Après accord du laboratoire
 pour une interruption de service, lancer depuis la racine :
 
 ```sh
-make deploy CONFIRM=yes
+make
 ```
 
 Cette opération exécute les tests purs, compile les traductions, arrête
@@ -232,10 +249,10 @@ l'ancien conteneur, sauvegarde et vérifie **le volume actif** sans restaurer
 d'ancienne base, puis conserve le conteneur d'origine sous
 `senaite-legacy` avec redémarrage automatique désactivé. Le nouveau projet
 `lims-trimeta` utilise le même volume externe `senaite_senaite_data`
-et les montages de l'extension du dépôt. Il applique le profil 1012
+et les montages de l'extension du dépôt. Il applique le profil Trimeta
 sur le site existant, contrôle les catalogues et démarre HTTPS.
 Aucune création de site neuf n'est autorisée dans cette migration.
-Après succès, utiliser `make start` au quotidien. La migration n'est
+Après succès, continuer avec `make` au quotidien. La migration n'est
 pas relancée à chaque démarrage.
 
 En cas d'échec après le renommage, conserver les sauvegardes et inspecter

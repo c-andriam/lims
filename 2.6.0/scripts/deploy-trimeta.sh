@@ -33,9 +33,17 @@ if [ "$was_running" = true ]; then docker stop --time 60 "$legacy"; fi
 # La sauvegarde existante verifie le contenu et calcule le SHA-256.
 # Elle ne relance pas un conteneur qui etait deja arrete.
 if ! ENGINE=docker SERVICE="$legacy" sh scripts/backup.sh; then
-    if [ "$was_running" = true ]; then docker start "$legacy"; fi
+    if [ "$was_running" = true ]; then
+        names=$(docker ps -a --format '{{.Names}}')
+        writers=$(docker ps --filter "volume=$volume" --format '{{.Names}}')
+        if [ -z "$writers" ] && ! printf '%s\n' "$names" | grep -Fxq trimeta-storage-senaite; then
+            docker start "$legacy"
+        fi
+    fi
     exit 1
 fi
+writers=$(docker ps --filter "volume=$volume" --format '{{.Names}}')
+[ -z "$writers" ] || { echo "Volume encore utilise." >&2; exit 1; }
 docker update --restart=no "$legacy"
 docker rename "$legacy" "$saved"
 # Apres ce point, ne jamais relancer automatiquement l'ancien code

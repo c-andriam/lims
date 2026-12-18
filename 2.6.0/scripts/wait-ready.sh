@@ -5,7 +5,7 @@ URL="${SITE_URL:-http://localhost:${PORT:-8080}/senaite}"
 TIMEOUT="${READY_TIMEOUT:-600}"
 START=$(date +%s)
 while :; do
-    CODE=$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' "$URL" || true)
+    CODE=$(curl --noproxy '*' --max-time 5 -s -o /dev/null -w '%{http_code}' "$URL" || true)
     case "$CODE" in
         200|301|302|401) echo "SENAITE repond sur $URL (HTTP $CODE)"; exit 0 ;;
     esac

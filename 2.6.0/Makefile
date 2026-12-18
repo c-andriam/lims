@@ -1,8 +1,9 @@
-.DEFAULT_GOAL := help
+.DEFAULT_GOAL := auto
 
 # Detection automatique de l'outil compose disponible
 COMPOSE := $(shell \
-	if command -v podman-compose >/dev/null 2>&1; then echo "podman-compose"; \
+	if docker compose version >/dev/null 2>&1 && docker container inspect senaite >/dev/null 2>&1; then echo "docker compose"; \
+	elif command -v podman-compose >/dev/null 2>&1; then echo "podman-compose"; \
 	elif docker compose version >/dev/null 2>&1; then echo "docker compose"; \
 	elif command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; \
 	fi)
@@ -63,7 +64,10 @@ ARGS ?=
         first-setup redeploy-instance test test-list test-pure check-engine fix-perms doctor require-running test-env impress-info dashboard-info sync \
         audit-listes i18n wait-ready test-setup stop test-backup
 
-.PHONY: prepare-bootstrap
+.PHONY: prepare-bootstrap test-auto-deploy
+
+test-auto-deploy: ## Teste make avec un moteur simule
+	@python3 scripts/test-auto-deploy.py
 
 prepare-bootstrap: ## Prepare le secret local
 	@python3 scripts/prepare-bootstrap.py
@@ -96,13 +100,18 @@ pull: ## Telecharge l'image senaite v2.6.0
 	$(COMPOSE) pull
 
 # Le verrou couvre aussi les sous-make et sauvegardes des migrations.
-STORAGE_OPERATIONS := start deploy up stop down restart redeploy-addon redeploy-instance first-setup test-setup clean fclean
+STORAGE_OPERATIONS := auto start deploy up stop down restart redeploy-addon redeploy-instance first-setup test-setup clean fclean
 .PHONY: $(STORAGE_OPERATIONS) $(addprefix _locked-,$(STORAGE_OPERATIONS)) require-storage-lock
 $(addprefix _locked-,$(STORAGE_OPERATIONS)): | require-storage-lock
 require-storage-lock:
 	@sh scripts/with-storage-lock.sh --assert-held
 $(STORAGE_OPERATIONS):
 	+@sh scripts/with-storage-lock.sh $(MAKE) _locked-$@
+
+_locked-auto: check-compose ## Deploie Trimeta et controle HTTPS, sans arret si deja a jour
+	@ENGINE="$(ENGINE)" COMPOSE="$(COMPOSE)" SENAITE_PORT="$(PORT)" \
+	  TRIMETA_EXPLICIT_HOST="$(if $(or $(ENV_HTTPS_HOST),$(filter command line environment,$(origin HTTPS_HOST))),yes,no)" \
+	  python3 scripts/auto-deploy.py
 
 _locked-start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
 	@test "$(PORT)" != "$(HTTPS_PORT)" || { echo "ERREUR: ports HTTP et HTTPS identiques; modifier PORT."; exit 1; }
