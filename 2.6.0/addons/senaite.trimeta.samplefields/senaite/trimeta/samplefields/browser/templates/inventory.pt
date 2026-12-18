@@ -143,7 +143,23 @@
     <a class="btn btn-sm btn-outline-primary" tal:attributes="href python:view.url+'?tab=equipment'">+ Matériel</a>
   </div>
   </div>
-  <tal:list condition="python:tab=='list'">
+  <tal:availability condition="view/summary_only">
+    <p class="text-muted">Consultation seule · <span tal:content="view/total"></span> article(s)</p>
+    <table class="table table-sm stock-list stock-availability">
+      <thead><tr><th>Code</th><th>Désignation</th><th>Famille</th><th>Type</th>
+        <th>En stock</th><th>Alertes</th></tr></thead>
+      <tbody><tr tal:repeat="r view/rows">
+        <td data-label="Code" tal:content="r/code"></td>
+        <td data-label="Désignation" tal:content="r/name"></td>
+        <td data-label="Famille" tal:content="r/family"></td>
+        <td data-label="Type" tal:content="r/category"></td>
+        <td data-label="En stock"><span tal:content="r/balance"></span> <span tal:content="r/unit"></span></td>
+        <td data-label="Alertes" tal:content="r/warning"></td>
+      </tr></tbody>
+    </table>
+    <p tal:condition="not:view/rows">Aucun article pour cette sélection.</p>
+  </tal:availability>
+  <tal:list condition="python:tab=='list' and not view.summary_only">
     <div class="mb-2 stock-summary" role="region" aria-label="Synthèse de la sélection">
       <section>
         <h2><strong tal:content="view/total"></strong> Articles trouvés</h2>

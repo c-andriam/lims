@@ -6,6 +6,35 @@ import unittest
 from senaite.trimeta.samplefields import inventory as inv
 
 
+class TestStockConsultation(unittest.TestCase):
+    def test_internal_summary_requires_explicit_opt_in(self):
+        for role in ('LabClerk', 'Verifier', 'Publisher'):
+            roles = ['Authenticated', role]
+            self.assertIsNone(inv.stock_role(roles, 'u'))
+            self.assertEqual(inv.stock_role(roles, 'u', True), 'summary')
+            self.assertIsNone(inv.stock_role(roles, '', True))
+            self.assertIsNone(inv.stock_role([role], 'u', True))
+        self.assertIsNone(inv.stock_role(['Authenticated'], 'u', True))
+
+    def test_external_and_mixed_roles_denied(self):
+        for external in ('Anonymous', 'Client', 'ClientGuest', 'RegulatoryInspector'):
+            for role in ('Verifier', 'LabClerk', 'Publisher', 'Analyst', 'StockManager', 'LabManager'):
+                self.assertIsNone(inv.stock_role(['Authenticated', role, external], 'u', True))
+
+    def test_existing_stock_roles_keep_their_rights(self):
+        self.assertEqual(inv.stock_role(['Authenticated', 'Verifier', 'Analyst'], 'u'), 'operate')
+        self.assertEqual(inv.stock_role(['Authenticated', 'Publisher', 'StockManager'], 'u'), 'manage')
+
+    def test_projection_and_search_exclude_private_fields(self):
+        row = dict(code='QA', name='Stock', category='Liquid', kind='supply', unit='L',
+                   minimum=Decimal('1'), balance=Decimal('2'), expiry='', condition='Bon',
+                   supplier='PRIVATE', note='PRIVATE', lot='PRIVATE', place='PRIVATE')
+        visible = inv.availability(row, '2026-12-18')
+        self.assertEqual(set(visible), {'code','name','category','family','unit','balance','warning'})
+        self.assertNotIn('PRIVATE', str(visible))
+        self.assertTrue(set(inv.SUMMARY_SEARCH).issubset(visible))
+
+
 class TestInventory(unittest.TestCase):
     def setUp(self):
         self.lists = dict(inv.DEFAULTS)
@@ -271,4 +300,5 @@ class TestInventory(unittest.TestCase):
 
 
 def test_suite():
-    return unittest.defaultTestLoader.loadTestsFromTestCase(TestInventory)
+    return unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(case)
+                              for case in (TestInventory, TestStockConsultation))

@@ -882,10 +882,23 @@ jobs:
               for index, role in ((1, "verifier"), (3, "publisher"), (4, "client")):
                   session, tab = login_role(index, role)
                   try:
-                      denied(tab, stock_url + "?tab=list")
-                      denied(tab, stock_url + "?tab=move&code=QA-ETH-001")
-                      denied(tab, stock_url + "?tab=journal")
-                      print("PASS inventory denied:", role, flush=True)
+                      if role == "client":
+                          denied(tab, stock_url + "?tab=list")
+                      else:
+                          assert tab.goto(stock_url + "?tab=list&search=QA-ETH-001").status == 200
+                          summary = tab.locator("#trimeta-stock")
+                          expect(summary.locator(".stock-availability")).to_contain_text("QA-ETH-001")
+                          expect(summary.locator('form[method="post"], .stock-panel, .stock-actions, datalist')).to_have_count(0)
+                          for action in ("use", "import", "export"):
+                              response = session.request.post(stock_url, form={"operation": action, "code": "QA-ETH-001"},
+                                                              max_redirects=0)
+                              assert response.status in (401, 403) or (response.status == 302 and
+                                  any(part in response.headers.get("location", "") for part in
+                                      ("insufficient-privileges", "login_form"))), (role, action, response.status)
+                      for forbidden in ("move&code=QA-ETH-001", "edit&code=QA-ETH-001", "journal",
+                                        "places", "supply", "equipment"):
+                          denied(tab, stock_url + "?tab=" + forbidden)
+                      print("PASS inventory role restrictions:", role, flush=True)
                   finally:
                       session.close()
               assert latest_revision() == role_revision + 1

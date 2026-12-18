@@ -24,24 +24,14 @@ from ..compat import to_text
 from .sample_book import MAX_BYTES, Invalid, read_book, write_book
 
 STORE = 'senaite.trimeta.inventory.v1'
-MANAGERS = {'Manager', 'LabManager', 'StockManager'}
-OPERATORS = {'Analyst'}
 OPERATIONS = ('use', 'issue', 'return')
 COLUMNS = ['Code', 'Article', 'Lot', 'Emplacement', 'Unité', 'Disponible',
            'Mouvement', 'Quantité', 'Observation']
 
 
-def access(site):
+def access(site, allow_summary=False):
     user = getSecurityManager().getUser()
-    roles = set(user.getRolesInContext(site))
-    if (not user.getId() or 'Authenticated' not in roles or
-            roles.intersection({'Client', 'ClientGuest', 'Anonymous', 'RegulatoryInspector'})):
-        return None
-    if MANAGERS.intersection(roles):
-        return 'manage'
-    if OPERATORS.intersection(roles):
-        return 'operate'
-    return None
+    return inv.stock_role(user.getRolesInContext(site), user.getId(), allow_summary)
 
 
 def fresh():
@@ -202,11 +192,16 @@ class Inventory(BrowserView):
     template = ViewPageTemplateFile(str('templates/inventory.pt'))
 
     def __call__(self):
-        role = access(self.context)
+        role = access(self.context, allow_summary=True)
         if not role:
             raise Unauthorized('Inventory access denied')
         request = self.request
         self.manager = role == 'manage'
+        self.summary_only = role == 'summary'
+        if self.summary_only and (request.get('REQUEST_METHOD') != 'GET' or
+                                  request.form.get('tab', 'list') != 'list' or
+                                  'operation' in request.form):
+            raise Unauthorized('Availability only')
         self.url = to_text(self.context.absolute_url()) + '/@@trimeta-inventory'
         request.response.setHeader('Cache-Control', 'private, no-store')
         self.store = IAnnotations(self.context).get(STORE)
@@ -311,13 +306,14 @@ class Inventory(BrowserView):
         kind = data.get('family', '')
         inv.require(not kind or kind in inv.KINDS)
         search = inv.key(data.get('search', ''))
+        fields = inv.SUMMARY_SEARCH if self.summary_only else (
+            ('code', 'name', 'lot', 'place', 'category', 'supplier')
+            + tuple(field for field, _ in inv.EQUIPMENT_FIELDS))
         matches = []
         for item in self.store['items'].values():
             if kind and item['kind'] != kind:
                 continue
-            if search and not any(search in inv.key(item.get(k, '')) for k in
-                                  ('code', 'name', 'lot', 'place', 'category', 'supplier')
-                                  + tuple(field for field, _ in inv.EQUIPMENT_FIELDS)):
+            if search and not any(search in inv.key(item.get(k, '')) for k in fields):
                 continue
             matches.append(item)
         return matches
@@ -363,6 +359,8 @@ class Inventory(BrowserView):
         self.version = store['revision']
         self.tabs = [('list', 'Inventaire'), ('places', 'Emplacements'),
                      ('journal', 'Journal des opérations')]
+        if self.summary_only:
+            self.tabs = [('list', 'Disponibilités')]
         if self.manager:
             self.tabs += [('supply', '+ Consommable'), ('equipment', '+ Matériel')]
         self.tab = form.get('tab', 'list')
@@ -380,11 +378,13 @@ class Inventory(BrowserView):
             if target:
                 inv.require(self.manager and target in store['places'])
                 self.selected_place = store['places'][target]
-        self.proof = createToken(extra=self.signature([self.tab, target]))
+        self.proof = None if self.summary_only else createToken(extra=self.signature([self.tab, target]))
         self.kind = self.item.get('kind', self.tab)
         self.title = inv.KINDS.get(self.kind, '')
         self.suggestions = dict(inv.DEFAULTS)
         self.suggestions.update(store['lists'])
+        if self.summary_only:
+            self.suggestions = {}
         self.test_states = inv.TEST_STATES
         self.form_title = {'move': 'Enregistrer un mouvement',
                            'edit': 'Modifier la fiche',
@@ -432,6 +432,12 @@ class Inventory(BrowserView):
         if self.tab == 'list':
             items = self.selection()
             self.total = len(items)
+            if self.summary_only:
+                self.rows = [inv.availability(r, self.now[:10]) for r in items[start:start+50]]
+                self.pages = max(1, (self.total + 49) // 50)
+                self.instrument_uid = ''
+                self.exact = False
+                return self.template()
             self.low = sum(0 < r['balance'] <= r['minimum'] for r in items)
             self.empty_count = sum(not r['balance'] for r in items)
             self.critical = sum(r['level'] == 'required' for r in items)

@@ -102,7 +102,7 @@ class DashboardScriptViewlet(ViewletBase):
         from bika.lims import api
         return json.dumps({
             "inventory": self.get_portal_url() + "/@@trimeta-inventory"
-                         if access(api.get_portal()) else "",
+                         if access(api.get_portal(), allow_summary=True) else "",
             "url": self.get_dashboard_url(),
             "label": t(_(u"Dashboard"), context=self.request),
             "help": self.get_help_map(),
@@ -161,9 +161,13 @@ class DashboardFiltersViewlet(ViewletBase):
         from bika.lims import api
         from ..browser.inventory import access
         site = api.get_portal()
-        if not access(site):
+        stock_role = access(site, allow_summary=True)
+        if not stock_role:
             return u""
         root = site.absolute_url()
+        if stock_role == "summary":
+            return (u'<a class="btn btn-sm btn-outline-primary mb-2" href={}>'
+                    u'Disponibilités du stock</a>').format(quoteattr(root + "/@@trimeta-inventory"))
         label = u""
         if getattr(site, "_trimeta_qa_seed", False):
             label = u'<span class="badge badge-info mr-2">Recette · données fictives</span>'

@@ -9,6 +9,31 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from senaite.trimeta.samplefields.compat import string_types
 
+def stock_role(roles, actor, allow_summary=False):
+    """N3. Only the inventory listing opts in to availability-only access."""
+    roles = set(roles)
+    if (not actor or 'Authenticated' not in roles or
+            roles.intersection({'Client', 'ClientGuest', 'Anonymous', 'RegulatoryInspector'})):
+        return None
+    if roles.intersection({'Manager', 'LabManager', 'StockManager'}):
+        return 'manage'
+    if 'Analyst' in roles:
+        return 'operate'
+    if allow_summary and roles.intersection({'LabClerk', 'Verifier', 'Publisher'}):
+        return 'summary'
+    return None
+
+
+SUMMARY_SEARCH = ('code', 'name', 'category')
+
+
+def availability(row, today):
+    """Return only the fields the internal consultation screen publishes."""
+    return dict(code=row['code'], name=row['name'], category=row['category'],
+                family=KINDS[row['kind']], balance=fmt(row['balance']),
+                unit=row['unit'], warning=', '.join(alert(row, today)))
+
+
 KINDS = {'supply': 'Consommable', 'equipment': 'Matériel'}
 ACTIONS = {'create': 'Création', 'update': 'Fiche / déplacement',
            'receive': 'Entrée', 'use': 'Consommation', 'count': 'Inventaire physique',

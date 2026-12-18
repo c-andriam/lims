@@ -157,3 +157,20 @@ archivés reste soumis aux mêmes permissions.
 Les contrôles de cohérence J32–J36 et la vérification sans écriture du
 catalogue sont décrits dans docs/phase2/ratios-analytiques.md. Les preuves
 de recette synthétique et les prérequis du site réel restent distincts.
+
+## Relecture finale des exigences Word et Excel sur SENAITE 2.6
+
+Voir [la grille de réception](docs/phase2/reception-26.md). Elle recense les
+14 demandes du Word et 138 lignes de Feuil1, titres de sections compris.
+Le code client A9/J9 est facultatif, indépendant du code interne et du lot.
+La valeur, lorsqu’elle existe, participe à l’empreinte du certificat. Un
+ancien échantillon sans code conserve la même empreinte. Sélectionner ce
+champ dans la configuration de l’en-tête pour le retrouver dans les outils
+qui utilisent cette sélection, notamment le classeur des fiches.
+
+Pour N3, le personnel de secrétariat (LabClerk), de vérification (Verifier)
+et de publication (Publisher) accède à une liste de disponibilités en lecture
+seule. La consultation seule ne permet pas de rechercher un fournisseur
+ou un lot, ni de consulter le journal ou de modifier les stocks. Aucun
+changement des capacités des analystes et gestionnaires. Les comptes
+externes et les profils internes cumulant un rôle externe restent exclus.
