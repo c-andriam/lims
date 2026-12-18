@@ -213,14 +213,11 @@
       <div class="w-100">
 
         <!-- Barcode -->
-        <div class="text-center float-right barcode-container">
-          <div class="barcode"
-               data-code="code128"
-               data-showHRI="true"
-               data-barHeight="15"
-               data-addQuietZone="true"
-               tal:attributes="data-id model/getId">
-          </div>
+        <div class="text-center float-right"
+             tal:define="barcode python:view.coa_sample_barcode(model)"
+             tal:condition="barcode" style="margin-left:8px;">
+          <img tal:attributes="src barcode; alt model/getId" style="display:block;height:10mm;"/>
+          <div style="font-size:9px;" tal:content="model/getId"></div>
         </div>
 
         <h1><!-- Heroicons 24/outline/document-text.svg, v2.2.0 -->

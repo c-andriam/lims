@@ -85,3 +85,18 @@ véritable alerte rouge reste inchangée. Les QR codes et codes-barres ne
 sont pas visibles dans le PDF de recette 74. Leurs sources HTML sont des
 conteneurs destinés au JavaScript ; la génération graphique compatible
 avec le moteur PDF et sa lecture doivent être qualifiées séparément.
+
+## Code-barres PDF — lot indépendant
+
+Recette 75 réussie : six PDF, coordonnées fictives du laboratoire et
+pagination. Le conteneur JavaScript Code 128 est remplacé, dans le seul
+gabarit Trimeta, par une image SVG autonome générée côté serveur.
+L'identifiant natif de l'échantillon est encodé en Code 128-B, avec
+checksum modulo 103, zones blanches de dix modules et module de 0,25 mm.
+La taille est bornée à 24 caractères ASCII imprimables afin de conserver
+la lisibilité dans l'espace du rapport. Les identifiants hors périmètre
+restent lisibles dans la synthèse sans code-barres trompeur. Les six PDF
+seront rasterisés à 300 dpi et décodés indépendamment avec ZBar, en
+comparant l'identifiant décodé à celui du document. Aucun ajout de
+bibliothèque dans l'instance Python 2.7. Le QR code reste indépendant.
+Qualification réelle à exécuter avant toute mise en production.

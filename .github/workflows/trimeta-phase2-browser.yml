@@ -915,6 +915,7 @@ jobs:
       - name: Inspect generated bilingual PDF content
         run: |
           command -v pdftotext >/dev/null || sudo apt-get install -y poppler-utils
+          command -v zbarimg >/dev/null || sudo apt-get install -y zbar-tools
           python3 - <<'PY'
           import os
           import pathlib
@@ -933,6 +934,22 @@ jobs:
                            "Analysis Report"),
           }
           assert {p.stem for p in root.glob("*.pdf")} == set(expected) | {"demo-fr", "demo-en"}
+
+          def check_barcode(path, sample):
+              # Independently decode the printed first page, not the source HTML.
+              prefix = root / "scan"
+              subprocess.check_call(["pdftoppm", "-f", "1", "-l", "1", "-singlefile",
+                                     "-r", "300", "-png", str(path), str(prefix)])
+              png = prefix.with_suffix(".png")
+              try:
+                  decoded = subprocess.check_output(["zbarimg", "--quiet", "--raw",
+                      "--set", "disable", "--set", "code128.enable", str(png)]).decode("utf-8").splitlines()
+                  assert decoded == [sample], (path.name, decoded, sample)
+              finally:
+                  png.unlink()
+              print("PASS decoded Code128", path.name, sample)
+
+
           for name, (sample, code, result, separator, marker, title) in expected.items():
               path = root / (name + ".pdf")
               raw = subprocess.check_output(["pdftotext", "-layout", str(path), "-"]).decode("utf-8")
@@ -979,6 +996,7 @@ jobs:
                       assert re.search(r"\b" + marker + r"\b", page), (name, index)
                   else:
                       assert not re.search(r"\b(PROVISIONAL|PROVISOIRE)\b", page), (name, index)
+              check_barcode(path, sample)
               print("PASS PDF", name, len(pages), "pages")
           # Separate visual specimen, never a final scientific certificate.
           for lang in ("fr", "en"):
@@ -1017,6 +1035,9 @@ jobs:
               separator = "sur" if lang == "fr" else "of"
               for index, page in enumerate(pages, 1):
                   assert marker in page and "Page %d %s %d" % (index, separator, len(pages)) in page, (name, index)
+              sample_ids = set(re.findall(r"\bQAT-\d+\b", complete))
+              assert len(sample_ids) == 1, (name, sample_ids)
+              check_barcode(root / (name + ".pdf"), sample_ids.pop())
               print("PASS visual specimen PDF", name, len(pages), "pages")
           PY
 

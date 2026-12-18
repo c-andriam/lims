@@ -128,6 +128,10 @@ class CoaValidationMixin(object):
             logger.exception("COA date formatting failed")
             return super(CoaValidationMixin, self).to_localized_time(date, **options)
 
+    def coa_sample_barcode(self, model):
+        from senaite.trimeta.samplefields.coa.barcode import barcode_uri
+        return barcode_uri(model.getId())
+
     def coa_measure(self, value):
         if value is None or value == '':
             return u'—'
