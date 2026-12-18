@@ -55,7 +55,7 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
             exit 0
         fi
         if [ "$(docker inspect senaite-phase2-recette --format '{{.State.Running}}')" != true ]; then
-            docker logs senaite-phase2-recette 2>&1 | grep -E '^(  File |[a-zA-Z_.]+(Error|Exception|Conflict):|Profil actif:|Traceback)' | tail -35 >&2
+            docker logs senaite-phase2-recette 2>&1 | grep -E '^(  File |[a-zA-Z_.]+(Error|Exception|Conflict):|Profil actif:|Traceback|    File |    Line |    in file |    in: |    at: )' | tail -35 >&2
             exit 1
         fi
         sleep 5

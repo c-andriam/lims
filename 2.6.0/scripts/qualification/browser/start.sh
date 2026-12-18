@@ -23,11 +23,6 @@ for f in "$r/control" "$r/instance/bin/"* "$r/instance/etc/zope.conf" "$r/instan
     sed -i "s|/home/senaite/senaitelims/parts/instance|$r/instance|g" "$f"
 done
 sed -i 's|/home/senaite/senaitelims/var/.python-eggs|/tmp/python-eggs|' "$r/instance/etc/zope.conf"
-# Mirror the explicit Buildout zcml entries on the isolated Python path.
-mkdir -p "$r/instance/etc/package-includes"
-for package in senaite.databox senaite.storage; do
-    printf '<include package="%s" />\n' "$package" > "$r/instance/etc/package-includes/999-$package-configure.zcml"
-done
 chown -R senaite:senaite "$r"
 chown senaite:senaite /data /data/filestorage /data/blobstorage /data/cache /data/instance /data/log
 (cd "$r/addon" && gosu senaite python setup.py egg_info >/dev/null)
