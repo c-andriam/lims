@@ -61,3 +61,45 @@ affaiblir les tests existants. Aucun changement main ou production, aucune
 activation SMTP réelle, aucun déploiement. En cas de formule métier
 inconnue ou de recette inaccessible, consigner le blocage plutôt que
 présenter une hypothèse comme validée.
+
+## Relecture du classeur du 18 décembre et compléments depuis 39bbc600
+
+Feuil1 relue sur les six interfaces. Cette mise à jour complète la matrice
+du 17 décembre. Les champs facultatifs ne déclenchent aucune migration.
+
+- A3–A16 et G3–G6. Vérifier la visibilité réelle des clients et contacts,
+  le code attribué par le client et les services accessibles à chaque profil.
+  Aucun élargissement implicite des droits.
+- D7, D26–D32 et D41–D42. Les champs de fin d’extraction, les dates des
+  solvants et la filtration/dilution existent déjà dans qualitydata/extender.py.
+- D22–D25. Date et conformité C4/C5 et allure générale HPLC distinctes
+  du standard et du blanc. Les deux nouveaux contrôles visibles alimentent
+  l’alerte NOK. Vérifier avec le laboratoire si le standard doit être masqué.
+- D33–D54. Les résultats restent ceux des analyses natives. Contrôler
+  les services, les unités, les méthodes et les répétitions, dont l’extrait sec.
+- D55–D61. Contact du laboratoire, version déclarée de 1 à 5, type et détail
+  de la remarque complètent la date, le mode et les actions NOK. Ces valeurs
+  décrivent la transmission. Elles ne prouvent ni la livraison ni une
+  séquence automatique. Définir la règle de renumérotation à la réémission
+  avant de la lier aux révisions scientifiques. Les PDF archivés sont conservés.
+- J3–J41. PO présent dans coa_body.pt. Garder ouverte la validation FR/EN,
+  des habilitations et du catalogue. Voir docs/phase2/ratios-analytiques.md
+  pour les prérequis scientifiques de J32–J36.
+- N11–N13. La fiche de stock reçoit marque, référence, spécificités, fonction
+  extensible et état pour les essais. Les valeurs natives du matériel lié sont
+  consultées séparément sous contrôle des droits, sans copie automatique.
+  Un NOK bloque la mise à disposition, y compris par import. Un OK ne lève
+  pas un blocage physique. Une fois renseigné, l’état doit être remplacé
+  explicitement. Les anciennes fiches ne sont pas reclassées.
+- N14–N16. La prochaine vérification est saisie sur l’instrument et apparaît
+  dans les rappels selon l’horizon choisi, y compris en retard. Catégorie
+  de simulation distincte des étalonnages et certificats. Aucune date déduite.
+- Q4–Q11. Registre, actions, GANTT et échéances déjà présents. Conserver
+  les restrictions d’accès Q3 en attendant la validation des profils internes.
+
+Contrôles locaux sur ce lot : 699 tests purs, 8 tests du générateur de
+ratios, navigation JS de l’inventaire, compilation Python et lecture XML du
+gabarit et du ZCML. Recette attendue sur site isolé : sélectionner les
+nouveaux champs dans la configuration de l’en-tête, vérifier les droits,
+le cycle édition/export/import et la restauration, tester les échéances
+masquées et les notifications simulées. Les points FIN restent ouverts.

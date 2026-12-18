@@ -45,6 +45,11 @@ TRANSMISSION_VOCAB = (
 )
 
 
+# Version declaree lors de la transmission, independante de la revision native.
+REPORT_VERSION_VOCAB = (NOT_SPECIFIED,) + tuple(
+    (str(number), str(number)) for number in range(1, 6))
+
+
 def as_displaylist(vocab_tuple):
     """Convertit un tuple de vocabulaire en DisplayList Archetypes."""
     from Products.Archetypes.public import DisplayList

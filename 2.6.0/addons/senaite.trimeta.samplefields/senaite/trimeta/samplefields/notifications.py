@@ -6,7 +6,7 @@ import json
 from senaite.trimeta.samplefields.metrology import date_only, deadline
 from senaite.trimeta.samplefields.inventory import require
 
-CATEGORIES = ("stock", "certificate", "calibration", "audit", "corrective")
+CATEGORIES = ("stock", "certificate", "calibration", "audit", "corrective", "verification")
 STATES = ("empty", "low", "overdue", "due", "upcoming", "not_started",
           "missing", "verification_pending", "ineffective")
 

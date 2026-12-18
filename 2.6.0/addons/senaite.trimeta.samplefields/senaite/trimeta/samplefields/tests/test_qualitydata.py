@@ -26,12 +26,12 @@ from senaite.trimeta.samplefields.tests.utils import SampleFactory
 EXPECTED_SECTION_SIZES = {
     "extraction": 4,
     "filtration": 2,
-    "hplc": 4,
+    "hplc": 7,
     "desiccator": 3,
     "awmeter": 3,
     "instruments": 16,   # 8 appareils x (date + conformite)
     "consumables": 15,
-    "validation": 5,
+    "validation": 9,
 }
 
 EXPECTED_TOTAL = sum(EXPECTED_SECTION_SIZES.values())
@@ -168,6 +168,11 @@ class TestQualityDataOnSample(TrimetaTestCase):
     def test_values_round_trip(self):
         sample = self.factory.create()
         sample.getField("EthanolLot").set(sample, "ETH-2026-014")
+        for name, value in (("HPLCGeneralCheck", "NOK"), ("C4C5Conformity", "OK"),
+                            ("TransmittedReportVersion", "5"), ("AnalysisRemarkType", "TH"),
+                            ("AnalysisRemarkDetail", "Reprise")):
+            sample.getField(name).set(sample, value)
+            self.assertEqual(sample.getField(name).get(sample), value)
         sample.getField("HPLCBlankCheck").set(sample, "OK")
         sample.getField("ExtractionCount").set(sample, "2")
 

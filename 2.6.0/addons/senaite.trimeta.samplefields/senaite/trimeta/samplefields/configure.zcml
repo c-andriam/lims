@@ -96,7 +96,11 @@
       provides="archetypes.schemaextender.interfaces.IOrderableSchemaExtender"
       for="bika.lims.interfaces.IInstrumentCalibration" />
 
-  <!-- Section Assurance Qualite (41 champs facultatifs) -->
+  <adapter factory=".metrology_fields.InstrumentVerificationExtender"
+      provides="archetypes.schemaextender.interfaces.IOrderableSchemaExtender"
+      for="bika.lims.interfaces.IInstrument" />
+
+  <!-- Section Assurance Qualite -->
   <include package=".qualitydata" />
 
   <!-- =============================================================

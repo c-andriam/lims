@@ -164,6 +164,8 @@ def presentation(row, today):
     values = dict(row)
     # Older records predate the optional acquisition/manufacture dates.
     # Supply display defaults on the detached dictionary only.
+    for name, _label in inv.EQUIPMENT_FIELDS:
+        values.setdefault(name, '')
     for name in ('acquired', 'manufactured'):
         values.setdefault(name, '')
     for k in ('initial', 'received', 'used', 'retired', 'issued', 'adjusted',
@@ -313,8 +315,9 @@ class Inventory(BrowserView):
         for item in self.store['items'].values():
             if kind and item['kind'] != kind:
                 continue
-            if search and not any(search in inv.key(item[k]) for k in
-                                  ('code', 'name', 'lot', 'place', 'category', 'supplier')):
+            if search and not any(search in inv.key(item.get(k, '')) for k in
+                                  ('code', 'name', 'lot', 'place', 'category', 'supplier')
+                                  + tuple(field for field, _ in inv.EQUIPMENT_FIELDS)):
                 continue
             matches.append(item)
         return matches
@@ -380,7 +383,9 @@ class Inventory(BrowserView):
         self.proof = createToken(extra=self.signature([self.tab, target]))
         self.kind = self.item.get('kind', self.tab)
         self.title = inv.KINDS.get(self.kind, '')
-        self.suggestions = store['lists']
+        self.suggestions = dict(inv.DEFAULTS)
+        self.suggestions.update(store['lists'])
+        self.test_states = inv.TEST_STATES
         self.form_title = {'move': 'Enregistrer un mouvement',
                            'edit': 'Modifier la fiche',
                            'supply': 'Nouveau consommable',
@@ -388,6 +393,7 @@ class Inventory(BrowserView):
         self.identity_details = [('supplier', 'Fournisseur'), ('pack', 'Conditionnement'),
                                  ('acquired', 'Acquisition'), ('manufactured', 'Fabrication'),
                                  ('expiry', 'Péremption'), ('note', 'Observation')]
+        self.identity_details.extend(inv.EQUIPMENT_FIELDS)
         self.quantity_details = [('initial', 'Stock initial'), ('received', 'Entrées'),
                                  ('used', 'Consommation'), ('issued', 'En service'),
                                  ('retired', 'Rebut'), ('adjusted', 'Écart cumulé')]
@@ -399,6 +405,9 @@ class Inventory(BrowserView):
             ('supplier', 'Fournisseur', '', False),
             ('condition', 'État', 'condition', True),
             ('pack', 'Conditionnement', 'pack', False)]
+        if equipment:
+            self.fields.extend((key, label, key if key == 'test_function' else '', False)
+                               for key, label in inv.EQUIPMENT_FIELDS if key != 'test_status')
         self.levels = list(sorted(inv.LEVELS.items()))
         self.moves = options(self.kind == 'equipment', self.manager)
         self.places = sorted(store['places'].values(),

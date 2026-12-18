@@ -213,6 +213,34 @@ class TestInventory(unittest.TestCase):
         self.assertRaises(inv.Refused, self.move, 'use', initial, amount='0')
         self.assertRaises(inv.Refused, self.move, 'return', initial, amount='1')
 
+    def test_equipment_identity_and_historical_compatibility(self):
+        del self.lists['test_function']
+        self.data.update(kind='equipment', category='Balance', unit='Pièce(s)', amount='1')
+        row = self.move('create')
+        self.assertNotIn('test_status', row)
+        changed = self.move('update', row, brand='A', reference='REF-2', specifics='0,1 g',
+                            test_function='pesage', test_status='Acceptable')
+        self.assertEqual(changed['test_function'], 'Pesage')
+        self.assertEqual(changed['condition'], 'Bon')
+        self.assertEqual(len([x for x in inv.history_details(row, changed)['fields']
+                              if x['changed']]), 5)
+        other = self.move('update', changed, test_function='Viscosité')
+        self.assertEqual(other['test_status'], 'Acceptable')
+        self.assertIn('Viscosité', self.lists['test_function'])
+        self.assertEqual(self.move('issue', other, amount='1')['reference'], 'REF-2')
+        self.assertNotIn('brand', row)
+
+    def test_equipment_status_independent_blocks(self):
+        self.assertRaises(inv.Refused, self.move, 'create', test_status='OK')
+        self.data.update(kind='equipment', category='Balance', unit='Pièce(s)', amount='1')
+        row = self.move('create', test_status='NOK')
+        self.assertRaises(inv.Refused, self.move, 'issue', row, amount='1')
+        for invalid in ('', 'Bon', ['OK']):
+            self.assertRaises(inv.Refused, self.move, 'update', row, test_status=invalid)
+        broken = self.move('update', row, test_status='OK', condition='Non utilisable')
+        self.assertRaises(inv.Refused, self.move, 'issue', broken, amount='1')
+        self.assertEqual(row['test_status'], 'NOK')
+
     def test_equipment(self):
         row = self.move('create', kind='equipment', category='Pipette', amount='2', unit='pieces')
         self.assertRaises(inv.Refused, self.move, 'use', row, amount='1')

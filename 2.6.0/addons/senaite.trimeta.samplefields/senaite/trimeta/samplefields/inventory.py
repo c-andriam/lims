@@ -15,7 +15,12 @@ ACTIONS = {'create': 'Création', 'update': 'Fiche / déplacement',
            'issue': 'Mise à disposition', 'return': 'Retour', 'retire': 'Réforme / rebut',
            'location': 'Emplacement', 'remove': 'Retrait emplacement'}
 LEVELS = {'required': 'Critique · obligatoire', 'optional': 'Non critique · facultatif'}
+EQUIPMENT_FIELDS = (('brand', 'Marque'), ('reference', 'Référence'),
+                    ('specifics', 'Spécificités'), ('test_function', 'Fonction liée aux essais'),
+                    ('test_status', 'État pour les essais'))
+TEST_STATES = ('OK', 'Acceptable', 'NOK')
 DEFAULTS = {
+    'test_function': ('Pesage', 'Extraction', 'Condition ambiante', 'Mesure TH', 'HPLC'),
     'supply': ('Liquide', 'Solide'), 'equipment': (),
     'unit': ('L', 'Pièce(s)', 'Paquet(s)', 'mL', 'kg', 'g', 'Boîte(s)'),
     'condition': ('Excellent', 'Très bon', 'Bon', 'Moyen', 'Mauvais', 'Non utilisable'),
@@ -82,7 +87,7 @@ def choice(lists, group, raw):
                  'paquet': 'paquet(s)', 'paquets': 'paquet(s)'}.get(token, token)
     if group == 'supply' and token == 'liquid':
         token = 'liquide'
-    options = lists[group]
+    options = lists.get(group, DEFAULTS[group])
     require(token and token != 'autre', 'Précisez le nouveau libellé.')
     for existing in options:
         if key(existing) == token:
@@ -164,7 +169,9 @@ def history_details(before, after):
                   ('supplier', 'Fournisseur'), ('pack', 'Conditionnement'),
                   ('place', 'Emplacement'), ('condition', 'État'), ('level', 'Criticité'),
                   ('acquired', 'Acquisition')]
-        if not equipment:
+        if equipment:
+            fields.extend(EQUIPMENT_FIELDS)
+        else:
             fields.append(('manufactured', 'Fabrication'))
         fields.extend([('expiry', 'Péremption'), ('unit', 'Unité de mesure')])
         if old.get('instrument_uid') or new.get('instrument_uid'):
@@ -201,7 +208,7 @@ def alert(row, today):
     result = []
     if row['balance'] <= row['minimum']:
         result.append('Rupture' if not row['balance'] else 'Stock bas')
-    if row['condition'] == 'Non utilisable':
+    if row['condition'] == 'Non utilisable' or row.get('test_status') == 'NOK':
         result.append('Non utilisable')
     if row['expiry'] and row['expiry'] < today:
         result.append('Périmé')
@@ -345,6 +352,17 @@ def describe(row, data, places, lists):
             'La péremption ne peut pas précéder la fabrication.')
     require(not manufactured or not acquired or manufactured <= acquired,
             'L’acquisition ne peut pas précéder la fabrication.')
+    for field, label in EQUIPMENT_FIELDS:
+        if field not in data:
+            continue
+        require(kind == 'equipment', 'Champ réservé au matériel : ' + label)
+        value = clean(data[field])
+        if field == 'test_status':
+            require(not value or value in TEST_STATES, 'État pour les essais invalide.')
+            require(value or not row.get(field), 'Précisez le nouvel état pour les essais.')
+        elif field == 'test_function' and value:
+            value = choice(lists, field, value)
+        row[field] = value
     row.update(name=clean(data.get('name', ''), True),
                category=choice(lists, kind, data.get('category', '')),
                condition=choice(lists, 'condition', data.get('condition', '')),

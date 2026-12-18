@@ -39,6 +39,6 @@ def instrument_rows(checks, visible):
 def visible_nonconformities(sections, checks, read):
     """Only inspect checks already visible to the current user."""
     names = set(prefix + "Conformity" for prefix, _label in checks)
-    names.update(("HPLCBlankCheck", "SolventConformity"))
+    names.update(("HPLCBlankCheck", "SolventConformity", "C4C5Conformity", "HPLCGeneralCheck"))
     return tuple(name for _sid, _label, visible in sections for name in visible
                  if name in names and read(name) == "NOK")

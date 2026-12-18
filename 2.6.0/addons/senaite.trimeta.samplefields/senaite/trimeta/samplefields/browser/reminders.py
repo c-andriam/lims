@@ -11,7 +11,7 @@ from zope.annotation.interfaces import IAnnotations
 from senaite.trimeta.samplefields.browser.inventory import STORE, access
 from senaite.trimeta.samplefields import inventory as inv
 from senaite.trimeta.samplefields.reminders import (
-    purchase_alert, certificate_status, planned_calibrations)
+    purchase_alert, certificate_status, planned_calibrations, verification_alert)
 from senaite.trimeta.samplefields.compat import string_types
 from senaite.trimeta.samplefields.notifications import quality_alerts, prepare_digest
 from senaite.trimeta.samplefields.browser.audit import STORE as AUDIT_STORE, access as audit_access
@@ -19,7 +19,8 @@ from senaite.trimeta.samplefields.browser.corrective import STORE as ACTION_STOR
 
 CATEGORY_LABELS = {"stock": u"Stock", "certificate": u"Certificat",
                    "calibration": u"Etalonnage planifie", "audit": u"Prochain audit",
-                   "corrective": u"Action corrective"}
+                   "corrective": u"Action corrective",
+                   "verification": u"Vérification métrologique"}
 
 LABELS = {
     "empty": u"Rupture", "low": u"Seuil atteint ou franchi",
@@ -69,6 +70,12 @@ class RemindersView(BrowserView):
                        for cert in obj.getCertifications() if visible(cert)]
             state, date = certificate_status(periods, today, horizon)
             common = dict(title=obj.Title(), url=obj.absolute_url(), reference=api.get_uid(obj))
+            check = verification_alert(obj, today, horizon)
+            if check:
+                check.update(common)
+                check.update(kind=CATEGORY_LABELS["verification"],
+                             state=LABELS[check["state_code"]])
+                reminders.append(check)
             if state != "future":
                 reminders.append(dict(common, kind=u"Certificat", date=date,
                                       state=LABELS[state], state_code=state, category="certificate", urgent=state == "overdue"))

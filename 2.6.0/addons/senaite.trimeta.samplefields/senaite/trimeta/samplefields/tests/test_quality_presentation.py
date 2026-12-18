@@ -44,9 +44,22 @@ class TestQualityPresentation(unittest.TestCase):
         self.assertEqual(visible_nonconformities(
             sections, INSTRUMENT_CHECKS, values.__getitem__), ())
 
-    def test_all_52_fields_once_in_schema_order(self):
+    def test_assay_alerts_and_transmission_fields(self):
+        from senaite.trimeta.samplefields.qualitydata.presentation import visible_nonconformities
+        from senaite.trimeta.samplefields.qualitydata.vocabularies import REPORT_VERSION_VOCAB
+        self.assertEqual([key for key, label in REPORT_VERSION_VOCAB],
+                         ["", "1", "2", "3", "4", "5"])
+        for name in ("C4C5AssayDate", "TransmissionOperator", "TransmittedReportVersion",
+                     "AnalysisRemarkType", "AnalysisRemarkDetail"):
+            self.assertIn(name, self.names)
+        for name in ("C4C5Conformity", "HPLCGeneralCheck"):
+            sections = self.partition([name])["quality_sections"]
+            self.assertEqual(visible_nonconformities(
+                sections, INSTRUMENT_CHECKS, {name: "NOK"}.__getitem__), (name,))
+
+    def test_all_59_fields_once_in_schema_order(self):
         result = self.partition()
-        self.assertEqual(len(self.names), 52)
+        self.assertEqual(len(self.names), 59)
         self.assertEqual(len(result["quality_sections"]), 8)
         self.assertEqual(self.flatten(result), self.names)
 
@@ -114,12 +127,12 @@ class TestQualityPresentation(unittest.TestCase):
         self.assertIn('table-layout: fixed', template)
         sections = self.partition()["quality_sections"]
         rows = sum((len(names) + 2) // 3 for _sid, _title, names in sections)
-        self.assertEqual(rows, 20)  # grille generique, hors tableau specialise
+        self.assertEqual(rows, 22)  # grille generique, hors tableau specialise
         instrument_names = next(names for sid, title, names in sections if sid == "instruments")
         checks = instrument_rows(INSTRUMENT_CHECKS, instrument_names)
         self.assertEqual(len(checks), 8)
         self.assertEqual([name for row in checks for name in row[1:]], instrument_names)
-        self.assertEqual(len(self.flatten(self.partition())), 52)
+        self.assertEqual(len(self.flatten(self.partition())), 59)
 
 
     def test_sample_header_labels_are_not_truncated(self):

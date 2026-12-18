@@ -271,6 +271,13 @@
           <span tal:content="python:f[1]+(' *' if f[3] else '')"></span>
           <input autocomplete="off" class="form-control form-control-sm" tal:attributes="name python:f[0]; value python:item.get(f[0],''); data-stock-list python:f[2] or None; placeholder python:'Choisir ou saisir' if f[2] else None; required python:f[3] or None" />
         </label>
+        <label tal:condition="python:view.kind == 'equipment'">État pour les essais
+          <select class="form-control form-control-sm" name="test_status">
+            <option value="" tal:condition="python:not item.get('test_status')">Non renseigné</option>
+            <option tal:repeat="state view/test_states" tal:attributes="value state; selected python:item.get('test_status')==state" tal:content="state"></option>
+          </select>
+          <small>NOK bloque la mise à disposition. L’état physique reste indépendant.</small>
+        </label>
         <label>Emplacement *
           <select class="form-control form-control-sm" name="place" required="required"><option value="">Choisir</option>
             <option tal:repeat="v view/places" tal:attributes="value v/name; selected python:item.get('place')==v['name']" tal:content="v/name"></option>

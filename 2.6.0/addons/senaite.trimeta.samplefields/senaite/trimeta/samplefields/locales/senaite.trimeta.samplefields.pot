@@ -51,3 +51,27 @@ msgstr ""
 
 msgid "Actual date and time the sample was received. Can be corrected manually if entered after the fact."
 msgstr ""
+
+msgid "C4 or C5 assay date"
+msgstr ""
+
+msgid "C4 or C5 conformity"
+msgstr ""
+
+msgid "HPLC general appearance"
+msgstr ""
+
+msgid "Results transmitted by"
+msgstr ""
+
+msgid "Reported version sent"
+msgstr ""
+
+msgid "Analysis type for remarks"
+msgstr ""
+
+msgid "Analysis details"
+msgstr ""
+
+msgid "Next metrological verification"
+msgstr ""

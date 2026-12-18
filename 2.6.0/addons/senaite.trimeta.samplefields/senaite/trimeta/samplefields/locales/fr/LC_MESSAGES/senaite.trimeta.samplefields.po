@@ -543,3 +543,27 @@ msgstr "Renseignez le lot du solvant lorsque des dates sont renseignées."
 
 msgid "Solvent expiry date cannot precede manufacture date."
 msgstr "La date de péremption du solvant ne peut pas précéder la fabrication."
+
+msgid "C4 or C5 assay date"
+msgstr "Date du dosage C4 ou C5"
+
+msgid "C4 or C5 conformity"
+msgstr "Conformité C4 ou C5"
+
+msgid "HPLC general appearance"
+msgstr "Allure générale HPLC"
+
+msgid "Results transmitted by"
+msgstr "Résultats transmis par"
+
+msgid "Reported version sent"
+msgstr "Version transmise (déclarée)"
+
+msgid "Analysis type for remarks"
+msgstr "Type d’analyse concerné"
+
+msgid "Analysis details"
+msgstr "Détail de l’analyse"
+
+msgid "Next metrological verification"
+msgstr "Prochaine vérification métrologique"

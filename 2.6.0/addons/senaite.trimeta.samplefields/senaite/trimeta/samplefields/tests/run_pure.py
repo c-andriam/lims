@@ -165,7 +165,7 @@ def install_stubs():
     bika.lims = make_module("bika.lims", api=FakeAPI(),
                             senaiteMessageFactory=lambda msgid: msgid)
     make_module("bika.lims.interfaces", IAnalysisRequest=Interface, IAnalysis=Interface,
-                IInstrumentCalibration=Interface)
+                IInstrument=Interface, IInstrumentCalibration=Interface)
     make_module("bika.lims.browser")
     make_module("bika.lims.browser.analysisrequest")
     make_module("bika.lims.browser.analysisrequest.tables",

@@ -50,6 +50,21 @@ def certificate_status(periods, today, horizon):
     return "missing", ""
 
 
+def verification_alert(instrument, today, horizon):
+    field = instrument.getField("TrimetaNextVerification")
+    if field is None or not field.checkPermission("view", instrument):
+        return None
+    value = field.get(instrument)
+    if not value:
+        return None
+    due = value.asdatetime().date()
+    state = deadline(due, today, horizon)
+    if state != "future":
+        return dict(category="verification", state_code=state, date=due.isoformat(),
+                    urgent=state in ("due", "overdue"))
+    return None
+
+
 def planned_calibrations(starts, today, horizon):
     """Dates de debut planifiees, pas des echeances deduites de l'historique."""
     dates = set()

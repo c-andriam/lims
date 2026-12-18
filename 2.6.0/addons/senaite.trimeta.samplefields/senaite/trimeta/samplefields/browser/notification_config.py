@@ -19,7 +19,8 @@ from senaite.trimeta.samplefields.compat import to_text
 
 STORE = "senaite.trimeta.notification.config.v1"
 DAY_LABELS = ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
-CATEGORY_LABELS = ("Stock", "Certificats", "Etalonnages", "Audits", "Actions correctives")
+CATEGORY_LABELS = ("Stock", "Certificats", "Etalonnages", "Audits", "Actions correctives",
+                   u"Vérifications métrologiques")
 NUMBERS = (("hour", 0, 23), ("minute", 0, 59), ("window_minutes", 1, 60),
            ("horizon", 0, 90), ("max_attempts", 1, 10))
 
@@ -67,7 +68,7 @@ def preview(site, request, config, utc_now):
     view.authorize()
     categories = set(config["categories"])
     rows = []
-    if categories.intersection(("stock", "certificate", "calibration")):
+    if categories.intersection(("stock", "certificate", "calibration", "verification")):
         stock, instruments = view.collect(local.date(), config["horizon"])
         rows.extend(stock)
         rows.extend(instruments)

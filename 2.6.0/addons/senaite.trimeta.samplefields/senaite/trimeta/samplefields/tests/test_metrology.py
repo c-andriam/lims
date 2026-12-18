@@ -45,6 +45,15 @@ class TestMetrology(unittest.TestCase):
             with self.assertRaises(ValueError):
                 deadline("2026-12-18", "2026-12-17", horizon)
 
+    def test_verification_date_is_optional_and_ordered_once(self):
+        from senaite.trimeta.samplefields.metrology_fields import InstrumentVerificationExtender
+        extender = InstrumentVerificationExtender(None)
+        field, = extender.getFields()
+        self.assertFalse(field.required)
+        order = extender.getOrder({"Metrologie": ["Existing"]})
+        self.assertEqual(extender.getOrder(order)["Metrologie"],
+                         ["Existing", "TrimetaNextVerification"])
+
     def test_fields_optional_and_ordered(self):
         extender = CalibrationMetrologyExtender(None)
         fields = extender.getFields()

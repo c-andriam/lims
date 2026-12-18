@@ -31,7 +31,7 @@ from senaite.trimeta.samplefields.qualitydata.fields import operator_field
 from senaite.trimeta.samplefields.qualitydata.fields import remarks_field
 from senaite.trimeta.samplefields.qualitydata.fields import text_field
 from senaite.trimeta.samplefields.qualitydata.vocabularies import (
-    TRANSMISSION_VOCAB)
+    REPORT_VERSION_VOCAB, TRANSMISSION_VOCAB)
 
 _ = MessageFactory("senaite.trimeta.samplefields")
 
@@ -83,6 +83,9 @@ SECTIONS = (
         date_field("HPLCDate", _(u"HPLC assay date")),
         operator_field("HPLCOperator", _(u"HPLC operator")),
         count_field("HPLCCount", _(u"Number of HPLC analyses")),
+        date_field("C4C5AssayDate", _(u"C4 or C5 assay date")),
+        conformity_field("C4C5Conformity", _(u"C4 or C5 conformity")),
+        conformity_field("HPLCGeneralCheck", _(u"HPLC general appearance")),
         conformity_field("HPLCBlankCheck", _(u"HPLC blank check")),
     ]),
 
@@ -137,6 +140,11 @@ SECTIONS = (
                      _(u"Results transmission mode"),
                      TRANSMISSION_VOCAB),
         date_field("TransmissionDate", _(u"Results transmission date")),
+        operator_field("TransmissionOperator", _(u"Results transmitted by")),
+        choice_field("TransmittedReportVersion", _(u"Reported version sent"),
+                     REPORT_VERSION_VOCAB),
+        text_field("AnalysisRemarkType", _(u"Analysis type for remarks")),
+        remarks_field("AnalysisRemarkDetail", _(u"Analysis details")),
     ]),
 )
 

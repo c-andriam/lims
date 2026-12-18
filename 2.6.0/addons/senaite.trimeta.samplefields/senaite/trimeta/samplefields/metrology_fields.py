@@ -2,7 +2,9 @@
 """Champs facultatifs sur les interventions natives d'etalonnage."""
 from Products.Archetypes.public import StringWidget
 from archetypes.schemaextender.interfaces import IOrderableSchemaExtender
-from bika.lims.interfaces import IInstrumentCalibration
+from bika.lims.interfaces import IInstrument, IInstrumentCalibration
+from bika.lims.browser.widgets import DateTimeWidget
+from senaite.trimeta.samplefields.extender import ExtDateTimeField
 from zope.component import adapts
 from zope.interface import implementer
 from zope.i18nmessageid import MessageFactory
@@ -51,6 +53,30 @@ class CalibrationMetrologyExtender(object):
 
     def getOrder(self, schematas):
         schematas[SCHEMATA] = [field.getName() for field in self.fields]
+        return schematas
+
+
+@implementer(IOrderableSchemaExtender)
+class InstrumentVerificationExtender(object):
+    """One explicit due date per instrument, independent of certificates."""
+    adapts(IInstrument)
+    fields = [ExtDateTimeField(
+        "TrimetaNextVerification", required=False, mode="rw", schemata=SCHEMATA,
+        widget=DateTimeWidget(label=_(u"Next metrological verification"),
+                              show_time=False, visible=ADD_VISIBLE, render_own_label=True))]
+
+    def __init__(self, context):
+        self.context = context
+
+    def getFields(self):
+        return self.fields
+
+    def getOrder(self, schematas):
+        names = list(schematas.get(SCHEMATA, ()))
+        for field in self.fields:
+            if field.getName() not in names:
+                names.append(field.getName())
+        schematas[SCHEMATA] = names
         return schematas
 
 
