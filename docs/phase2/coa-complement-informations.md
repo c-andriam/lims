@@ -37,3 +37,19 @@ couvertes par l'empreinte v3. ClientOrderNumber est le champ natif de
 commande ; son ajout au rapport nécessite une décision de versionnement
 de l'empreinte et des tests de réapprobation. Le rapprochement précis
 avec le classeur métier reste ouvert.
+
+## Correction visuelle demandée le 18 décembre
+
+La recette 72 est réussie. Le bloc bleu était produit par coa_alerts.pt,
+en plus de l'avertissement marron dans la synthèse. Seul le bloc bleu
+provisoire est supprimé ; l'alerte d'invalidation, le marqueur de pied de
+page et l'avertissement marron sont conservés. La section organoleptique
+était déjà disponible conditionnellement, mais absente de la fixture,
+qui ne contenait aucune valeur Texture, Color ou Aroma. La fixture les
+renseigne maintenant, ainsi que le nom du client natif. Les PDF FR/EN
+vérifient la présence de ces données et l'absence de l'avertissement
+redondant. Les catégories et services demeurent dynamiques. Une recette
+visuelle distincte avec plusieurs analyses reste nécessaire ; la fixture
+scientifique de base conserve volontairement son seul service par
+échantillon, pour préserver les tests d'isolation. Aucune donnée réelle
+n'est ajoutée ou modifiée par ce lot.

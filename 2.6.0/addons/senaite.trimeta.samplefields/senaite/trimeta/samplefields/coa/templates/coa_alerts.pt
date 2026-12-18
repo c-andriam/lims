@@ -15,10 +15,8 @@
           </tal:invalidreport>
         </div>
 
-        <div class="alert alert-info" tal:condition="model/is_provisional">
-          <h2 class="alert-heading"><span tal:replace="model/getId"/></h2>
-          <div tal:content="python:view.coa_text(u'Provisional report', u'Rapport provisoire')">Provisional report</div>
-        </div>
+        <!-- The Trimeta summary already displays the provisional warning.
+             Keep the invalidation alert above; do not duplicate the draft state. -->
       </tal:model>
     </div>
   </div>

@@ -43,6 +43,9 @@ try:
     typ = utils.create_sampletype(site, 'Vanille fictive', 'QAT')
     svc = utils.create_analysisservice(site, 'Mesure de recette', 'QAMES')
     cl = utils.create_client(site, 'RECETTE - Client fictif', 'QADEMO')
+    # Explicit native values for the visual QA specimen, not production data.
+    cl.getField("Name").set(cl, "RECETTE - Client fictif")
+    cl.reindexObject()
     person = utils.create_contact(cl, 'Contact', 'Fictif')
     if not person.setUser('qa_client'):
         raise RuntimeError('Native client contact linkage failed')
@@ -101,6 +104,12 @@ try:
             if not field.get(sample):
                 raise RuntimeError("Empty required fixture field: " + name)
         sample.getField("FinalValidator").set(sample, api.get_uid(signatory))
+        for name, value in (("Texture", u"Souple"), ("Color", u"Noir"),
+                            ("Aroma", u"Vanillé")):
+            field = sample.getField(name)
+            field.set(sample, value)
+            if not field.get(sample):
+                raise RuntimeError("Missing synthetic organoleptic value: " + name)
         # Distinct minute-aligned civil times survive native widget serialization
         # and obey the native DateReceived >= DateSampled constraint.
         receive_sample(sample, date_received=DateTime("2026/12/14 10:00:00"))

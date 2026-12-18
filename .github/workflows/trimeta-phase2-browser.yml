@@ -959,6 +959,16 @@ jobs:
               # qualify them as well as the newly displayed designated job.
               assert "Contact" in complete and "Fictif" in complete, (name, "client contact")
               assert "QA SIGNATAIRE" in complete, (name, "designated signatory job")
+              assert "RECETTE - Client fictif" in complete, (name, "client name")
+              sensory = (("Analyse organoleptique", "Souple", "Noir", "Vanillé")
+                         if name.endswith("-fr") else
+                         ("Organoleptic analysis", "Pliable", "Black", "Vanilla-like"))
+              for value in sensory:
+                  assert value in complete, (name, "organoleptic section", value)
+              if marker:
+                  assert complete.count(title) == 1, (name, "duplicate provisional warning")
+                  short = ("Rapport provisoire" if name.endswith("-fr") else "Provisional report")
+                  assert complete.count(short) == 1, (name, "duplicate blue banner")
               notice = ("Les résultats ne concernent que les échantillons analysés."
                         if name.endswith("-fr") else
                         "The results relate only to the samples tested.")
