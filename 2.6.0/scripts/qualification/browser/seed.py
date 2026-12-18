@@ -56,6 +56,7 @@ try:
     signatory = utils.create_labcontact(site, "QA", "Signataire fictif")
     signature = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
     signatory.getField("Signature").set(signatory, signature)
+    signatory.getField("JobTitle").set(signatory, "QA SIGNATAIRE")
     signatory.reindexObject()
     department_manager = utils.create_labcontact(site, "QA", "Responsable fictif")
     department_manager.getField("Signature").set(department_manager, signature)

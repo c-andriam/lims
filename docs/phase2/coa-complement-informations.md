@@ -20,3 +20,20 @@ Les contacts, la référence PO, les ratios et la mention exacte de portée
 restent à rapprocher de la spécification originale. Le classeur n'a pas
 été retrouvé dans les fichiers accessibles lors de la reprise ; aucun
 calcul analytique ou équivalence métier n'est inventé.
+
+## Lot complémentaire — titre du signataire et portée (J38–J41)
+
+La recette 70 a réussi. L'en-tête coa_info.pt affiche déjà le contact
+client natif et ses coordonnées. La mention de portée des résultats
+existe dans coa_discreeter.pt. La synthèse affiche désormais aussi le
+titre professionnel du signataire désigné lorsqu'il est renseigné,
+sans le confondre avec l'auteur de la décision effective. JobTitle est
+déjà couvert par l'empreinte v3 du signataire. Aucune réapprobation
+implicite, aucune modification des PDF archivés. Les quatre PDF de la
+fixture doivent contenir le titre fictif, le contact et la mention de
+portée dans la langue du rapport. L'identité et le texte exact du contact
+restent à qualifier plus finement ; les coordonnées ne sont pas toutes
+couvertes par l'empreinte v3. ClientOrderNumber est le champ natif de
+commande ; son ajout au rapport nécessite une décision de versionnement
+de l'empreinte et des tests de réapprobation. Le rapprochement précis
+avec le classeur métier reste ouvert.

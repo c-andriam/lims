@@ -286,7 +286,11 @@
           </tr>
           <tr tal:condition="model/FinalValidator|nothing">
             <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Designated signatory', u'Signataire désigné')">Designated signatory</td>
-            <td tal:content="model/FinalValidator/Fullname|nothing"></td>
+            <td>
+              <span tal:content="model/FinalValidator/Fullname|nothing"></span>
+              <div tal:define="job model/FinalValidator/JobTitle|nothing"
+                   tal:condition="job" tal:content="python:view.coa_term(job)"></div>
+            </td>
           </tr>
           <!-- La publication concerne l'echantillon, non la remise de ce PDF.
                Un PDF archive avant publication ne doit pas annoncer une date future. -->

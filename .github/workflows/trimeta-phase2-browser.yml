@@ -955,6 +955,14 @@ jobs:
                   assert re.search(re.escape(label) + r"\s*\(g\)\s+" + value + r"\b", complete), (name, label)
               assert re.search(re.escape(article) + r"\s+V-GNN\b", complete), (name, article)
               assert re.search(re.escape(sheet) + r"\s+QA-FICHE-" + number + r"\b", complete), (name, sheet)
+              # The client contact and disclaimer were already rendered;
+              # qualify them as well as the newly displayed designated job.
+              assert "Contact" in complete and "Fictif" in complete, (name, "client contact")
+              assert "QA SIGNATAIRE" in complete, (name, "designated signatory job")
+              notice = ("Les résultats ne concernent que les échantillons analysés."
+                        if name.endswith("-fr") else
+                        "The results relate only to the samples tested.")
+              assert notice in complete, (name, "scope notice")
               for index, page in enumerate(pages, 1):
                   assert "Page %d %s %d" % (index, separator, len(pages)) in page, (name, index)
                   if marker:
