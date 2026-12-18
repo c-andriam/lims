@@ -357,7 +357,7 @@
           </tr>
           <tr>
             <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Purchase order (PO)', u'Commande client (PO)')">Purchase order (PO)</td>
-            <td style="overflow-wrap:break-word;" tal:define="value python:model.instance.getField('ClientOrderNumber').get(model.instance)" tal:content="python:value or u'—'"></td>
+            <td style="overflow-wrap:break-word;" tal:content="python:view.coa_client_order(model)"></td>
           </tr>
           <tr>
             <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Lot', u'Lot')">Lot</td>

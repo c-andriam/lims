@@ -128,6 +128,10 @@ class CoaValidationMixin(object):
             logger.exception("COA date formatting failed")
             return super(CoaValidationMixin, self).to_localized_time(date, **options)
 
+    def coa_client_order(self, model):
+        sample = model.instance
+        return sample.getField("ClientOrderNumber").get(sample) or u"—"
+
     def coa_sample_qrcode(self, model):
         from senaite.trimeta.samplefields.coa.qrcode_image import qr_uri
         return qr_uri(model.instance.absolute_url())
