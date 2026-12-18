@@ -26,7 +26,7 @@ sed -i 's|/home/senaite/senaitelims/var/.python-eggs|/tmp/python-eggs|' "$r/inst
 chown -R senaite:senaite "$r"
 chown senaite:senaite /data /data/filestorage /data/blobstorage /data/cache /data/instance /data/log
 (cd "$r/addon" && gosu senaite python setup.py egg_info >/dev/null)
-export PYTHONPATH="$r/addon:/packages/senaite.storage-2.6.0/src:/packages/senaite.databox-1.5.0/src"
+export PYTHONPATH="$r/addon:/packages/senaite.storage-2.6.0/src:/packages/senaite.databox-1.5.0/src:/packages/qrcode-6.1"
 if [ ! -f /data/.ready ]; then
     gosu senaite "$r/control" run /apply-profile.py
     touch /data/.ready

@@ -79,11 +79,9 @@
             </div>
             <div class="text-right">
               <!-- QR Code -->
-              <div class="qrcode"
-                   data-size="80"
-                   data-color="#3a3"
-                   tal:attributes="data-text model/absolute_url">
-              </div>
+              <img class="trimeta-qrcode" tal:define="qr python:view.coa_sample_qrcode(model)"
+                   tal:condition="qr" tal:attributes="src qr"
+                   alt="QR" style="width:25mm;height:25mm;"/>
             </div>
           </td>
         </tr>

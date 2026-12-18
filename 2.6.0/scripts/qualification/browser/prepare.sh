@@ -8,6 +8,7 @@ test -f scripts/apply-profile.py
 test "$#" -eq 1
 test -d "$1/senaite.storage-2.6.0/src"
 test -d "$1/senaite.databox-1.5.0/src"
+test -d "$1/qrcode-6.1/qrcode"
 packages=$(realpath "$1")
 dest=$HOME/lims-phase2-recette
 test ! -e "$dest"
@@ -23,7 +24,7 @@ git archive HEAD addons/senaite.trimeta.samplefields scripts/apply-profile.py > 
 tar xf "$dest/source.tar" -C "$dest/bundle"
 git rev-parse HEAD > "$dest/source-revision"
 mkdir "$dest/packages"
-cp -r "$packages/senaite.storage-2.6.0" "$packages/senaite.databox-1.5.0" "$dest/packages/"
+cp -r "$packages/senaite.storage-2.6.0" "$packages/senaite.databox-1.5.0" "$packages/qrcode-6.1" "$dest/packages/"
 python3 -B scripts/compile-mo.py "$dest/packages/senaite.storage-2.6.0/src/senaite/storage/locales"
 cp "$base"/compose.yml "$dest/"
 cp "$base"/start.sh "$base"/seed.py "$dest/recipe/"

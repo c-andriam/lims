@@ -44,6 +44,8 @@ setup(
         # Fournit les indexeurs nommes. Deja present dans tout site
         # Plone, mais declare ici car l'add-on ne peut pas s'en passer.
         "plone.indexer",
+        # Last series supporting the Python 2.7 runtime; use matrix only.
+        "qrcode==6.1",
     ],
     extras_require={
         "test": [

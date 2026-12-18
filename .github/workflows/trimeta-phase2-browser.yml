@@ -48,6 +48,7 @@ jobs:
           packages = [
               ("senaite.storage", "2.6.0", "de5eb82d937d93328093fef8ffd105da32355a6fd946161db7537ae56c86edb3"),
               ("senaite.databox", "1.5.0", "1d1d2bfb7c55d8f4d70b7cda5bfb6aceaed6424a76f6e7070215b0395c0750a7"),
+              ("qrcode", "6.1", "505253854f607f2abf4d16092c61d4e9d511a3b4392e60bff957a68592b04369"),
           ]
           for name, version, digest in packages:
               filename = name + "-" + version + ".tar.gz"
@@ -65,7 +66,7 @@ jobs:
               archive.write_bytes(data)
               with tarfile.open(archive, "r:gz") as tar:
                   tar.extractall(root, filter="data")
-              assert (root / (name + "-" + version) / "src").is_dir()
+              assert (root / (name + "-" + version) / ("qrcode" if name == "qrcode" else "src")).is_dir()
               print("SHA-256 OK:", filename)
           PY
 
@@ -945,6 +946,12 @@ jobs:
                   decoded = subprocess.check_output(["zbarimg", "--quiet", "--raw",
                       "--set", "disable", "--set", "code128.enable", str(png)]).decode("utf-8").splitlines()
                   assert decoded == [sample], (path.name, decoded, sample)
+                  expected_url = pathlib.Path(str(path) + ".url").read_text(encoding="utf-8")
+                  qr = subprocess.check_output(["zbarimg", "--quiet", "--raw",
+                      "--set", "disable", "--set", "qrcode.enable", str(png)]).decode("utf-8").splitlines()
+                  assert qr == [expected_url], (path.name, "QR payload mismatch")
+                  assert expected_url.rstrip("/").endswith("/" + sample), path.name
+                  print("PASS decoded native sample QR", path.name)
               finally:
                   png.unlink()
               print("PASS decoded Code128", path.name, sample)

@@ -100,3 +100,19 @@ seront rasterisés à 300 dpi et décodés indépendamment avec ZBar, en
 comparant l'identifiant décodé à celui du document. Aucun ajout de
 bibliothèque dans l'instance Python 2.7. Le QR code reste indépendant.
 Qualification réelle à exécuter avant toute mise en production.
+
+## QR code — lot suivant
+
+Recette 76 réussie : six codes Code 128 décodés. Le QR code natif du
+COA Trimeta devient une image vectorielle générée sans JavaScript,
+avec qrcode 6.1 (BSD, Python 2.7), dépendance déclarée et épinglée.
+La recette utilise l'archive PyPI contrôlée par SHA-256, disponible
+hors réseau dans le conteneur isolé. Seule l'URL HTTP(S) native de
+l'échantillon est encodée, sans identifiant secret, paramètre, jeton,
+ou requête externe. Taille limitée à 256 octets ; une URL hors
+périmètre n'est pas encodée. Le QR ne confère aucun droit de lecture.
+Les six PDF doivent être décodés avec ZBar à 300 dpi, et les valeurs
+comparées aux URL natives conservées dans des fichiers temporaires
+non publiés. La mise en production exige le buildout avec la nouvelle
+dépendance et la vérification du domaine HTTPS réel. Aucun changement
+sur les PDF historiques ni les autorisations. Qualification en attente.
