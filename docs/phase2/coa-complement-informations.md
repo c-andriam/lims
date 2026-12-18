@@ -53,3 +53,18 @@ visuelle distincte avec plusieurs analyses reste nécessaire ; la fixture
 scientifique de base conserve volontairement son seul service par
 échantillon, pour préserver les tests d'isolation. Aucune donnée réelle
 n'est ajoutée ou modifiée par ce lot.
+
+## Recette visuelle complète, séparée des preuves scientifiques
+
+La recette 73 a réussi le contrôle PDF français mais échoué sur le
+libellé anglais attendu : le gabarit utilise « Sensory analysis ».
+L'assertion est corrigée sans changer le gabarit. Une démonstration
+provisoire distincte, avec sept services natifs répartis dans deux
+catégories, est ajoutée à la fin de la recette. Ses valeurs proviennent
+uniquement des exemples visuels fictifs : elles ne constituent ni des
+mesures ni une spécification de laboratoire. Elle est générée dans un
+savepoint annulé, sans approbation, publication, stockage de rapport ou
+SMTP. Les tests PDF contrôlent les catégories, libellés, valeurs,
+marqueur provisoire et pagination FR/EN. Deux PDF de démonstration
+s'ajoutent aux quatre PDF de qualification habituels. L'identité
+complète du laboratoire et les codes graphiques restent à qualifier.

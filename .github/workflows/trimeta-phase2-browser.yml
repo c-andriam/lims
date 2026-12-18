@@ -932,7 +932,7 @@ jobs:
               "final-en": ("QAT-0001", "RECETTE-001", "1.75", "of", None,
                            "Analysis Report"),
           }
-          assert {p.stem for p in root.glob("*.pdf")} == set(expected)
+          assert {p.stem for p in root.glob("*.pdf")} == set(expected) | {"demo-fr", "demo-en"}
           for name, (sample, code, result, separator, marker, title) in expected.items():
               path = root / (name + ".pdf")
               raw = subprocess.check_output(["pdftotext", "-layout", str(path), "-"]).decode("utf-8")
@@ -962,7 +962,7 @@ jobs:
               assert "RECETTE - Client fictif" in complete, (name, "client name")
               sensory = (("Analyse organoleptique", "Souple", "Noir", "Vanillé")
                          if name.endswith("-fr") else
-                         ("Organoleptic analysis", "Pliable", "Black", "Vanilla-like"))
+                         ("Sensory analysis", "Pliable", "Black", "Vanilla-like"))
               for value in sensory:
                   assert value in complete, (name, "organoleptic section", value)
               if marker:
@@ -980,6 +980,32 @@ jobs:
                   else:
                       assert not re.search(r"\b(PROVISIONAL|PROVISOIRE)\b", page), (name, index)
               print("PASS PDF", name, len(pages), "pages")
+          # Separate visual specimen, never a final scientific certificate.
+          for lang in ("fr", "en"):
+              name = "demo-" + lang
+              raw = subprocess.check_output(["pdftotext", "-layout", str(root / (name + ".pdf")), "-"]).decode("utf-8")
+              pages = [" ".join(page.split()) for page in raw.split("\f") if page.strip()]
+              complete = " ".join(pages).replace("’", "'")
+              labels = (("Analyse organoleptique", "Analyses chimiques - HPLC", "Analyses physico-chimiques",
+                         "Vanilline", "Gluco-vanilline", "Acide vanillique", "PHB", "Acide PHB",
+                         "Taux d'humidité", "Activité de l'eau", "Responsables")
+                        if lang == "fr" else
+                        ("Sensory analysis", "Chemical analyses - HPLC", "Physicochemical analyses",
+                         "Vanillin", "Glucovanillin", "Vanillic acid", "PHB", "PHB acid",
+                         "Moisture content", "Water activity", "Responsible persons"))
+              # The existing signature heading is checked separately by the
+              # basic fixture; do not invent a translation for that heading.
+              for label in labels[:-1]:
+                  assert label in complete, (name, label)
+              assert "DEMO-COA-001" in complete and "LOT-DEMO-FICTIF" in complete, name
+              for value in ("2.58", "0.50", "0.12", "0.05", "0.03", "28.00", "0.62"):
+                  mark = "," if lang == "fr" else "."
+                  assert value.replace(".", mark) in complete, (name, value)
+              marker = "PROVISOIRE" if lang == "fr" else "PROVISIONAL"
+              separator = "sur" if lang == "fr" else "of"
+              for index, page in enumerate(pages, 1):
+                  assert marker in page and "Page %d %s %d" % (index, separator, len(pages)) in page, (name, index)
+              print("PASS visual specimen PDF", name, len(pages), "pages")
           PY
 
       - name: Retain qualified synthetic COA previews
@@ -992,6 +1018,8 @@ jobs:
             ${{ runner.temp }}/qa-coa/draft-en.pdf
             ${{ runner.temp }}/qa-coa/final-fr.pdf
             ${{ runner.temp }}/qa-coa/final-en.pdf
+            ${{ runner.temp }}/qa-coa/demo-fr.pdf
+            ${{ runner.temp }}/qa-coa/demo-en.pdf
           if-no-files-found: error
           retention-days: 7
 

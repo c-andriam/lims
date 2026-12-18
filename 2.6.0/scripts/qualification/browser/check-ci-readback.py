@@ -1428,6 +1428,91 @@ try:
             "Isolation checks altered published bytes")
     denied_report(lambda: readable_report_pdf(withheld))
     foreign_unchanged()
+    # Visual-only specimen: isolated from the scientific regression samples.
+    # No final approval, report storage, publication or SMTP for this specimen.
+    newSecurityManager(request, admin.__of__(app.acl_users))
+    point = transaction.savepoint(optimistic=True)
+    try:
+        from DateTime import DateTime
+        from bika.lims.utils.analysisrequest import create_analysisrequest, receive_sample
+        from bika.lims.interfaces import IWorksheetFolder
+        prepare("GET")
+        demo_categories = utils.get_setup_folder(site, "analysiscategories")
+        demo_services = utils.get_setup_folder(site, "analysisservices")
+        definitions = (
+            (u"Analyses chimiques - HPLC", (
+                (u"Vanilline", "QAVAN", "%", "2.58"),
+                (u"Gluco-vanilline", "QAGLU", "%", "0.50"),
+                (u"Acide vanillique", "QAAV", "%", "0.12"),
+                (u"PHB", "QAPHB", "%", "0.05"),
+                (u"Acide PHB", "QAAPHB", "%", "0.03"))),
+            (u"Analyses physico-chimiques", (
+                (u"Taux d'humidité", "QATH", "%", "28.00"),
+                (u"Activité de l'eau", "QAAW", "", "0.62"))),
+        )
+        demo_uids = []
+        values_by_service = {}
+        demo_department = sample.getDepartments()[0]
+        for title, entries in definitions:
+            category = api.create(demo_categories, "AnalysisCategory", title=title)
+            category.setDepartment(api.get_uid(demo_department))
+            category.reindexObject()
+            for label, keyword, unit, result in entries:
+                service = api.create(demo_services, "AnalysisService",
+                                     title=label, Keyword=keyword,
+                                     Category=category, Price="10.00")
+                service.getField("Unit").set(service, unit)
+                service.getField("Department").set(service, api.get_uid(demo_department))
+                service.reindexObject()
+                service_uid = api.get_uid(service)
+                demo_uids.append(service_uid)
+                values_by_service[service_uid] = result
+        demo = create_analysisrequest(client, request, {
+            "Client": client, "Contact": other.getContact(),
+            "SampleType": other.getSampleType(),
+            "DateSampled": DateTime("2026/12/14 09:00:00"),
+            "SampleCode": "DEMO-COA-001", "ClientSampleID": "LOT-DEMO-FICTIF"},
+            demo_uids)
+        for name in ("CodeArticle", "ReceptionWeight", "QuantityReceived",
+                     "QuantityUnderAnalysis", "TechSampleWeight",
+                     "ReceptionTemperature", "SampleCondition", "PackagingCondition",
+                     "Origin", "SupplierCustomerDetail", "Contract", "EntryVoucher",
+                     "Texture", "Color", "Aroma"):
+            demo.getField(name).set(demo, other.getField(name).get(other))
+        for name in ("Receptionist", "FinalValidator"):
+            demo.getField(name).set(demo, other.getField(name).getRaw(other))
+        demo.getField("Designation").set(demo, u"Vanille fictive - démonstration")
+        demo.getField("AnalysisSheetNumber").set(demo, "DEMO-FICHE-001")
+        receive_sample(demo, date_received=DateTime("2026/12/14 10:00:00"))
+        demo.reindexObject()
+        demo_analyses = resolve_sample_analyses(demo)
+        require(len(demo_analyses) == 7, "Incomplete visual specimen")
+        folders = [o for o in site.objectValues() if IWorksheetFolder.providedBy(o)]
+        require(len(folders) == 1, "Worksheet folder missing")
+        ws_demo = api.create(folders[0], "Worksheet")
+        request["ws_uid"] = api.get_uid(ws_demo)
+        ws_demo.addAnalyses(demo_analyses)
+        for item in demo_analyses:
+            item.setAnalyst("qa_analyst")
+            # Fixture-only values, not workflow verification or final evidence.
+            item.getField("Result").set(item, values_by_service[api.get_uid(item.getAnalysisService())])
+            item.reindexObject()
+        require(current_approval(demo) is None and not report_ids(demo),
+                "Visual specimen must remain unapproved")
+        login("LabManager")
+        prepare("GET")
+        for lang, template in zip(("fr", "en"), TEMPLATES):
+            wrappers = InternalPreview(demo, request).generate_reports_for(
+                [api.get_uid(demo)], template=template, report_options={"provisional": True})
+            require(len(wrappers) == 1 and wrappers[0].get_uids() == [api.get_uid(demo)],
+                    "Unexpected visual specimen scope")
+            save_pdf("demo-" + lang + ".pdf", wrappers[0].pdf)
+        require(current_approval(demo) is None and not report_ids(demo),
+                "Visual preview changed approval or stored reports")
+    finally:
+        newSecurityManager(request, admin.__of__(app.acl_users))
+        point.rollback()
+    print("PASS isolated seven-analysis bilingual provisional COA visual specimen")
     print("PASS no SMTP invocation; remaining uncommitted test changes will be aborted")
 finally:
     transaction.abort()
