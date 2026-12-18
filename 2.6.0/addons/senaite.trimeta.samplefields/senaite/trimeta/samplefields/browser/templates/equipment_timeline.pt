@@ -1,0 +1,42 @@
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      metal:use-macro="context/main_template/macros/master">
+<metal:main fill-slot="main">
+  <div id="trimeta-equipment-timeline">
+    <h1>Fiche de vie complète</h1>
+    <p>Instrument : <a tal:attributes="href context/absolute_url" tal:content="context/Title"></a></p>
+    <p class="text-muted">Chronologie des enregistrements en UTC. Les dates d'intervention
+      et de validité sont distinctes. Seuls les mouvements attribués depuis le rattachement
+      figurent ici. Les journaux sources restent indépendants.</p>
+    <p><a tal:attributes="href string:${context/absolute_url}/@@trimeta-equipment-life">Interventions natives</a>
+      · <a tal:attributes="href string:${context/absolute_url}/@@trimeta-equipment-stock">Journal de stock détaillé</a></p>
+    <div class="table-responsive" tal:condition="view/rows">
+      <table class="table table-sm table-striped">
+        <thead><tr><th>Enregistrement UTC</th><th>Source</th><th>Opération / intervention</th>
+          <th>Référence</th><th>Début / validité</th><th>Fin</th><th>Utilisateur</th>
+          <th>Disponible avant / après</th><th>État avant / après</th></tr></thead>
+        <tbody><tr tal:repeat="r view/rows">
+          <td tal:content="r/date"></td>
+          <td tal:content="python:'Stock' if r['source']=='stock' else 'Instrument'"></td>
+          <td tal:content="r/kind"></td>
+          <td><a tal:condition="r/url" tal:attributes="href r/url" tal:content="r/title"></a>
+            <span tal:condition="not:r/url" tal:content="r/title"></span></td>
+          <td tal:content="r/start"></td><td tal:content="r/end"></td><td tal:content="r/actor"></td>
+          <td><tal:stock condition="python:r['source']=='stock'">
+            <span tal:content="r/before"></span> → <span tal:content="r/after"></span>
+          </tal:stock></td>
+          <td><tal:stock condition="python:r['source']=='stock'">
+            <span tal:content="r/condition_before"></span> → <span tal:content="r/condition_after"></span>
+          </tal:stock></td>
+        </tr></tbody>
+      </table>
+    </div>
+    <p tal:condition="not:view/rows">Aucun événement sur cette page.</p>
+    <nav aria-label="Pagination">
+      <a tal:condition="python:view.page > 1" tal:attributes="href python:view.url+'?page='+str(view.page-1)">Précédent</a>
+      <span>Page <span tal:content="view/page"></span> / <span tal:content="view/pages"></span></span>
+      <a tal:condition="python:view.page < view.pages" tal:attributes="href python:view.url+'?page='+str(view.page+1)">Suivant</a>
+    </nav>
+  </div>
+</metal:main>
+</html>

@@ -44,3 +44,19 @@ Tests natifs ajoutés : lecture du modèle, série et identifiant, changement
 visible sans duplication, refus externe et matériel non rattaché.
 La qualification navigateur du rendu lié, les méthodes/références et
 la persistance du rattachement restent à confirmer.
+
+## Lot 3 — fiche de vie unifiée (N14)
+
+Vue de consultation sur l'instrument accessible depuis la fiche de stock
+rattachée. Elle présente les interventions natives et les opérations du
+journal de stock attribuées au même UID. Tri décroissant par instant
+d'enregistrement UTC, puis source et identifiant pour stabiliser les
+égalités. Les dates d'intervention et de validité ne sont pas assimilées
+à l'instant d'enregistrement. Les mouvements antérieurs au rattachement
+restent exclus. Les deux journaux et leurs écrans détaillés sont conservés.
+La vue exige l'accès au stock et à l'instrument, contrôle chaque objet
+natif et ne propose aucune mutation. Pagination de 30 lignes ; le calcul
+parcourt les historiques accessibles et doit être mesuré sur gros volumes.
+Le test natif vérifie trois étalonnages et deux événements de stock,
+le tri, les droits, le périmètre et l'absence de modification du stock.
+Le rendu navigateur et la réception métier restent à qualifier.

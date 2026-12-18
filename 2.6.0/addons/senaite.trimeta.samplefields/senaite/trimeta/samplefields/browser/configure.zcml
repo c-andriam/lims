@@ -216,6 +216,12 @@
       />
   <browser:page
       for="bika.lims.interfaces.IInstrument"
+      name="trimeta-equipment-timeline"
+      class=".equipment_life.EquipmentTimelineView"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
+  <browser:page
+      for="bika.lims.interfaces.IInstrument"
       name="trimeta-equipment-stock"
       class=".equipment_stock.EquipmentStockView"
       permission="zope2.View"

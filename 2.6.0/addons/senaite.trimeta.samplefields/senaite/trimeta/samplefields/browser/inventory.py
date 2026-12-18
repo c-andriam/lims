@@ -94,7 +94,8 @@ def instrument_details(site, row):
             facts.append(dict(label=label, value=value))
     url = obj.absolute_url()
     return dict(title=to_text(obj.Title()), url=url,
-                life_url=url + '/@@trimeta-equipment-life', facts=facts)
+                life_url=url + '/@@trimeta-equipment-life',
+                timeline_url=url + '/@@trimeta-equipment-timeline', facts=facts)
 
 
 def post_entry(store, operation, form, actor, manager, now):

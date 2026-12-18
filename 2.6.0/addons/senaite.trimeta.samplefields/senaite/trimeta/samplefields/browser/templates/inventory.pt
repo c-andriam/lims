@@ -218,7 +218,8 @@
         <div class="mt-2" tal:condition="r/instrument" tal:define="inst r/instrument">
           <strong>Instrument SENAITE rattaché :</strong>
           <a tal:attributes="href inst/url" tal:content="inst/title"></a>
-          <a class="ml-2" tal:attributes="href inst/life_url">Fiche de vie</a>
+          <a class="ml-2" tal:attributes="href inst/life_url">Interventions</a>
+          <a class="ml-2" tal:attributes="href inst/timeline_url">Fiche de vie complète</a>
           <div class="stock-extra">
             <span tal:repeat="fact inst/facts"><strong tal:content="fact/label"></strong>
               <span tal:content="fact/value"></span></span>

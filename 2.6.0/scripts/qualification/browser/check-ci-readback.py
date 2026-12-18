@@ -167,6 +167,40 @@ try:
         finally:
             newSecurityManager(None, admin.__of__(app.acl_users))
         print("PASS linked equipment native characteristics, live values and external denial")
+        from senaite.trimeta.samplefields.browser.equipment_life import EquipmentTimelineView
+        previous_method = request.get("REQUEST_METHOD")
+        request.set("REQUEST_METHOD", "GET")
+        try:
+            timeline = queryMultiAdapter((instrument, request), name="trimeta-equipment-timeline")
+            require(isinstance(timeline, EquipmentTimelineView), "Combined timeline not registered")
+            revision = store["revision"]
+            rows = timeline.collect()
+            native = [row for row in rows if row["source"] == "native"]
+            stock_rows = [row for row in rows if row["source"] == "stock"]
+            require(len(native) == 3 and len(stock_rows) == 2,
+                    "Unexpected combined timeline scope")
+            require(all(row["title"] == "QA-BALANCE" for row in stock_rows),
+                    "Foreign stock event in combined timeline")
+            require([row["key"] for row in stock_rows] ==
+                    ["%012d" % issued["number"], "%012d" % linked["number"]],
+                    "Timeline lost stock attribution or ordering")
+            require(stock_rows[0]["condition_after"] == "Bon"
+                    and stock_rows[0]["actor"] == actor, "Timeline lost movement evidence")
+            require([row["date"] for row in rows] == sorted(
+                    [row["date"] for row in rows], reverse=True),
+                    "Timeline order inconsistent")
+            require(store["revision"] == revision, "Timeline changed stock")
+            newSecurityManager(request, foreign.__of__(site.acl_users))
+            try:
+                timeline.collect()
+            except Unauthorized:
+                pass
+            else:
+                raise AssertionError("External client allowed combined timeline")
+        finally:
+            newSecurityManager(None, admin.__of__(app.acl_users))
+            request.set("REQUEST_METHOD", previous_method)
+        print("PASS combined equipment timeline: native interventions, scoped stock, order and external denial")
         require(sum(inv.instrument_event(event, instrument_uid) for event in
                     store["journal"].values()) == 2, "Wrong linked history scope")
         before = store["revision"]
