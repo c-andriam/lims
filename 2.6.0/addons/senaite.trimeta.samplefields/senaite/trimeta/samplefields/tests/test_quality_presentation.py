@@ -57,6 +57,29 @@ class TestQualityPresentation(unittest.TestCase):
             self.assertEqual(visible_nonconformities(
                 sections, INSTRUMENT_CHECKS, {name: "NOK"}.__getitem__), (name,))
 
+    def test_declared_v5_cannot_be_removed_or_replaced(self):
+        from senaite.trimeta.samplefields.qualitydata.fields import TransmittedVersionField
+
+        class Storage(object):
+            def get(self, key, obj):
+                return getattr(obj, key)
+
+        class Sample(object):
+            pass
+
+        field = TransmittedVersionField("TransmittedReportVersion")
+        field.getStorage = lambda: Storage()
+        sample = Sample()
+        self.assertFalse(field.locked(sample, "1"))
+        sample.TransmittedReportVersion = "4"
+        self.assertFalse(field.locked(sample, "5"))
+        sample.TransmittedReportVersion = "5"
+        self.assertFalse(field.locked(sample, "5"))
+        for value in ("", None, "4", "6"):
+            self.assertTrue(field.validate(value, sample))
+            self.assertRaises(ValueError, field.set, sample, value)
+            self.assertEqual(sample.TransmittedReportVersion, "5")
+
     def test_all_59_fields_once_in_schema_order(self):
         result = self.partition()
         self.assertEqual(len(self.names), 59)

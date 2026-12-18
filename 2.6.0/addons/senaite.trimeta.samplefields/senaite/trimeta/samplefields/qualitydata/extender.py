@@ -23,7 +23,7 @@ from zope.i18nmessageid import MessageFactory
 from zope.interface import implementer
 
 from senaite.trimeta.samplefields.qualitydata.fields import SCHEMATA
-from senaite.trimeta.samplefields.qualitydata.fields import choice_field
+from senaite.trimeta.samplefields.qualitydata.fields import choice_field, TransmittedVersionField
 from senaite.trimeta.samplefields.qualitydata.fields import conformity_field
 from senaite.trimeta.samplefields.qualitydata.fields import count_field
 from senaite.trimeta.samplefields.qualitydata.fields import date_field
@@ -142,7 +142,7 @@ SECTIONS = (
         date_field("TransmissionDate", _(u"Results transmission date")),
         operator_field("TransmissionOperator", _(u"Results transmitted by")),
         choice_field("TransmittedReportVersion", _(u"Reported version sent"),
-                     REPORT_VERSION_VOCAB),
+                     REPORT_VERSION_VOCAB, TransmittedVersionField),
         text_field("AnalysisRemarkType", _(u"Analysis type for remarks")),
         remarks_field("AnalysisRemarkDetail", _(u"Analysis details")),
     ]),

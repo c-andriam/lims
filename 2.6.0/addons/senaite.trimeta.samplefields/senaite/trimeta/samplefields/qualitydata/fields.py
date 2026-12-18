@@ -140,9 +140,31 @@ def count_field(name, label):
     )
 
 
-def choice_field(name, label, vocabulary):
-    """(5) Choix dans une liste fixe quelconque."""
-    return ExtStringField(
+class TransmittedVersionField(ExtStringField):
+    """Preserve a declared V5 even on imports bypassing widget validation."""
+    security = ClassSecurityInfo()
+
+    def locked(self, instance, value):
+        # Read storage directly: get() may initialize an absent field via set().
+        try:
+            previous = self.getStorage().get(self.getName(), instance)
+        except AttributeError:
+            return False
+        return previous == "5" and value != "5"
+
+    def validate(self, value, instance, *args, **kwargs):
+        if self.locked(instance, value):
+            return _(u"V5 conservée. Décision du responsable requise.")
+        return super(TransmittedVersionField, self).validate(value, instance, *args, **kwargs)
+
+    def set(self, instance, value, **kwargs):
+        if self.locked(instance, value):
+            raise ValueError("V5 locked pending supervisor decision")
+        return super(TransmittedVersionField, self).set(instance, value, **kwargs)
+
+
+def choice_field(name, label, vocabulary, field_type=ExtStringField):
+    return field_type(
         name,
         required=False,
         vocabulary=vocab.as_displaylist(vocabulary),

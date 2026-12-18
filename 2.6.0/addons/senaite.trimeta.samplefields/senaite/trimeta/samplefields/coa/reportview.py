@@ -44,7 +44,8 @@ from zope.i18nmessageid import MessageFactory
 from senaite.trimeta.samplefields.coa.validation import validation_details
 from senaite.trimeta.samplefields.coa.publication import publication_details, public_person_name
 from senaite.trimeta.samplefields.coa.precision import format_coa_number
-from senaite.trimeta.samplefields.coa.laboratory import laboratory_identity, footer_lines, reproduction_notice
+from senaite.trimeta.samplefields.coa.laboratory import (
+    laboratory_identity, laboratory_number, footer_lines, reproduction_notice)
 from senaite.trimeta.samplefields.compat import to_text
 from senaite.trimeta.samplefields.worksheet.export import worksheet_result
 
@@ -155,8 +156,8 @@ class CoaValidationMixin(object):
         lab = self.laboratory.instance
         return laboratory_identity(
             name=lab.getName(), postal=lab.getPostalAddress(),
-            physical=lab.getPhysicalAddress(), phone=lab.getPhone(),
-            fax=lab.getFax(), email=lab.getEmailAddress(),
+            physical=lab.getPhysicalAddress(), phone=laboratory_number(lab, "Phone"),
+            fax=laboratory_number(lab, "Fax"), email=lab.getEmailAddress(),
             website=lab.getLabURL())
 
     def coa_reproduction_notice(self):

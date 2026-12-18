@@ -121,3 +121,26 @@ Le compteur ne prouve ni réception client ni transmission.
 Le scénario check-ci-readback.py vérifie également les contrôles HPLC,
 les informations de transmission, le refus de sortie d’un matériel NOK,
 la prochaine vérification et les cinq ratios natifs en environnement isolé.
+
+## Preuves du 18 décembre 2026 et limites de réception
+
+Le commit bfe1dee4929fdbdf909da87292f27693f1f2e684 a réussi les deux suites
+[applicative](https://github.com/c-andriam/lims/actions/runs/50254600934)
+et [navigateur](https://github.com/c-andriam/lims/actions/runs/50254600925).
+Le job 154998221875 remplace pour cette réception le premier essai
+50253831015 interrompu sur la recherche du dossier des calculs.
+
+| Suivi | Résultat vérifié sur bfe1dee |
+|---|---|
+| FIN-001, FIN-004 | Les six PDF FR/EN ont deux pages chacun. Pagination, statuts, QR, Code 128, coordonnées du spécimen et conservation des archives testés. |
+| FIN-002 | Téléphone natif rendu sur le spécimen. Le complément suivant teste les champs professionnels de secours sous contrôle de lecture et conserve le fax masqué dans le pied de page. |
+| FIN-003 | Les six QR décodés correspondent aux URL des échantillons synthétiques. La cible HTTPS du site réel reste à vérifier sur le domaine de recette. |
+| FIN-005, FIN-006 | Stock, anciennes fiches, mouvements, refus NOK, historique, échéance métrologique, sauvegarde et restauration synthétiques réussis. |
+| FIN-007 | Refus des associations après décision et conservation des preuves vérifiés. Les tests supplémentaires concernent deux écritures simultanées et le changement concurrent du lot. Aucune attribution rétroactive à une partition ou à un nouvel essai. |
+| FIN-008 | Les deux suites sont vertes pour cette révision. Chaque nouvelle révision est à vérifier séparément. |
+| FIN-009 | Les cinq calculs SENAITE natifs, leurs dépendances, la conservation de V5 et le refus de V6 sont vérifiés en recette. Aucun mot-clé fictif n’est affecté au site réel. |
+
+La réception du site cible nécessite le catalogue actif, les unités et limites
+validées par méthode, les comptes de recette représentatifs et le domaine
+HTTPS. Les rôles externes et mixtes restent cloisonnés. La réception métier
+doit être effectuée par les responsables du laboratoire. Aucun envoi réel.

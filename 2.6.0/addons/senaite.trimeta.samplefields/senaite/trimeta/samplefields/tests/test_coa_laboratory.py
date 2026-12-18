@@ -39,6 +39,34 @@ class TestLaboratoryIdentity(unittest.TestCase):
         self.assertEqual(footer_lines(data, "Phone", "Fax"),
                          [u"Phone : 123 • lab@example.invalid"])
 
+    def test_native_number_fallback_respects_visibility(self):
+        from senaite.trimeta.samplefields.coa.laboratory import laboratory_number
+
+        class Laboratory(object):
+            def getPhone(self):
+                return " 123 "
+
+            def getField(self, name):
+                return self if name == "BusinessFax" else None
+
+            def checkPermission(self, mode, instance):
+                return mode == "view" and self.visible
+
+            def get(self, obj):
+                if not self.visible:
+                    raise AssertionError("Hidden field read")
+                return "456"
+
+        lab = Laboratory()
+        lab.visible = False
+        self.assertEqual(laboratory_number(lab, "Phone"), "123")
+        self.assertEqual(laboratory_number(lab, "Fax"), "")
+        lab.visible = True
+        self.assertEqual(laboratory_number(lab, "Fax"), "456")
+        lab.getPhone = None
+        self.assertEqual(laboratory_number(lab, "Phone"), "")
+        self.assertRaises(ValueError, laboratory_number, lab, "Mobile")
+
     def test_fax_only_is_hidden(self):
         self.assertEqual(footer_lines(laboratory_identity(fax="456"), "Phone", "Fax"),
                          [])

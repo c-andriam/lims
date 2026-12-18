@@ -50,6 +50,21 @@ def website_href(value):
     return u""
 
 
+def laboratory_number(lab, name):
+    """Prefer the native public value. Never infer a personal mobile number."""
+    if name not in ("Phone", "Fax"):
+        raise ValueError("Unsupported laboratory coordinate")
+    getter = getattr(lab, "get" + name, None)
+    primary = clean(getter()) if callable(getter) else u""
+    if primary:
+        return primary
+    # A fallback must correspond to a real, readable field on Laboratory.
+    field = lab.getField("Business" + name)
+    if field is None or not field.checkPermission("view", lab):
+        return u""
+    return clean(field.get(lab))
+
+
 def laboratory_identity(name=None, postal=None, physical=None, phone=None,
                         fax=None, email=None, website=None):
     """Un seul nom officiel, pas de fusion d'adresses distinctes."""

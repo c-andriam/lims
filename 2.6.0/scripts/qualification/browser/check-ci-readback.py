@@ -963,6 +963,11 @@ try:
     require(result.wasSuccessful(), "Metadata concurrency qualification failed")
     print("PASS concurrent metadata decisions, exactly one committed approval")
 
+    from senaite.trimeta.samplefields.tests.test_evidence_concurrency import test_suite as evidence_suite
+    result = unittest.TextTestRunner(verbosity=2).run(evidence_suite())
+    require(result.wasSuccessful(), "Lot and V5 concurrency qualification failed")
+    print("PASS concurrent stock revisions, duplicate associations and competing V5")
+
     # Real PDF generation and storage, never SMTP or a production database.
     import hashlib
     from senaite.impress.interfaces import IPdfReportStorage
@@ -1627,6 +1632,15 @@ try:
             field = demo.getField(key)
             field.set(demo, value)
             require(field.get(demo) == value, "Quality data mismatch: " + key)
+        version_field = demo.getField("TransmittedReportVersion")
+        for replacement in ("", "1", "4"):
+            try:
+                version_field.set(demo, replacement)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Declared V5 downgraded")
+            require(version_field.get(demo) == "5", "Declared V5 lost")
         demo.getField("C4C5AssayDate").set(demo, DateTime("2026/12/15"))
         require(str(civil(demo.getField("C4C5AssayDate").get(demo))) == "2026-12-15",
                 "C4/C5 date mismatch")
