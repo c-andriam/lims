@@ -79,3 +79,27 @@ Les seuils et méthodes doivent provenir du catalogue qualifié.
 Références méthodologiques générales
 - [Eurachem, aptitude des méthodes analytiques](https://dev.eurachem.org/images/stories/Guides/pdf/MV_guide_2nd_ed_EN.pdf)
 - [NIST GLP 9, arrondis](https://www.nist.gov/system/files/documents/2019/05/14/glp-9-rounding-20190506.pdf)
+
+## Contrôle avant livraison
+
+Depuis une instance de recette isolée contenant cette version de l’extension,
+fournir le nom du site et le chemin du mapping JSON des neuf services.
+Utiliser le lanceur de l’instance qui a accès à sa base de recette.
+
+```sh
+TRIMETA_SITE_ID=senaite TRIMETA_RATIO_MAPPING=/chemin/mapping.json \
+    bin/instance run /chemin/2.6.0/scripts/check-ratio-catalog.py
+```
+
+Le contrôle ne configure rien. Il annule la transaction et affiche uniquement
+l’état des cinq cellules quand le catalogue est lisible. Une cible non
+configurée, une formule ou une dépendance divergente, une unité incompatible,
+un mot-clé absent, inactif ou ambigu font échouer le contrôle. Un succès
+ne valide ni les seuils locaux ni l’équivalence métier des méthodes.
+
+Le contrôle de cohérence compare le résultat SENAITE aux mesures sources
+sans arrondir les entrées. Il vérifie par multiplication les deux bornes
+qui donnent la valeur affichée à deux décimales, avec la convention
+ROUND_HALF_UP existante. Pour un ratio positif qui serait affiché à zéro,
+la valeur stockée reste visible à sa précision native et les bornes utilisent
+son dernier chiffre. Aucun résultat en base n’est réécrit.

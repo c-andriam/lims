@@ -144,3 +144,16 @@ La réception du site cible nécessite le catalogue actif, les unités et limite
 validées par méthode, les comptes de recette représentatifs et le domaine
 HTTPS. Les rôles externes et mixtes restent cloisonnés. La réception métier
 doit être effectuée par les responsables du laboratoire. Aucun envoi réel.
+
+## Renforcement après la recette 50255464006
+
+Les suites du commit 0898120 ont réussi, y compris les conflits ZODB
+sur les associations de lot, la modification concurrente du stock et la
+création simultanée de V5. Le champ de transmission déclaré V5 est protégé.
+Désormais, dès qu’une édition atteint V5, le verrou s’applique à tout
+l’échantillon dans les deux langues. Le téléchargement des fichiers
+archivés reste soumis aux mêmes permissions.
+
+Les contrôles de cohérence J32–J36 et la vérification sans écriture du
+catalogue sont décrits dans docs/phase2/ratios-analytiques.md. Les preuves
+de recette synthétique et les prérequis du site réel restent distincts.

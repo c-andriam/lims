@@ -1307,11 +1307,11 @@ try:
     parent_permission = getSecurityManager().checkPermission("Add portal content", sample)
     require(not parent_permission, "Fixture no longer exercises published add restriction")
 
-    def reissue(context, method="POST", csrf=True):
+    def reissue(context, method="POST", csrf=True, language_index=0):
         prepare(method=method, token=createToken() if csrf else None)
         current = queryMultiAdapter((context, request), IPdfReportStorage)
         return current.store(forged, "untrusted", [api.get_uid(sample)],
-                             metadata={"template": TEMPLATES[0]})
+                             metadata={"template": TEMPLATES[language_index]})
 
     denied_report(lambda: reissue(sample, method="GET"))
     denied_report(lambda: reissue(sample, csrf=False))
@@ -1420,9 +1420,11 @@ try:
         fifth_bytes = get_pdf(fifth).data
         at_limit = report_ids(sample)
         denied_report(lambda: reissue(sample))
+        denied_report(lambda: reissue(sample, language_index=1))
+        require(sample._trimeta_generations["en"] == 1, "Cross-language limit bypass")
         require(report_ids(sample) == at_limit and get_pdf(fifth).data == fifth_bytes
                 and sample._trimeta_generations["fr"] == 5, "V5 changed after refused V6")
-        print("PASS V5 preserved and V6 denied")
+        print("PASS V5 preserved and V6 denied across FR and EN")
         login("Client")
         require(readable_report_pdf(released).data == archived,
                 "Historical PDF lost after A-B-A review")
@@ -1567,7 +1569,7 @@ try:
                 values_by_service[service_uid] = result
         # Exercise native SENAITE calculations on exact, unit-compatible
         # synthetic operands. All objects are rolled back with this fixture.
-        from senaite.trimeta.samplefields.coa.ratios import build_plan, configure_ratios
+        from senaite.trimeta.samplefields.coa.ratios import build_plan, configure_ratios, check_catalog
         from senaite.trimeta.samplefields.security.ajax import validate_calculated_result
         mapping = dict(vanilline="QAVAN", phb="QAPHB", acide_vanillique="QAAV",
                                acide_phb="QAAPHB", J32="QAR32", J33="QAR33", J34="QAR34",
@@ -1586,7 +1588,12 @@ try:
             derived.getField("Unit").set(derived, "")
             derived.reindexObject()
             ratio_uids.append(api.get_uid(derived))
+        require(set(check_catalog(mapping, demo_services).values()) == {"unconfigured"},
+                "Preflight missed unconfigured targets")
         configure_ratios(mapping, demo_services, calc_folder)
+        require(set(check_catalog(mapping, demo_services).values()) == {"configured"},
+                "Preflight missed configured targets")
+        print("PASS native catalogue read-only checks before and after configuration")
         try:
             configure_ratios(mapping, demo_services, calc_folder)
         except ValueError:
@@ -1612,6 +1619,19 @@ try:
         require(not current_approval(ratio_sample) and not report_ids(ratio_sample),
                 "Ratio fixture must not publish")
         print("PASS J32-J36 five native calculations and exact dependency pairs")
+        from senaite.trimeta.samplefields.coa.ratios import validate_ratio
+        changed = by_key["QAR32"]
+        changed.getField("Result").set(changed, "6.01")
+        try:
+            validate_ratio(changed)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Wrong positive ratio accepted")
+        success = changed.calculateResult(override=True, cascade=False)
+        validate_calculated_result(changed, success=bool(success))
+        require(Decimal(str(changed.getResult())) == 6, "Native ratio recovery failed")
+        print("PASS wrong positive ratio refused and native recalculation verified")
         demo = create_analysisrequest(client, request, {
             "Client": client, "Contact": other.getContact(),
             "SampleType": other.getSampleType(),

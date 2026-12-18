@@ -67,7 +67,8 @@ def next_generation(sample, language, transmitted=None):
     if declared and declared not in ("1", "2", "3", "4", "5"):
         raise ValueError("Invalid transmitted version")
     current = max(counters.get(language, 0), int(declared or "0"))
-    if current >= MAX_GENERATION:
+    # V5 is a stop for the sample, including a switch of report language.
+    if current >= MAX_GENERATION or any(n >= MAX_GENERATION for n in counters.values()):
         raise GenerationLimit("V5 atteinte. Decision du responsable requise.")
     return current + 1
 

@@ -23,7 +23,15 @@ def worksheet_result(analysis, fallback, decimalmark="."):
         return fallback
     value = stored_numeric_result(analysis.getResult(),
                                   analysis.getDetectionLimitOperand(), decimalmark)
-    return fallback if value is None else format_measure(value, decimalmark)
+    if value is None:
+        return fallback
+    formatted = format_measure(value, decimalmark)
+    if formatted in ("0.00", "0,00"):
+        from senaite.trimeta.samplefields.coa.ratios import registered_ratio
+        from senaite.trimeta.samplefields.dashboard.results import to_number
+        if registered_ratio(analysis) and to_number(value):
+            return value
+    return formatted
 
 
 def present_calculated_result(item):

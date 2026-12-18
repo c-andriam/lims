@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Native ratio definitions, explicit setup and result checks."""
 import re
+from decimal import Decimal, localcontext
 
 try:
     TEXT = basestring
@@ -35,13 +36,13 @@ def build_plan(keywords):
             for cell, numerator, denominator in RATIOS]
 
 
-def configure_ratios(mapping, services, calculations):
-    """Internal setup for five explicitly selected, unconfigured services.
+def _matches_formula(calculation, spec):
+    formula = calculation.getMinifiedFormula()
+    return isinstance(formula, TEXT) and formula.replace(" ", "") == spec["formula"].replace(" ", "")
 
-    Never commit, grant permissions or modify a previously configured
-    calculation. The caller supplies native folders in the current site.
-    """
-    import transaction
+
+def _inspect_catalog(mapping, services):
+    """Classify without changing the site or returning any sample data."""
     from bika.lims import api
     plan = build_plan(mapping)
     selected = {}
@@ -60,11 +61,40 @@ def configure_ratios(mapping, services, calculations):
              for key in ANALYTES}
     if len(units) != 1 or not all(units):
         raise ValueError("Incompatible source units")
+    states = {}
     for spec in plan:
         target = selected[spec["keyword"]]
-        if (target.getCalculation() is not None
-                or (target.getField("Unit").get(target) or "").strip() not in ("", "1")):
-            raise ValueError("Expected unconfigured dimensionless target: " + spec["cell"])
+        cell = spec["cell"]
+        if (target.getField("Unit").get(target) or "").strip() not in ("", "1"):
+            raise ValueError("Expected dimensionless target: " + cell)
+        calc = target.getCalculation()
+        if calc is None:
+            states[cell] = "unconfigured"
+            continue
+        expected = {api.get_uid(selected[spec[key]]) for key in ("numerator", "denominator")}
+        if (getattr(calc, "_trimeta_ratio_keywords", None) != mapping
+                or not _matches_formula(calc, spec)
+                or set(calc.getRawDependentServices()) != expected):
+            raise ValueError("Unexpected existing calculation: " + cell)
+        states[cell] = "configured"
+    return plan, selected, states
+
+
+def check_catalog(mapping, services):
+    return _inspect_catalog(mapping, services)[2]
+
+
+def configure_ratios(mapping, services, calculations):
+    """Internal setup for five explicitly selected, unconfigured services.
+
+    Never commit, grant permissions or modify a previously configured
+    calculation. The caller supplies native folders in the current site.
+    """
+    import transaction
+    from bika.lims import api
+    plan, selected, states = _inspect_catalog(mapping, services)
+    if any(state != "unconfigured" for state in states.values()):
+        raise ValueError("Existing calculations must not be replaced")
     checkpoint = transaction.savepoint(optimistic=True)
     try:
         for spec in plan:
@@ -91,6 +121,38 @@ def configure_ratios(mapping, services, calculations):
     return plan
 
 
+def registered_ratio(analysis):
+    calculation = getattr(analysis, "getCalculation", lambda: None)()
+    return getattr(calculation, "_trimeta_ratio_keywords", None) is not None
+
+
+def check_report_value(numerator, denominator, result):
+    """Compare at display precision using exact products, not float division.
+
+    For a reported value r and reporting step s, positive half-up rounding
+    requires (r-s/2)*d <= n < (r+s/2)*d. Sub-cent results display the
+    stored decimal instead, so use its own last decimal place.
+    """
+    from senaite.trimeta.samplefields.result_precision import format_measure
+    if not denominator:
+        raise ValueError("Zero ratio denominator")
+    if bool(numerator) != bool(result):
+        raise ValueError("Unexpected zero in ratio")
+    if not numerator:
+        return
+    displayed = Decimal(format_measure(str(result)))
+    step = Decimal("0.01")
+    if not displayed:
+        displayed = result
+        step = Decimal((0, (1,), result.as_tuple().exponent))
+    with localcontext() as context:
+        context.prec = (len(displayed.as_tuple().digits)
+                        + len(denominator.as_tuple().digits) + 4)
+        half = step / 2
+        if not (displayed - half) * denominator <= numerator < (displayed + half) * denominator:
+            raise ValueError("Native ratio disagrees with source measurements")
+
+
 def validate_ratio(analysis):
     """Only guard explicitly registered workbook ratios, never infer by title."""
     from senaite.trimeta.samplefields.compat import to_text
@@ -104,7 +166,7 @@ def validate_ratio(analysis):
     if len(specs) != 1:
         raise ValueError("Unexpected ratio keyword")
     spec = specs[0]
-    if calculation.getMinifiedFormula().replace(" ", "") != spec["formula"].replace(" ", ""):
+    if not _matches_formula(calculation, spec):
         raise ValueError("Unexpected ratio formula")
     dependencies = list(analysis.getDependencies())
     inputs = dict((item.getKeyword(), item) for item in dependencies)
@@ -113,7 +175,8 @@ def validate_ratio(analysis):
 
     def measured(item):
         value = to_number(item.getResult())
-        if (value is None or value < 0 or item.getDetectionLimitOperand()
+        if (value is None or value < 0 or abs(value.adjusted()) > 1000
+                or len(value.as_tuple().digits) > 1000 or item.getDetectionLimitOperand()
                 or item.getResultType() != "numeric" or item.getResultOptions()):
             raise ValueError("Expected an uncensored quantitative result")
         return value
@@ -125,9 +188,4 @@ def validate_ratio(analysis):
         raise ValueError("Ratio requires identical explicit source units")
     if to_text(analysis.getUnit()).strip() not in ("", "1"):
         raise ValueError("Dimensionless ratio required")
-    if not measured(denominator):
-        raise ValueError("Zero ratio denominator")
-    # Native SENAITE remains the sole calculator. Never substitute zero
-    # for a missing result or use a rounded display value as an input.
-    if bool(measured(numerator)) != bool(measured(analysis)):
-        raise ValueError("Unexpected zero in ratio")
+    check_report_value(measured(numerator), measured(denominator), measured(analysis))

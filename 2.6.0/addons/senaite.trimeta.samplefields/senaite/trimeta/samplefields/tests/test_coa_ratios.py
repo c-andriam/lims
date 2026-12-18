@@ -46,6 +46,34 @@ class TestRatioGuards(unittest.TestCase):
         self.n.getDetectionLimitOperand = lambda: "<"
         self.assertRaises(ValueError, validate_ratio, self.r)
 
+    def test_wrong_positive_ratio_is_refused(self):
+        self.r.getResult = lambda: "51.61"
+        self.assertRaises(ValueError, validate_ratio, self.r)
+        self.r.getResult = lambda: "6"
+        self.assertRaises(ValueError, validate_ratio, self.r)
+
+    def test_check_uses_unrounded_inputs_and_half_up_at_report_precision(self):
+        self.n.getResult = lambda: "0,01005"
+        self.d.getResult = lambda: "0.01"
+        self.r.getResult = lambda: "1.005"
+        validate_ratio(self.r)
+        self.r.getResult = lambda: "1.004999"
+        self.assertRaises(ValueError, validate_ratio, self.r)
+        self.n.getResult = lambda: "1"
+        self.d.getResult = lambda: "3"
+        self.r.getResult = lambda: "0.333333333333"
+        validate_ratio(self.r)
+
+    def test_very_small_ratio_does_not_display_as_zero(self):
+        from senaite.trimeta.samplefields.worksheet.export import worksheet_result
+        self.n.getResult = lambda: "0.0000615"
+        self.d.getResult = lambda: "0.05"
+        self.r.getResult = lambda: "0.00123"
+        validate_ratio(self.r)
+        self.assertEqual(worksheet_result(self.r, "", ","), "0,00123")
+        self.r.getResult = lambda: "0.004"
+        self.assertRaises(ValueError, validate_ratio, self.r)
+
     def test_zero_numerator_only(self):
         self.n.getResult = lambda: "0"
         self.assertRaises(ValueError, validate_ratio, self.r)

@@ -35,6 +35,7 @@ class TestCoaPublication(unittest.TestCase):
         from senaite.trimeta.samplefields.coa.publication import GenerationLimit
         blocked = Record()
         self.assertRaises(GenerationLimit, record_generation, sample, blocked, "fr")
+        self.assertRaises(GenerationLimit, record_generation, sample, blocked, "en")
         self.assertEqual(generation_label(blocked), "")
         self.assertEqual(generation_label(report), "FR-5")
         self.assertEqual(sample._trimeta_generations, {"fr": 5, "en": 1})
