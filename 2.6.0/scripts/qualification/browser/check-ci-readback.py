@@ -1410,6 +1410,14 @@ try:
         require_current_attachment(latest_reports[0])
         require(generation_label(new_reports[0]) == "FR-3"
                 and generation_label(latest_reports[0]) == "FR-4", "Reissue numbering mismatch")
+        fifth = reissue(sample)[0]
+        require(generation_label(fifth) == "FR-5", "Missing V5")
+        fifth_bytes = get_pdf(fifth).data
+        at_limit = report_ids(sample)
+        denied_report(lambda: reissue(sample))
+        require(report_ids(sample) == at_limit and get_pdf(fifth).data == fifth_bytes
+                and sample._trimeta_generations["fr"] == 5, "V5 changed after refused V6")
+        print("PASS V5 preserved and V6 denied")
         login("Client")
         require(readable_report_pdf(released).data == archived,
                 "Historical PDF lost after A-B-A review")
@@ -1554,30 +1562,32 @@ try:
                 values_by_service[service_uid] = result
         # Exercise native SENAITE calculations on exact, unit-compatible
         # synthetic operands. All objects are rolled back with this fixture.
-        from senaite.trimeta.samplefields.coa.ratios import build_plan
+        from senaite.trimeta.samplefields.coa.ratios import build_plan, configure_ratios
         from senaite.trimeta.samplefields.security.ajax import validate_calculated_result
-        plan = build_plan(dict(vanilline="QAVAN", phb="QAPHB", acide_vanillique="QAAV",
+        mapping = dict(vanilline="QAVAN", phb="QAPHB", acide_vanillique="QAAV",
                                acide_phb="QAAPHB", J32="QAR32", J33="QAR33", J34="QAR34",
-                               J35="QAR35", J36="QAR36"))
+                               J35="QAR35", J36="QAR36")
+        plan = build_plan(mapping)
         sources = {"QAVAN": "12", "QAPHB": "2", "QAAV": "6", "QAAPHB": "4"}
         service_map = {api.get_object_by_uid(key).getKeyword(): key for key in demo_uids}
         ratio_uids = [service_map[key] for key in sorted(sources)]
-        calc_folder = utils.get_setup_folder(site, "calculations")
+        from senaite.trimeta.samplefields.defaults import get_setup_folder
+        calc_folder = get_setup_folder(site, "calculations")
         for spec in plan:
-            calc = api.create(calc_folder, "Calculation", title="QA " + spec["cell"])
-            calc.setFormula(spec["formula"])
-            calc.reindexObject()
-            require(set(calc.getRawDependentServices()) == set(
-                service_map[spec[k]] for k in ("numerator", "denominator")),
-                "Wrong native ratio dependencies " + spec["cell"])
             derived = api.create(demo_services, "AnalysisService",
                                  title="QA ratio " + spec["cell"], Keyword=spec["keyword"],
                                  Category=api.get_object_by_uid(service_map["QAVAN"]).getCategory(),
                                  Price="10.00")
-            derived.setCalculation(calc)
-            derived.setUseDefaultCalculation(False)
+            derived.getField("Unit").set(derived, "")
             derived.reindexObject()
             ratio_uids.append(api.get_uid(derived))
+        configure_ratios(mapping, demo_services, calc_folder)
+        try:
+            configure_ratios(mapping, demo_services, calc_folder)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Existing ratio configuration overwritten")
         ratio_sample = create_analysisrequest(client, request, {
             "Client": client, "Contact": other.getContact(), "SampleType": other.getSampleType(),
             "DateSampled": DateTime("2026/12/14 09:00:00"), "SampleCode": "QA-RATIOS"},

@@ -267,6 +267,8 @@ def validate_calculated_result(analysis, success=None):
             "Missing scientific calculated result"
         )
 
+    from senaite.trimeta.samplefields.coa.ratios import validate_ratio
+    validate_ratio(analysis)
     if not analysis.getStringResult():
 
         try:

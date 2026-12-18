@@ -16,7 +16,8 @@ from senaite.impress.publishview import PublishView
 from senaite.impress.storage import PdfReportStorageAdapter
 
 from senaite.trimeta.samplefields.coa.pdf import get_pdf
-from senaite.trimeta.samplefields.coa.publication import record_generation
+from senaite.trimeta.samplefields.coa.publication import (
+    next_generation, record_generation, GenerationLimit)
 from senaite.trimeta.samplefields.coa.metadata import require_approved_metadata
 from senaite.trimeta.samplefields.security.events import enforce_transition
 from senaite.trimeta.samplefields.security.ledger import read_ledger, current_approval
@@ -34,6 +35,13 @@ def require_publishable(sample):
         raise Unauthorized("Scientific approval required")
     transition = "republish" if state == "published" else "publish"
     enforce_transition(sample, transition)
+    from senaite.trimeta.samplefields.security.scientific_scope import resolve_sample_analyses
+    from senaite.trimeta.samplefields.coa.ratios import validate_ratio
+    try:
+        for item in resolve_sample_analyses(sample):
+            validate_ratio(item)
+    except ValueError:
+        raise Unauthorized("Invalid analytical ratio")
     return read_ledger(sample)["snapshot"]
 
 
@@ -91,18 +99,34 @@ def _create_reissued_report(context, request, sample, uid, binary, html, metadat
     return report
 
 
+def edition_floor(sample, language):
+    field = sample.getField("TransmittedReportVersion")
+    if field is None:
+        raise Unauthorized("Missing report version field")
+    declared = field.get(sample)
+    try:
+        next_generation(aq_base(sample), language, declared)
+    except GenerationLimit as error:
+        raise Unauthorized(str(error))
+    return declared
+
+
 class FinalReportStorage(PdfReportStorageAdapter):
 
     def store(self, pdf, html, uids, metadata=None):
         template = (metadata or {}).get("template")
         if template not in TEMPLATES or not uids or len(set(uids)) != len(uids):
             raise Unauthorized("Unsupported final report")
+        language = "fr" if template == TEMPLATES[0] else "en"
         samples = [api.get_object_by_uid(uid) for uid in uids]
         bindings = [approved_report_binding(sample) for sample in samples]
         published = [api.get_workflow_status_of(sample) == "published" for sample in samples]
         for sample, reissue in zip(samples, published):
             if reissue:
                 require_reissue_scope(self.context, self.request, sample)
+        # Preflight the whole batch before rendering or creating any report.
+        for sample in samples:
+            edition_floor(sample, language)
         checkpoint = transaction.savepoint(optimistic=True)
         try:
             view = PublishView(self.context, self.request)
@@ -132,8 +156,8 @@ class FinalReportStorage(PdfReportStorageAdapter):
                 report._trimeta_coa_approval_digest = decision
                 report._trimeta_final_evidence = (
                     snapshot, hashlib.sha256(binary).hexdigest())
-                record_generation(aq_base(sample), aq_base(report),
-                                  "fr" if template == TEMPLATES[0] else "en")
+                record_generation(aq_base(sample), aq_base(report), language,
+                                  edition_floor(sample, language))
                 reports.append(report)
             return reports
         except Exception:

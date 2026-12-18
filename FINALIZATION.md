@@ -111,7 +111,12 @@ PDF définitif enregistré après installation. Les aperçus, refus et
 transactions annulées ne consomment aucun numéro. Les anciens rapports
 restent sans numéro. La colonne Édition COA de la liste et de l’export
 montre le numéro du fichier, indépendamment de la version de transmission
-déclarée D58. Aucun blocage automatique de publication après cinq fichiers.
+déclarée D58. Décision du 18 décembre : conserver la V5 et refuser une nouvelle
+édition jusqu’à décision du responsable. La version transmise déclarée
+est un minimum commun aux deux langues. Le compteur de chaque langue
+ne peut pas reculer si cette déclaration est modifiée. Le contrôle précède
+la génération du lot entier. Ni une lecture ni le renvoi autorisé du
+même fichier ne créent de version. Aucun contournement automatique.
 Le compteur ne prouve ni réception client ni transmission.
 Le scénario check-ci-readback.py vérifie également les contrôles HPLC,
 les informations de transmission, le refus de sortie d’un matériel NOK,

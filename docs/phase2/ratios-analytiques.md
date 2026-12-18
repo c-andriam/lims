@@ -54,3 +54,28 @@ sources et les cinq calculs natifs, vérifie les dépendances et le recalcul
 SENAITE sur des valeurs exactes. Aucune affectation de mots-clés réels,
 aucun résultat publié. Les valeurs limites et les règles de publication
 restent tributaires du catalogue et des décisions du laboratoire.
+
+## Paramétrage explicite et contrôles
+
+Dans une transaction de configuration autorisée, configure_ratios(mapping,
+services, calculations) reçoit les deux dossiers natifs Analysis Services
+et Calculations. Les neuf mots-clés doivent désigner des services actifs
+uniques. Les quatre sources doivent porter la même unité explicite. Les
+cinq cibles doivent être sans dimension et sans calcul existant. La routine
+n’écrase aucun calcul, vérifie les dépendances et annule les cinq associations
+en cas d’échec. Elle ne valide pas la transaction et ne s’exécute pas à
+l’installation. Vérifier au préalable que les services correspondent à
+la bonne méthode, au même échantillon et à la même base d’expression.
+
+Seuls les calculs explicitement associés sont soumis au contrôle des ratios.
+Le recalcul reste natif. À la génération définitive, une mesure absente,
+non numérique, censurée ou négative, un dénominateur nul, une unité
+incompatible, une formule modifiée ou une dépendance incorrecte bloquent
+le rapport. Les données d’entrée ne sont pas arrondies par l’extension.
+L’affichage conserve la convention existante du LIMS à deux décimales.
+Aucune limite de quantification locale ne peut être déduite du classeur.
+Les seuils et méthodes doivent provenir du catalogue qualifié.
+
+Références méthodologiques générales
+- [Eurachem, aptitude des méthodes analytiques](https://dev.eurachem.org/images/stories/Guides/pdf/MV_guide_2nd_ed_EN.pdf)
+- [NIST GLP 9, arrondis](https://www.nist.gov/system/files/documents/2019/05/14/glp-9-rounding-20190506.pdf)

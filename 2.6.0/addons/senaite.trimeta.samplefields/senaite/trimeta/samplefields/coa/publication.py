@@ -48,22 +48,40 @@ def publication_details(state, newest_first_history, display_name):
     return result
 
 
-def record_generation(sample, report, language):
-    """Call with acquisition stripped, inside the storage savepoint only.
+MAX_GENERATION = 5
 
-    Each sample owns two high-water marks. Replace the entire dictionary
-    so ZODB detects writes and concurrent generation conflicts. Never
-    derive a number by counting surviving files or editing old reports.
-    """
-    if language not in ("fr", "en") or hasattr(report, "_trimeta_generation"):
-        raise ValueError("Invalid or already numbered report")
+
+class GenerationLimit(ValueError):
+    """Supervisor review required before any further issue."""
+
+
+def next_generation(sample, language, transmitted=None):
+    if language not in ("fr", "en"):
+        raise ValueError("Invalid report language")
     counters = getattr(sample, "_trimeta_generations", {})
     if not isinstance(counters, dict) or any(
             key not in ("fr", "en") or type(number) is not int or number < 1
             for key, number in counters.items()):
         raise ValueError("Invalid generation sequence")
-    number = counters.get(language, 0) + 1
-    updated = dict(counters)
+    declared = to_text(transmitted).strip()
+    if declared and declared not in ("1", "2", "3", "4", "5"):
+        raise ValueError("Invalid transmitted version")
+    current = max(counters.get(language, 0), int(declared or "0"))
+    if current >= MAX_GENERATION:
+        raise GenerationLimit("V5 atteinte. Decision du responsable requise.")
+    return current + 1
+
+
+def record_generation(sample, report, language, transmitted=None):
+    """Call with acquisition stripped, inside the storage savepoint only.
+
+    Replace the mapping so ZODB detects concurrent writes. Do not derive
+    an edition by counting surviving files or editing archived reports.
+    """
+    if hasattr(report, "_trimeta_generation"):
+        raise ValueError("Already numbered report")
+    number = next_generation(sample, language, transmitted)
+    updated = dict(getattr(sample, "_trimeta_generations", {}))
     updated[language] = number
     sample._trimeta_generations = updated
     report._trimeta_generation = (language, number)

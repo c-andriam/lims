@@ -323,6 +323,7 @@ PURE_CASES = [
     ("test_csv_preview.py", None),
     ("test_coa_validation.py", None),
     ("test_coa_publication.py", None),
+    ("test_coa_ratios.py", None),
     ("test_coa_precision_pure.py", None),
     ("test_coa_language.py", None),
     ("test_coa_laboratory.py", None),

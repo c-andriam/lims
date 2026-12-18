@@ -28,14 +28,27 @@ class TestCoaPublication(unittest.TestCase):
         self.assertEqual(generation_label(other), "EN-1")
         self.assertRaises(ValueError, record_generation, sample, first, "fr")
         self.assertRaises(ValueError, record_generation, sample, Record(), "xx")
-        for n in range(2, 7):
+        for n in range(2, 6):
             report = Record()
             record_generation(sample, report, "fr")
             self.assertEqual(generation_label(report), "FR-%d" % n)
+        from senaite.trimeta.samplefields.coa.publication import GenerationLimit
+        blocked = Record()
+        self.assertRaises(GenerationLimit, record_generation, sample, blocked, "fr")
+        self.assertEqual(generation_label(blocked), "")
+        self.assertEqual(generation_label(report), "FR-5")
+        self.assertEqual(sample._trimeta_generations, {"fr": 5, "en": 1})
+        self.assertRaises(GenerationLimit, record_generation, sample, blocked, "en", "5")
         self.assertEqual(generation_label(first), "FR-1")
         self.assertEqual(generation_label(Record()), "")
         sample._trimeta_generations = {"fr": True}
         self.assertRaises(ValueError, record_generation, sample, Record(), "fr")
+
+    def test_declared_legacy_version_is_a_floor(self):
+        from senaite.trimeta.samplefields.coa.publication import next_generation, GenerationLimit
+        self.assertEqual(next_generation(object(), "fr", "4"), 5)
+        self.assertRaises(GenerationLimit, next_generation, object(), "fr", "5")
+        self.assertRaises(ValueError, next_generation, object(), "fr", "0")
 
     def test_publish_uses_real_event_not_generator(self):
         data = publication_details("published", [
