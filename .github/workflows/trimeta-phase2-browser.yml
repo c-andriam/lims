@@ -942,6 +942,19 @@ jobs:
               for value in (sample, code, title, result):
                   assert value in complete, (name, value)
               assert ("QAT-0001" if sample == "QAT-0002" else "QAT-0002") not in complete
+              # Values come from separate, already approval-bound sample fields.
+              # Check labels in both languages and distinct weights.
+              number = "2" if sample == "QAT-0002" else "1"
+              receipt, quantity, article, sheet = (
+                  ("Poids à la réception", "Quantité mise sous analyse", "Code article",
+                   "Numéro de fiche d'analyse") if name.endswith("-fr") else
+                  ("Weight at receipt", "Quantity under analysis", "Article code",
+                   "Analysis sheet number"))
+              for label, value in ((receipt, r"500(?:[.,]00)?"),
+                                   (quantity, r"100(?:[.,]00)?")):
+                  assert re.search(re.escape(label) + r"\s*\(g\)\s+" + value + r"\b", complete), (name, label)
+              assert re.search(re.escape(article) + r"\s+V-GNN\b", complete), (name, article)
+              assert re.search(re.escape(sheet) + r"\s+QA-FICHE-" + number + r"\b", complete), (name, sheet)
               for index, page in enumerate(pages, 1):
                   assert "Page %d %s %d" % (index, separator, len(pages)) in page, (name, index)
                   if marker:

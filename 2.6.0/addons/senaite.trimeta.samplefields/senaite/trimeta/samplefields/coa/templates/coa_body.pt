@@ -314,8 +314,12 @@
             <td tal:content="python:generator or view.coa_text(u'Not recorded', u'Non renseigné')"></td>
           </tr>
           <tr>
-            <td class="label" style="background-color:#eeeeee !important;"><span tal:content="python:view.coa_text(u'Sample weight', u'Poids de l\'échantillon')">Sample weight</span> (g)</td>
+            <td class="label" style="background-color:#eeeeee !important;"><span tal:content="python:view.coa_text(u'Weight at receipt', u'Poids à la réception')">Weight at receipt</span> (g)</td>
             <td tal:define="value model/ReceptionWeight|nothing" tal:content="python:view.coa_measure(value)"></td>
+          </tr>
+          <tr>
+            <td class="label" style="background-color:#eeeeee !important;"><span tal:content="python:view.coa_text(u'Quantity under analysis', u'Quantité mise sous analyse')">Quantity under analysis</span> (g)</td>
+            <td tal:define="value model/QuantityUnderAnalysis|nothing" tal:content="python:view.coa_measure(value)"></td>
           </tr>
         </table>
 
@@ -341,6 +345,14 @@
           <tr>
             <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Description', u'Désignation')">Designation</td>
             <td tal:define="value model/Designation|nothing" tal:content="python:view.coa_term(value) if value else u'—'"></td>
+          </tr>
+          <tr>
+            <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Article code', u'Code article')">Article code</td>
+            <td tal:define="value model/CodeArticle|nothing" tal:content="python:value or u'—'"></td>
+          </tr>
+          <tr>
+            <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Analysis sheet number', u'Numéro de fiche d\'analyse')">Analysis sheet number</td>
+            <td tal:define="value model/AnalysisSheetNumber|nothing" tal:content="python:value or u'—'"></td>
           </tr>
           <tr>
             <td class="label" style="background-color:#eeeeee !important;" tal:content="python:view.coa_text(u'Lot', u'Lot')">Lot</td>
