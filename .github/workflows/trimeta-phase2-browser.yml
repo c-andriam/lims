@@ -998,6 +998,18 @@ jobs:
               for label in labels[:-1]:
                   assert label in complete, (name, label)
               assert "DEMO-COA-001" in complete and "LOT-DEMO-FICTIF" in complete, name
+              # Identity, address and footer must be sourced from the native
+              # Laboratory object, not a hard-coded template.
+              for value in ("QA - Laboratoire fictif", "Adresse fictive QA",
+                            "000 Ville fictive", "Madagascar", "QA RESPONSABLE"):
+                  assert value in complete, (name, value)
+              phone_label = "Téléphone" if lang == "fr" else "Phone"
+              for page in pages:
+                  assert phone_label + " : 000 000 000" in page, (name, "footer phone")
+                  assert "laboratoire@example.invalid" in page, (name, "footer email")
+                  assert "https://laboratoire.example.invalid" in page, (name, "footer website")
+              assert ("Identité du laboratoire non renseignée" if lang == "fr" else
+                      "Laboratory identity not configured") not in complete, name
               for value in ("2.58", "0.50", "0.12", "0.05", "0.03", "28.00", "0.62"):
                   mark = "," if lang == "fr" else "."
                   assert value.replace(".", mark) in complete, (name, value)

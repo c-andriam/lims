@@ -1437,6 +1437,22 @@ try:
         from bika.lims.utils.analysisrequest import create_analysisrequest, receive_sample
         from bika.lims.interfaces import IWorksheetFolder
         prepare("GET")
+        # Populate official native fields only within this aborted demo savepoint.
+        # No real address, phone, email or website is asserted.
+        laboratory = site.bika_setup.laboratory
+        lab_fields = {
+            "Name": "QA - Laboratoire fictif",
+            "PhysicalAddress": {"address": "Adresse fictive QA", "zip": "000",
+                                "city": "Ville fictive", "country": "Madagascar"},
+            "Phone": "000 000 000",
+            "EmailAddress": "laboratoire@example.invalid",
+            "LabURL": "https://laboratoire.example.invalid",
+        }
+        for name, value in lab_fields.items():
+            field = laboratory.getField(name)
+            require(field is not None, "Missing native laboratory field: " + name)
+            field.set(laboratory, value)
+        laboratory.reindexObject()
         demo_categories = utils.get_setup_folder(site, "analysiscategories")
         demo_services = utils.get_setup_folder(site, "analysisservices")
         definitions = (
@@ -1453,6 +1469,9 @@ try:
         demo_uids = []
         values_by_service = {}
         demo_department = sample.getDepartments()[0]
+        demo_manager = demo_department.getManager()
+        demo_manager.getField("JobTitle").set(demo_manager, "QA RESPONSABLE")
+        demo_manager.reindexObject()
         for title, entries in definitions:
             category = api.create(demo_categories, "AnalysisCategory", title=title)
             category.setDepartment(api.get_uid(demo_department))

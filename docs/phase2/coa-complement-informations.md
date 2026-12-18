@@ -68,3 +68,20 @@ SMTP. Les tests PDF contrôlent les catégories, libellés, valeurs,
 marqueur provisoire et pagination FR/EN. Deux PDF de démonstration
 s'ajoutent aux quatre PDF de qualification habituels. L'identité
 complète du laboratoire et les codes graphiques restent à qualifier.
+
+## Contrôle visuel de la recette 74
+
+Les six PDF ont été produits en deux pages. Le spécimen français a été
+inspecté visuellement : synthèse et identification page 1, organoleptique,
+sept mesures en deux catégories et responsables page 2. Aucun chevauchement
+observé. Le bandeau bleu a disparu. La fiche Laboratory est vide dans la
+fixture de base, donc l'identité et le pied de page ne sont pas renseignés.
+Le spécimen enrichi renseigne l'objet natif uniquement dans le savepoint
+annulé, avec identité, adresse, téléphone et domaine example.invalid
+explicitement fictifs, ainsi que le titre du responsable. Le test vérifie
+le texte de l'en-tête et les coordonnées sur chaque page FR/EN. Les alertes
+ne créent plus de conteneur vide si aucun rapport n'est invalidé ; la
+véritable alerte rouge reste inchangée. Les QR codes et codes-barres ne
+sont pas visibles dans le PDF de recette 74. Leurs sources HTML sont des
+conteneurs destinés au JavaScript ; la génération graphique compatible
+avec le moteur PDF et sa lecture doivent être qualifiées séparément.

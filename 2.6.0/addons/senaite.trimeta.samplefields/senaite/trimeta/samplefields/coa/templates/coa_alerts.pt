@@ -1,7 +1,8 @@
 <tal:t define="collection view/collection;"
        i18n:domain="senaite.impress">
 
-  <div class="row section-alerts no-gutters">
+  <div class="row section-alerts no-gutters"
+       tal:condition="python:any(m.is_invalid() for m in collection)">
     <div class="w-100">
       <tal:model repeat="model collection">
         <div class="alert alert-danger" tal:condition="model/is_invalid">
