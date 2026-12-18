@@ -96,6 +96,8 @@ try:
             "EntryVoucher": "QA-ENTREE-%d" % n,
             "AnalysisSheetNumber": "QA-FICHE-%d" % n,
         }
+        if n == 1:
+            reception["ClientOrderNumber"] = "QA-PO-001"
         for name, value in reception.items():
             field = sample.getField(name)
             if field is None:

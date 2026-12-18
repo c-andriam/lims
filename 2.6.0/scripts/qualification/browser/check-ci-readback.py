@@ -830,6 +830,8 @@ try:
     login("Verifier")
     require(approval_form(sample) is None, "Verifier can approve")
     login("LabManager")
+    order_field = sample.getField("ClientOrderNumber")
+    require(order_field.get(sample) == "QA-PO-001", "Native order readback mismatch")
     decision = approval_form(sample)
     require(decision is not None, "Independent lab manager cannot approve")
     require(decision["fingerprint"] == original["snapshot"][2], "Approval form fingerprint mismatch")
@@ -860,6 +862,8 @@ try:
         point.rollback()
     approval_request(token=decision["token"])
     approved = current_approval(sample)
+    require(approved.get("coa_metadata_schema") == "trimeta-coa-metadata-v4",
+            "Unexpected order metadata schema")
     require(approved.get("coa_metadata_digest") == decision["coa_metadata"],
             "COA metadata not bound to approval")
     require(approved and approved["actor_id"] == "qa_labmanager"
@@ -877,9 +881,21 @@ try:
         reagent_unchanged()
     print("PASS reagent POST: final approval preserves immutable associations")
 
-    # Simulate a legacy approval only in an aborted savepoint.
+    # Even a matching digest with a superseded schema requires review.
     from senaite.trimeta.samplefields.security.ledger import ATTRIBUTE
     from senaite.trimeta.samplefields.coa.metadata import require_approved_metadata
+    point = transaction.savepoint(optimistic=True)
+    try:
+        record = read_ledger(sample)
+        old = dict(record["approvals"][-1], coa_metadata_schema="trimeta-coa-metadata-v3")
+        record["approvals"] = record["approvals"][:-1] + (old,)
+        setattr(sample, ATTRIBUTE, record)
+        deny(lambda: require_approved_metadata(sample))
+        require(approval_form(sample)["review"], "v3 review unavailable")
+    finally:
+        point.rollback()
+
+    # Simulate a legacy approval only in an aborted savepoint.
     point = transaction.savepoint(optimistic=True)
     try:
         record = read_ledger(sample)
@@ -1029,6 +1045,21 @@ try:
     # A change in an independently stored reference must also invalidate
     # the metadata binding while preserving the scientific graph.
     from senaite.trimeta.samplefields.coa.metadata import metadata_digest
+    point = transaction.savepoint(optimistic=True)
+    try:
+        order_field.set(sample, "QA-PO-002")
+        require(metadata_digest(sample) != approved["coa_metadata_digest"],
+                "Order change not detected")
+        require(protected_scientific_snapshot(sample)[2] == approved["snapshot"][2],
+                "Order changed scientific graph")
+        denied_report(lambda: require_current_attachment(reports[0]))
+        denied_report(lambda: adapter.store(forged, "untrusted", [api.get_uid(sample)],
+                                             metadata={"template": TEMPLATES[0]}))
+    finally:
+        point.rollback()
+    require(metadata_digest(sample) == approved["coa_metadata_digest"],
+            "Order rollback did not restore digest")
+    print("PASS order drift denies generation and attachment, v3 requires review")
     point = transaction.savepoint(optimistic=True)
     try:
         owner = sample.getClient()
@@ -1300,8 +1331,8 @@ try:
     login("LabManager")
     point = transaction.savepoint(optimistic=True)
     try:
-        original_designation = sample.getField("Designation").get(sample)
-        sample.getField("Designation").set(sample, "QA corrected published designation")
+        original_order = order_field.get(sample)
+        order_field.set(sample, "QA-PO-003")
         renewal = approval_form(sample)
         require(renewal and renewal["review"], "Published metadata review unavailable")
         previous_history = read_ledger(sample)["approvals"]
@@ -1334,7 +1365,7 @@ try:
 
         # A -> B -> A: equal metadata is not equal approval evidence.
         login("LabManager")
-        sample.getField("Designation").set(sample, original_designation)
+        order_field.set(sample, original_order)
         renewal = approval_form(sample)
         require(renewal and renewal["review"], "Return to original metadata not reviewable")
         require(renewal["coa_metadata"] == approved["coa_metadata_digest"],

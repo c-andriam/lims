@@ -969,6 +969,11 @@ jobs:
               # Values come from separate, already approval-bound sample fields.
               # Check labels in both languages and distinct weights.
               number = "2" if sample == "QAT-0002" else "1"
+              order = "Commande client (PO)" if name.endswith("-fr") else "Purchase order (PO)"
+              expected_po = "QA-PO-001" if number == "1" else "—"
+              assert order + " " + expected_po in complete, (name, order, expected_po)
+              if number == "2":
+                  assert "QA-PO-001" not in complete, name
               receipt, quantity, article, sheet = (
                   ("Poids à la réception", "Quantité mise sous analyse", "Code article",
                    "Numéro de fiche d'analyse") if name.endswith("-fr") else

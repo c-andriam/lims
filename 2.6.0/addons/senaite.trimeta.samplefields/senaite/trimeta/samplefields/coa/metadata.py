@@ -9,13 +9,13 @@ from senaite.trimeta.samplefields.security.fingerprint import scientific_fingerp
 from senaite.trimeta.samplefields.security.resolver import protect_read
 from senaite.trimeta.samplefields.security.snapshot import object_uid
 from senaite.trimeta.samplefields.security.ledger import current_approval
+from senaite.trimeta.samplefields.security.ledger import COA_METADATA_SCHEMA as SCHEMA
 from senaite.trimeta.samplefields.security.scientific_scope import resolve_sample_analyses
 
 FIELDS = ("SampleCode", "AnalysisSheetNumber", "DateReceived", "AnalysisStart",
           "AnalysisEnd", "ReceptionWeight", "ReceptionTemperature", "Designation",
           "ClientSampleID", "Texture", "Color", "Aroma", "QuantityUnderAnalysis",
-          "CodeArticle", "Contract", "EntryVoucher")
-SCHEMA = "trimeta-coa-metadata-v3"
+          "CodeArticle", "Contract", "EntryVoucher", "ClientOrderNumber")
 
 
 def scalar(value):

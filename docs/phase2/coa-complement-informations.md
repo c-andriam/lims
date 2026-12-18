@@ -126,3 +126,21 @@ Le fichier synthétique .url reçoit maintenant le même mode 0644 que le PDF.
 Il reste exclu de la liste explicite des artefacts. Aucune permission de
 l’application ou des données réelles n’est modifiée. Le décodage QR réel
 reste à qualifier ; la recette 77 n’est pas déclarée réussie.
+
+## Recette 78 et numéro de commande client
+
+Les six PDF synthétiques FR/EN de la recette 78 ont chacun deux pages.
+ZBar a lu le Code 128 et le QR de chaque document à 300 dpi. La cible
+correspond à l’URL native de l’échantillon dans la recette isolée.
+Le domaine HTTPS réel et la lecture sur téléphone restent à vérifier.
+
+Pour J6–J16, la ligne « Commande client (PO) » / « Purchase order (PO) »
+lit ClientOrderNumber. Sans valeur, elle affiche un tiret long, même si
+un contrat ou un bon d’entrée existe. Le jeu de recette distingue une
+commande renseignée sur QAT-0001 et une commande absente sur QAT-0002.
+
+L’empreinte v4 inclut cette référence. Une décision v3 nécessite une
+nouvelle revue des métadonnées avant génération ou envoi. Aucun historique
+n’est converti automatiquement. La recette contrôle le refus après
+modification, puis la réapprobation après publication et le retour à la
+valeur initiale sans réactivation des anciennes pièces jointes.
