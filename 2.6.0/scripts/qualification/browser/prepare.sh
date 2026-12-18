@@ -46,3 +46,20 @@ test "$(docker network inspect lims-phase2-recette-net --format '{{.Internal}} {
 test "$(docker ps -aq --filter volume=senaite_phase2_recette_data | wc -l)" = 1
 test "$(docker inspect senaite-phase2-recette --format '{{.HostConfig.RestartPolicy.Name}} {{range .Mounts}}{{if .RW}}{{.Name}}:{{.Destination}}{{end}}{{end}}')" = 'no senaite_phase2_recette_data:/data'
 docker compose start lims
+
+# Surface startup failures before the browser begins, without printing secrets.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    for attempt in $(seq 1 90); do
+        if docker logs senaite-phase2-recette 2>&1 | grep -q '^RECETTE_READY$'; then
+            echo "PASS profiles installed twice and fixture provisioned"
+            exit 0
+        fi
+        if [ "$(docker inspect senaite-phase2-recette --format '{{.State.Running}}')" != true ]; then
+            docker logs senaite-phase2-recette 2>&1 | grep -E '^(  File |[a-zA-Z_.]+(Error|Exception|Conflict):|Profil actif:|Traceback)' | tail -35 >&2
+            exit 1
+        fi
+        sleep 5
+    done
+    echo "Synthetic fixture startup timeout" >&2
+    exit 1
+fi

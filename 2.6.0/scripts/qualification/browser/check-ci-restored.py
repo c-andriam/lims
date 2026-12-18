@@ -39,6 +39,15 @@ try:
     newSecurityManager(None, admin.__of__(app.acl_users))
     site.setupCurrentSkin(request)
     require(getattr(site, "_trimeta_qa_seed", False), "Synthetic site required")
+    from senaite.core.workflow import SAMPLE_WORKFLOW
+    for package, folder, kind in (("senaite.databox", "databoxes", "DataBoxFolder"),
+                                  ("senaite.storage", "senaite_storage", "StorageRootFolder")):
+        require(site.portal_quickinstaller.isProductInstalled(package), package)
+        require(site[folder].portal_type == kind, folder)
+    workflow = site.portal_workflow.getWorkflowById(SAMPLE_WORKFLOW)
+    require(all(workflow.transitions.get(key) is not None for key in ("store", "recover")),
+            "Missing restored storage transitions")
+    print("PASS restored DataBox and Storage")
     stock = IAnnotations(site)[STORE]
     expected = {"QA-ETH-001": "11.5", "PIP-001": "1",
                 "QA-PAGE-001": "11", "QA-PAGE-0010": "2", "QA-METH-001": "2"}

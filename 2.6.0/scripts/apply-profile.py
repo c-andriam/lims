@@ -8,6 +8,46 @@ from zope.component.hooks import setSite
 
 PROFILE = "senaite.trimeta.samplefields:default"
 
+def activate_extensions(site):
+    """Use the pinned native profiles. Never overwrite an existing folder."""
+    tool = site.portal_setup
+    installer = site.portal_quickinstaller
+    for package, folder_id, folder_type, types in (
+            ("senaite.databox", "databoxes", "DataBoxFolder", ("DataBox",)),
+            ("senaite.storage", "senaite_storage", "StorageRootFolder",
+             ("StorageFacility", "StorageContainer", "StorageSamplesContainer",
+              "StoragePosition"))):
+        profile = package + ":default"
+        expected = tuple(tool.getProfileInfo(profile)["version"].split("."))
+        current = tool.getLastVersionForProfile(profile)
+        folder = site.get(folder_id)
+        if folder is not None and folder.portal_type != folder_type:
+            raise RuntimeError("Emplacement deja occupe: " + folder_id)
+        if current == "unknown":
+            if folder is not None or installer.isProductInstalled(package):
+                raise RuntimeError("Installation ambigue: " + package)
+            installer.installProduct(package)
+        elif current != expected:
+            if tuple(map(int, current)) > tuple(map(int, expected)):
+                raise RuntimeError("Retrogradation interdite: " + package)
+            tool.upgradeProfile(profile)
+        if (tool.getLastVersionForProfile(profile) != expected or
+                not installer.isProductInstalled(package)):
+            raise RuntimeError("Profil incomplet: " + profile)
+        folder = site.get(folder_id)
+        if folder is None or folder.portal_type != folder_type:
+            raise RuntimeError("Dossier absent ou incorrect: " + folder_id)
+        for name in (folder_type,) + types:
+            if site.portal_types.getTypeInfo(name) is None:
+                raise RuntimeError("Type absent: " + name)
+        print("Profil actif: %s %r" % (profile, expected))
+    from senaite.core.workflow import SAMPLE_WORKFLOW
+    workflow = site.portal_workflow.getWorkflowById(SAMPLE_WORKFLOW)
+    for transition in ("store", "recover"):
+        if workflow is None or workflow.transitions.get(transition) is None:
+            raise RuntimeError("Transition absente: " + transition)
+
+
 app = makerequest(app)
 user = app.acl_users.getUserById("admin")
 if user is None:
@@ -42,6 +82,7 @@ try:
         missing.update(set(columns) - set(catalog.schema()))
         if missing:
             raise RuntimeError("Catalogue %s incomplet: %r" % (name, missing))
+    activate_extensions(site)
     transaction.commit()
     print("Profil Trimeta actif: %r; catalogues verifies" % (actual,))
 except Exception:

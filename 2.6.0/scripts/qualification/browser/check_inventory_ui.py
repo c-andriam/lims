@@ -95,6 +95,12 @@ def check_inventory(page):
     if not page.get_by_text("Recette · données fictives", exact=True).count():
         raise ValueError("Open the synthetic QA dashboard first")
     base = "http://127.0.0.1:18081/senaite/"
+    for folder in ("databoxes", "senaite_storage"):
+        response = page.goto(base + folder)
+        assert response.status == 200 and urlsplit(page.url).path.rstrip("/") == "/senaite/" + folder, page.url
+        assert not page.locator('input[name="__ac_password"]').count(), folder
+        assert page.locator("body").inner_text().strip(), folder
+        print("PASS LabManager folder", folder, flush=True)
     for tab in ("list", "supply", "equipment", "edit&code=QA-ETH-001",
                 "move&code=QA-ETH-001", "places", "journal"):
         response = page.goto(base + "@@trimeta-inventory?tab=" + tab)
