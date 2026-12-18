@@ -103,3 +103,16 @@ gabarit et du ZCML. Recette attendue sur site isolé : sélectionner les
 nouveaux champs dans la configuration de l’en-tête, vérifier les droits,
 le cycle édition/export/import et la restauration, tester les échéances
 masquées et les notifications simulées. Les points FIN restent ouverts.
+
+## Éditions COA et recette complémentaire
+
+Le compteur technique par échantillon et langue démarre à 1 au premier
+PDF définitif enregistré après installation. Les aperçus, refus et
+transactions annulées ne consomment aucun numéro. Les anciens rapports
+restent sans numéro. La colonne Édition COA de la liste et de l’export
+montre le numéro du fichier, indépendamment de la version de transmission
+déclarée D58. Aucun blocage automatique de publication après cinq fichiers.
+Le compteur ne prouve ni réception client ni transmission.
+Le scénario check-ci-readback.py vérifie également les contrôles HPLC,
+les informations de transmission, le refus de sortie d’un matériel NOK,
+la prochaine vérification et les cinq ratios natifs en environnement isolé.

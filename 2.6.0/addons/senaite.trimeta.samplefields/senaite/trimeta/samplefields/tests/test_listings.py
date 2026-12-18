@@ -350,7 +350,7 @@ class TestReportsColumns(unittest.TestCase):
         ReportsListingAdapter(listing, None).before_render()
         self.assertEqual(list(listing.columns.keys()),
                          ["Info", "AnalysisRequest", "SampleCode", "Lot",
-                          "Batch", "State", "PDF"])
+                          "TrimetaGeneration", "Batch", "State", "PDF"])
         self.assertIn("Lot", listing.review_states[0]["columns"])
 
     def test_native_batch_column_is_hidden_by_default(self):
@@ -378,6 +378,15 @@ class TestReportsColumns(unittest.TestCase):
         item = adapter.folder_item(FakeBrain(getAnalysisRequestUID="u1"), {}, 0)
         self.assertEqual(item["SampleCode"], "ECH-1")
         self.assertEqual(item["Lot"], "LOT-1")
+
+    def test_report_generation_does_not_renumber_archives(self):
+        adapter = ReportsListingAdapter(self.make_listing(), None)
+        adapter.before_render()
+        adapter.get_cached_sample = lambda uid: FakeSample("ECH-1", "LOT-1")
+        report = FakeBrain(getAnalysisRequestUID="u1")
+        self.assertEqual(adapter.folder_item(report, {}, 0)["TrimetaGeneration"], "")
+        report._trimeta_generation = ("fr", 2)
+        self.assertEqual(adapter.folder_item(report, {}, 0)["TrimetaGeneration"], "FR-2")
 
     def test_unknown_sample_gives_empty_cells(self):
         listing = self.make_listing()

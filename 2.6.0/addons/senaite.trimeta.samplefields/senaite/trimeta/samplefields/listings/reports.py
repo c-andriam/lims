@@ -7,6 +7,7 @@ est un ARReport, qui pointe vers l'echantillon dont il rend compte.
 """
 
 from bika.lims import api
+from senaite.trimeta.samplefields.coa.publication import generation_label
 try:
     from html.parser import HTMLParser
     from urllib.parse import urljoin
@@ -87,7 +88,12 @@ class ReportsListingAdapter(BaseListingAdapter):
             # Colonne secondaire masquee par defaut. Si elle est reactivee,
             # fill_export_values conserve l'icone et exporte son URL.
             columns[INFO]["toggle"] = False
-        show_in_all_states(self.listing, SAMPLE_CODE, LOT)
+        insert_column_after(columns, LOT, "TrimetaGeneration", {
+            "title": _(u"Édition COA"),
+            "sortable": False,
+            "toggle": True,
+        })
+        show_in_all_states(self.listing, SAMPLE_CODE, LOT, "TrimetaGeneration")
 
     def get_sample_uid(self, report):
         """UID de l'echantillon dont le rapport rend compte."""
@@ -131,4 +137,5 @@ class ReportsListingAdapter(BaseListingAdapter):
         sample = self.get_cached_sample(self.get_sample_uid(obj))
         item[SAMPLE_CODE] = self.get_sample_code(sample)
         item[LOT] = (sample.getClientSampleID() or "") if sample else ""
+        item["TrimetaGeneration"] = generation_label(api.get_object(obj)) if sample else ""
         self.fill_export_values(item, sample)

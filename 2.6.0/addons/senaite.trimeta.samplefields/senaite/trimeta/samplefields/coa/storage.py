@@ -16,6 +16,7 @@ from senaite.impress.publishview import PublishView
 from senaite.impress.storage import PdfReportStorageAdapter
 
 from senaite.trimeta.samplefields.coa.pdf import get_pdf
+from senaite.trimeta.samplefields.coa.publication import record_generation
 from senaite.trimeta.samplefields.coa.metadata import require_approved_metadata
 from senaite.trimeta.samplefields.security.events import enforce_transition
 from senaite.trimeta.samplefields.security.ledger import read_ledger, current_approval
@@ -131,6 +132,8 @@ class FinalReportStorage(PdfReportStorageAdapter):
                 report._trimeta_coa_approval_digest = decision
                 report._trimeta_final_evidence = (
                     snapshot, hashlib.sha256(binary).hexdigest())
+                record_generation(aq_base(sample), aq_base(report),
+                                  "fr" if template == TEMPLATES[0] else "en")
                 reports.append(report)
             return reports
         except Exception:

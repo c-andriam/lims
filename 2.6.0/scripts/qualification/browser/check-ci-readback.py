@@ -128,7 +128,18 @@ try:
                     condition="Bon", level="required", place="Placard 1", minimum="0")
         now = "2026-12-17 12:00:00"
         actor = "qa_labmanager"
+        form.update(brand="QA", reference="QA-REF-1", specifics="0.01 g",
+                    test_function="Pesage", test_status="NOK")
         created = post_entry(store, "create", form, actor, True, now)
+        before_issue = store["revision"]
+        try:
+            post_entry(store, "issue", dict(code="QA-BALANCE", amount="1"), actor, False, now)
+        except inv.Refused:
+            pass
+        else:
+            raise AssertionError("NOK equipment issued")
+        require(store["revision"] == before_issue, "Denied issue created a movement")
+        form.update(test_status="OK")
         require(not inv.instrument_event(created, instrument_uid), "Retroactive stock link")
         linked = post_entry(store, "update", dict(form, instrument_uid=instrument_uid),
                             actor, True, now)
@@ -138,6 +149,11 @@ try:
         issued = post_entry(store, "issue", dict(code="QA-BALANCE", amount="1"),
                             actor, True, now)
         require(inv.instrument_event(issued, instrument_uid), "Link lost on movement")
+        require(created["after"]["test_status"] == "NOK"
+                and issued["after"]["test_status"] == "OK"
+                and issued["after"]["reference"] == "QA-REF-1"
+                and issued["after"]["test_function"] == "Pesage",
+                "Equipment status history changed")
         require(store["items"]["QA-BALANCE"]["instrument_uid"] == instrument_uid,
                 "Link not persisted in item")
         from senaite.trimeta.samplefields.browser.inventory import instrument_details
@@ -241,8 +257,14 @@ try:
         view = queryMultiAdapter((site, request), name="trimeta-reminders")
         require(isinstance(view, RemindersView), "Reminder view missing")
         revision = store["revision"]
+        due_field = instrument.getField("TrimetaNextVerification")
+        require(due_field is not None, "Verification date missing")
+        due_field.set(instrument, DateTime())
         stock_rows, expiry_rows = view.collect(DateTime().asdatetime().date(), 30)
         require(store["revision"] == revision, "Reminder mutated stock")
+        require(any(row["category"] == "verification" and row["state_code"] == "due"
+                    and row["reference"] == instrument_uid for row in expiry_rows),
+                "Missing explicit instrument deadline")
         # A native instrument without a usable visible certificate is not OK.
         require(any(row["url"] == instrument.absolute_url() and row["kind"] == "Certificat"
                     for row in expiry_rows), "Missing instrument certificate reminder")
@@ -1009,6 +1031,7 @@ try:
     finally:
         point.rollback()
     reports = []
+    from senaite.trimeta.samplefields.coa.publication import generation_label
     initial_reports = report_ids(sample)
     for lang, template in zip(("fr", "en"), TEMPLATES):
         generated = adapter.store(forged, "untrusted", [api.get_uid(sample)],
@@ -1017,6 +1040,7 @@ try:
         report = generated[0]
         binary = get_pdf(report).data
         require(binary != forged and binary.startswith(b"%PDF-"), "Client PDF accepted")
+        require(generation_label(report) == lang.upper() + "-1", "Initial generation mismatch")
         proof = report._trimeta_final_evidence
         require(proof == (approved["snapshot"], hashlib.sha256(binary).hexdigest()),
                 "Final PDF evidence mismatch")
@@ -1301,6 +1325,8 @@ try:
     generated = reissue(sample)
     require(len(generated) == 1, "Wrong reissue count")
     reissued = generated[0]
+    require(generation_label(reissued) == "FR-2" and generation_label(released) == "FR-1",
+            "Denied attempts consumed a generation or changed history")
     require(reissued.getId().startswith("arreport-reissue-")
             and len(report_ids(sample)) == len(before_ids)+1,
             "Reissued report not stored with independent ID")
@@ -1382,6 +1408,8 @@ try:
         latest_reports = reissue(sample)
         require(len(latest_reports) == 1, "Missing current-decision report")
         require_current_attachment(latest_reports[0])
+        require(generation_label(new_reports[0]) == "FR-3"
+                and generation_label(latest_reports[0]) == "FR-4", "Reissue numbering mismatch")
         login("Client")
         require(readable_report_pdf(released).data == archived,
                 "Historical PDF lost after A-B-A review")
@@ -1391,6 +1419,7 @@ try:
         point.rollback()
     require(current_approval(sample) == approved and report_ids(sample) == previous_ids,
             "Published review rollback incomplete")
+    require(sample._trimeta_generations == {"fr": 2, "en": 1}, "Generation rollback failed")
     print("PASS published metadata review, old attachment refused and archived bytes preserved")
 
     # Separate client and mixed-role actors, created only in the isolated fixture.
@@ -1523,6 +1552,51 @@ try:
                 service_uid = api.get_uid(service)
                 demo_uids.append(service_uid)
                 values_by_service[service_uid] = result
+        # Exercise native SENAITE calculations on exact, unit-compatible
+        # synthetic operands. All objects are rolled back with this fixture.
+        from senaite.trimeta.samplefields.coa.ratios import build_plan
+        from senaite.trimeta.samplefields.security.ajax import validate_calculated_result
+        plan = build_plan(dict(vanilline="QAVAN", phb="QAPHB", acide_vanillique="QAAV",
+                               acide_phb="QAAPHB", J32="QAR32", J33="QAR33", J34="QAR34",
+                               J35="QAR35", J36="QAR36"))
+        sources = {"QAVAN": "12", "QAPHB": "2", "QAAV": "6", "QAAPHB": "4"}
+        service_map = {api.get_object_by_uid(key).getKeyword(): key for key in demo_uids}
+        ratio_uids = [service_map[key] for key in sorted(sources)]
+        calc_folder = utils.get_setup_folder(site, "calculations")
+        for spec in plan:
+            calc = api.create(calc_folder, "Calculation", title="QA " + spec["cell"])
+            calc.setFormula(spec["formula"])
+            calc.reindexObject()
+            require(set(calc.getRawDependentServices()) == set(
+                service_map[spec[k]] for k in ("numerator", "denominator")),
+                "Wrong native ratio dependencies " + spec["cell"])
+            derived = api.create(demo_services, "AnalysisService",
+                                 title="QA ratio " + spec["cell"], Keyword=spec["keyword"],
+                                 Category=api.get_object_by_uid(service_map["QAVAN"]).getCategory(),
+                                 Price="10.00")
+            derived.setCalculation(calc)
+            derived.setUseDefaultCalculation(False)
+            derived.reindexObject()
+            ratio_uids.append(api.get_uid(derived))
+        ratio_sample = create_analysisrequest(client, request, {
+            "Client": client, "Contact": other.getContact(), "SampleType": other.getSampleType(),
+            "DateSampled": DateTime("2026/12/14 09:00:00"), "SampleCode": "QA-RATIOS"},
+            ratio_uids)
+        receive_sample(ratio_sample)
+        by_key = {a.getKeyword(): a for a in resolve_sample_analyses(ratio_sample)}
+        require(len(by_key) == 9, "Ratio graph size mismatch")
+        for key, value in sources.items():
+            by_key[key].getField("Result").set(by_key[key], value)
+        for spec, expected in zip(plan, (6, 3, 2, 2, 3)):
+            analysis = by_key[spec["keyword"]]
+            require(set(dep.getKeyword() for dep in analysis.getDependencies()) ==
+                    {spec["numerator"], spec["denominator"]}, "Ratio input mismatch")
+            success = analysis.calculateResult(override=True, cascade=False)
+            validate_calculated_result(analysis, success=bool(success))
+            require(Decimal(str(analysis.getResult())) == expected, "Wrong " + spec["cell"])
+        require(not current_approval(ratio_sample) and not report_ids(ratio_sample),
+                "Ratio fixture must not publish")
+        print("PASS J32-J36 five native calculations and exact dependency pairs")
         demo = create_analysisrequest(client, request, {
             "Client": client, "Contact": other.getContact(),
             "SampleType": other.getSampleType(),
@@ -1537,6 +1611,18 @@ try:
             demo.getField(name).set(demo, other.getField(name).get(other))
         for name in ("Receptionist", "FinalValidator"):
             demo.getField(name).set(demo, other.getField(name).getRaw(other))
+        for key, value in (("C4C5Conformity", "OK"), ("HPLCGeneralCheck", "NOK"),
+                           ("TransmittedReportVersion", "5"), ("AnalysisRemarkType", "HPLC"),
+                           ("AnalysisRemarkDetail", "QA detail")):
+            field = demo.getField(key)
+            field.set(demo, value)
+            require(field.get(demo) == value, "Quality data mismatch: " + key)
+        demo.getField("C4C5AssayDate").set(demo, DateTime("2026/12/15"))
+        require(str(civil(demo.getField("C4C5AssayDate").get(demo))) == "2026-12-15",
+                "C4/C5 date mismatch")
+        demo.getField("TransmissionOperator").set(demo, demo.getField("FinalValidator").getRaw(demo))
+        require(demo.getField("TransmissionOperator").getRaw(demo)
+                == demo.getField("FinalValidator").getRaw(demo), "Transmission contact mismatch")
         demo.getField("Designation").set(demo, u"Vanille fictive - démonstration")
         demo.getField("AnalysisSheetNumber").set(demo, "DEMO-FICHE-001")
         receive_sample(demo, date_received=DateTime("2026/12/14 10:00:00"))

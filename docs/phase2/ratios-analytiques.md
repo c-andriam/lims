@@ -45,3 +45,12 @@ Ce n'est pas une qualification SENAITE.
 5. Ne pas ajouter de calcul parallèle au gabarit PDF.
 
 Aucune activation automatique, aucun changement de production.
+
+## Recette native isolée
+
+Le module coa/ratios.py partage les définitions avec le générateur.
+check-ci-readback.py crée dans une transaction annulée les quatre services
+sources et les cinq calculs natifs, vérifie les dépendances et le recalcul
+SENAITE sur des valeurs exactes. Aucune affectation de mots-clés réels,
+aucun résultat publié. Les valeurs limites et les règles de publication
+restent tributaires du catalogue et des décisions du laboratoire.

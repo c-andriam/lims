@@ -14,6 +14,29 @@ def resolve(actor):
 
 
 class TestCoaPublication(unittest.TestCase):
+    def test_bilingual_generation_and_no_reuse(self):
+        from senaite.trimeta.samplefields.coa.publication import record_generation, generation_label
+
+        class Record(object):
+            pass
+
+        sample, first, other = Record(), Record(), Record()
+        record_generation(sample, first, "fr")
+        original = sample._trimeta_generations
+        record_generation(sample, other, "en")
+        self.assertEqual(original, {"fr": 1})
+        self.assertEqual(generation_label(other), "EN-1")
+        self.assertRaises(ValueError, record_generation, sample, first, "fr")
+        self.assertRaises(ValueError, record_generation, sample, Record(), "xx")
+        for n in range(2, 7):
+            report = Record()
+            record_generation(sample, report, "fr")
+            self.assertEqual(generation_label(report), "FR-%d" % n)
+        self.assertEqual(generation_label(first), "FR-1")
+        self.assertEqual(generation_label(Record()), "")
+        sample._trimeta_generations = {"fr": True}
+        self.assertRaises(ValueError, record_generation, sample, Record(), "fr")
+
     def test_publish_uses_real_event_not_generator(self):
         data = publication_details("published", [
             {"action": "publish", "time": 3, "actor": "publisher",

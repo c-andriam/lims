@@ -46,3 +46,33 @@ def publication_details(state, newest_first_history, display_name):
         # donnees avec celles d'une publication anterieure.
         break
     return result
+
+
+def record_generation(sample, report, language):
+    """Call with acquisition stripped, inside the storage savepoint only.
+
+    Each sample owns two high-water marks. Replace the entire dictionary
+    so ZODB detects writes and concurrent generation conflicts. Never
+    derive a number by counting surviving files or editing old reports.
+    """
+    if language not in ("fr", "en") or hasattr(report, "_trimeta_generation"):
+        raise ValueError("Invalid or already numbered report")
+    counters = getattr(sample, "_trimeta_generations", {})
+    if not isinstance(counters, dict) or any(
+            key not in ("fr", "en") or type(number) is not int or number < 1
+            for key, number in counters.items()):
+        raise ValueError("Invalid generation sequence")
+    number = counters.get(language, 0) + 1
+    updated = dict(counters)
+    updated[language] = number
+    sample._trimeta_generations = updated
+    report._trimeta_generation = (language, number)
+
+
+def generation_label(report):
+    """Only show this report's own generation, never the latest counter."""
+    marker = getattr(report, "_trimeta_generation", None)
+    if (type(marker) is tuple and len(marker) == 2 and marker[0] in ("fr", "en")
+            and type(marker[1]) is int and marker[1] > 0):
+        return u"%s-%d" % (marker[0].upper(), marker[1])
+    return u""
