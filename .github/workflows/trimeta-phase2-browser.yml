@@ -892,9 +892,9 @@ jobs:
                           for action in ("use", "import", "export"):
                               response = session.request.post(stock_url, form={"operation": action, "code": "QA-ETH-001"},
                                                               max_redirects=0)
-                              assert response.status in (401, 403) or (response.status == 302 and
-                                  any(part in response.headers.get("location", "") for part in
-                                      ("insufficient-privileges", "login_form"))), (role, action, response.status)
+                              assert response.status == 403, (role, action, response.status, response.headers.get("location"))
+                              assert "Inventory availability only." in response.text(), (role, action)
+                          assert latest_revision() == role_revision + 1
                       for forbidden in ("move&code=QA-ETH-001", "edit&code=QA-ETH-001", "journal",
                                         "places", "supply", "equipment"):
                           denied(tab, stock_url + "?tab=" + forbidden)

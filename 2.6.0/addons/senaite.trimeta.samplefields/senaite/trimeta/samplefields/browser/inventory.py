@@ -201,7 +201,12 @@ class Inventory(BrowserView):
         if self.summary_only and (request.get('REQUEST_METHOD') != 'GET' or
                                   request.form.get('tab', 'list') != 'list' or
                                   'operation' in request.form):
-            raise Unauthorized('Availability only')
+            # A summary reader is authenticated. Return an explicit denial
+            # instead of a Plone authentication challenge and its redirects.
+            request.response.setStatus(403)
+            request.response.setHeader('Cache-Control', 'private, no-store')
+            request.response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+            return 'Inventory availability only.'
         self.url = to_text(self.context.absolute_url()) + '/@@trimeta-inventory'
         request.response.setHeader('Cache-Control', 'private, no-store')
         self.store = IAnnotations(self.context).get(STORE)
