@@ -51,6 +51,24 @@ try:
         raise RuntimeError('Native client contact linkage failed')
     person.reindexObject()
     cl.reindexObjectSecurity()
+    from AccessControl import getSecurityManager
+    checks = (
+        (site.databoxes, "senaite.databox: Add DataBox"),
+        (site.databoxes, "senaite.databox: Manage DataBox"),
+        (site.databoxes, "senaite.databox: Export DataBox"),
+        (site.senaite_storage, "senaite.storage: Add Storage Facility"),
+        (site.senaite_storage, "senaite.storage: Transition: Add Samples"),
+        (site.senaite_storage, "senaite.storage: Transition: Recover Samples"),
+    )
+    try:
+        for actor_id, allowed in (("qa_client", False), ("qa_labmanager", True)):
+            actor = site.acl_users.getUserById(actor_id)
+            newSecurityManager(request, actor.__of__(site.acl_users))
+            for context, permission in checks:
+                if bool(getSecurityManager().checkPermission(permission, context)) != allowed:
+                    raise RuntimeError("Unexpected permission: %s %s" % (actor_id, permission))
+    finally:
+        newSecurityManager(None, user.__of__(app.acl_users))
     contact = utils.create_labcontact(site, 'Analyste', 'Recette')
     contact.setUsername('qa_analyst')
     contact.reindexObject()

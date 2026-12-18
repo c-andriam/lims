@@ -260,3 +260,30 @@ les logs. Ne pas démarrer `senaite-legacy` en parallèle ni relancer l'ancien
 code sur la base potentiellement migrée sans procédure de retour arrière.
 Cette opération doit être validée sur le serveur; elle ne constitue pas
 une recette fonctionnelle des améliorations métier.
+
+## DataBox et Storage
+
+Le déploiement active les profils natifs DataBox 1.5.0 et Storage 2.6.0
+sur le site SENAITE 2.6.0. Buildout fixe les versions dans `trimeta.cfg`.
+Laisser Plone charger leurs extensions automatiquement. Un chargement
+ZCML anticipé de Storage peut précéder les directives dont il dépend.
+
+Avec le rôle de responsable de laboratoire, ouvrir les chemins suivants
+après le déploiement.
+
+| Chemin | Usage |
+|---|---|
+| `/senaite/databoxes` | Créer une vue par type d’objet, choisir ses filtres et colonnes, vérifier les exports CSV ou Excel |
+| `/senaite/senaite_storage` | Définir les installations et contenants, puis ranger ou retirer un échantillon |
+| `/senaite/@@trimeta-inventory` | Continuer à gérer les réactifs, consommables et équipements |
+
+La procédure ne crée aucun rapport métier ni emplacement fictif.
+Les anciennes localisations doivent être rapprochées du plan physique
+du laboratoire avant utilisation. Vérifier avec des comptes représentatifs
+la visibilité des lignes, les exports et le circuit de rangement sur une
+copie de recette avant mise en service.
+
+Le script vérifie les profils, les types, les dossiers et les transitions
+`store` et `recover` avant validation de la transaction. En cas de conflit
+de dossier, de profil ambigu ou de version installée plus récente, conserver
+la sauvegarde et inspecter l’installation. Ne pas effacer le dossier existant.
