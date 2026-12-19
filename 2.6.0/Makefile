@@ -100,6 +100,10 @@ pull: ## Telecharge l'image senaite v2.6.0
 	$(COMPOSE) pull
 
 # Le verrou couvre aussi les sous-make et sauvegardes des migrations.
+.PHONY: lock-status
+lock-status: ## Affiche les processus visibles ayant ouvert le verrou
+	@python3 scripts/lock-status.py
+
 STORAGE_OPERATIONS := auto repair-https start deploy up stop down restart redeploy-addon redeploy-instance first-setup test-setup clean fclean
 .PHONY: $(STORAGE_OPERATIONS) $(addprefix _locked-,$(STORAGE_OPERATIONS)) require-storage-lock
 $(addprefix _locked-,$(STORAGE_OPERATIONS)): | require-storage-lock

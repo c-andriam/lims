@@ -26,8 +26,11 @@ def require(ok, reason):
 
 
 def run(*args, capture=False, **env):
-    # Preserve the inherited flock descriptor for nested backup operations.
-    proc = subprocess.run(args, check=True, close_fds=False,
+    # Only nested storage operations need the original open file description.
+    # In particular, detached engine helpers must not keep the lock alive.
+    nested = args[:2] in (("sh", "scripts/with-storage-lock.sh"),
+                          ("sh", "scripts/backup.sh"), ("sh", "scripts/deploy-trimeta.sh"))
+    proc = subprocess.run(args, check=True, close_fds=not nested,
                           stdout=subprocess.PIPE if capture else None,
                           env=dict(os.environ, **env), universal_newlines=True)
     return proc.stdout.strip() if capture else None

@@ -20,6 +20,11 @@ proxy = "senaite-https"
 owner = Path("owner").read_text() if exists("owner") else "260"
 historical = owner in ("senaite", "lims-trimeta")
 vol = "senaite_senaite_data" if historical else owner + "_senaite-data"
+# Local Podman-style path only. The historical Docker migration is a
+# separate shell transaction that must retain its nested backup lock.
+if not historical and (a[0] == "ps" or (a[0] == "compose" and "up" in a)):
+    lock = Path.home() / ".local/share/trimeta-lims/operations.lock"
+    assert not any(p.resolve() == lock for p in Path("/proc/self/fd").iterdir()), "engine inherited lock"
 if a[0] == "ps":
     if "--filter" not in a:
         for n in (app, proxy, "senaite-legacy"):
@@ -79,7 +84,8 @@ class Deployment(unittest.TestCase):
             (scripts / name).touch()
         for name in ("backup-core", "wait-ready", "wait-https"):
             (scripts / (name + ".sh")).write_text(
-                'set -e\nsh scripts/with-storage-lock.sh --assert-held\n'
+                'set -e\n'
+                'if [ "{0}" = backup-core ]; then sh scripts/with-storage-lock.sh --assert-held; fi\n'
                 'echo {0} >> events\n[ "$FAIL" != {0} ]\n'
                 'if [ -f {0}.once ]; then rm {0}.once; exit 1; fi\n'.format(name))
         tests = self.base / "addons/senaite.trimeta.samplefields/senaite/trimeta/samplefields/tests"
@@ -144,6 +150,15 @@ class Deployment(unittest.TestCase):
         self.assertFalse(stamp.exists())
         self.assertIn("-p limsfedora", self.launch())
         self.assertNotIn("stop ", self.launch())
+
+    def test_interrupt_then_repair(self):
+        self.launch()
+        script = self.base / "scripts/wait-https.sh"
+        previous = script.read_text()
+        script.write_text('kill -INT "$PPID"\nexit 1\n')
+        self.launch(False, target="repair-https")
+        script.write_text(previous)
+        self.assertIn("wait-https", self.launch(target="repair-https"))
 
     def test_repair_guards(self):
         self.assertNotIn("up -d", self.launch(False, target="repair-https"))

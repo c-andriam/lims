@@ -37,6 +37,12 @@ une réponse du backend et la page de connexion HTTPS avec certificat vérifié.
 En cas d’échec persistant, la commande retourne une erreur. Aucune
 restauration automatique ne remplace les données.
 
+Après une interruption, `make` et `make repair-https` attendent jusqu’à cinq
+secondes si le verrou est occupé. En cas de conflit, `make lock-status`
+affiche les PID et noms visibles ayant ouvert le fichier. Un fichier ouvert
+ne prouve pas à lui seul quel processus détient le verrou. Attendre la fin
+de toute opération en cours. Ne jamais supprimer ni renommer operations.lock.
+
 Si HTTP répond mais que la connexion par IP échoue, lancer `make repair-https`.
 La commande recrée uniquement Caddy sur une instance Trimeta active, puis
 vérifie le certificat et la page de connexion. Elle ne valide pas le profil.

@@ -59,6 +59,11 @@ while not (home / "release").exists():
         assert os.getpgid(holder) == process.pid
 
         assert probe() == 75
+        report = subprocess.run(["make", "-s", "lock-status"],
+                                cwd=script.parents[2], env=env, capture_output=True,
+                                text=True, timeout=5)
+        assert report.returncode and ("PID %s " % holder) in report.stdout, report
+        assert "ready.tmp" not in report.stdout
 
         for target in ("start", "up", "stop", "down", "restart",
                        "deploy", "redeploy-instance", "first-setup", "clean"):
@@ -90,6 +95,8 @@ while not (home / "release").exists():
             time.sleep(0.05)
 
         assert status == 0
+        subprocess.run(["make", "-s", "lock-status"], cwd=script.parents[2],
+                       env=env, check=True, timeout=5)
 
         subprocess.run(["sh", str(script), "sh", str(script), "true"],
                        env=env, check=True, timeout=5)

@@ -36,10 +36,16 @@ if [ "${1:-}" = --assert-held ]; then
 fi
 STATUS=0
 
-flock -n -E 75 "$LOCK" "$@" || STATUS=$?
+case "${2:-}" in
+    _locked-auto|_locked-repair-https)
+        flock -w 5 -E 75 "$LOCK" "$@" || STATUS=$? ;;
+    *) flock -n -E 75 "$LOCK" "$@" || STATUS=$? ;;
+esac
 
 if [ "$STATUS" -eq 75 ]; then
     echo "ERREUR : operation de stockage deja en cours." >&2
+    report=$(dirname "$0")/lock-status.py
+    if [ -f "$report" ]; then python3 "$report" >&2 || :; fi
 fi
 
 exit "$STATUS"
