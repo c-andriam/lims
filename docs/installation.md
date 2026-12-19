@@ -37,6 +37,12 @@ une réponse du backend et la page de connexion HTTPS avec certificat vérifié.
 En cas d’échec persistant, la commande retourne une erreur. Aucune
 restauration automatique ne remplace les données.
 
+Si Git signale « unable to unlink » après un ancien démarrage sous Podman,
+exécuter `make fix-perms` depuis la racine (ou `make -C 2.6.0 fix-perms`
+avec un ancien Makefile). Vérifier `git status --short` avant de reprendre
+une mise à jour interrompue. Le déploiement automatique répare les droits de
+l’extension avant de compiler les traductions puis après la réponse HTTP.
+
 Après une interruption, `make` et `make repair-https` attendent jusqu’à cinq
 secondes si le verrou est occupé. En cas de conflit, `make lock-status`
 affiche les PID et noms visibles ayant ouvert le fichier. Un fichier ouvert

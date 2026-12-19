@@ -1,7 +1,8 @@
 .DEFAULT_GOAL := auto
-.PHONY: help auto repair-https lock-status start deploy https-ca down ps logs doctor
+.PHONY: help auto repair-https lock-status fix-perms start deploy https-ca down ps logs doctor
 
 help:
+	@echo "make fix-perms : restaure les droits du depot avant git pull"
 	@echo "make lock-status : diagnostic du verrou de stockage"
 	@echo "make : installe ou met a jour Trimeta, puis verifie HTTPS"
 	@echo "make repair-https : repare le proxy seul et verifie HTTPS"
@@ -9,5 +10,5 @@ help:
 	@echo "make deploy CONFIRM=yes : installe Trimeta sur le serveur historique"
 	@echo "make down / ps / logs / doctor : exploitation"
 
-auto repair-https lock-status start deploy https-ca down ps logs doctor:
+auto repair-https lock-status fix-perms start deploy https-ca down ps logs doctor:
 	$(MAKE) --no-print-directory -C 2.6.0 $@

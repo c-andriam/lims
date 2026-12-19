@@ -198,10 +198,8 @@ def deploy(repair=False):
         require(run(engine, "inspect", "-f", "{{.Image}}", APP, capture=True) ==
                 run(engine, "image", "inspect", "-f", "{{.Id}}", IMAGE, capture=True),
                 "Image historique differente de SENAITE 2.6.0. Verifier avant migration")
-    # Buildout may have left locale directories owned by a mapped UID.
-    locales = ADDON / "senaite/trimeta/samplefields/locales"
-    if locales.is_dir():
-        run("sh", "scripts/fix-perms.sh", TARGET=str(locales), QUIET="1", ENGINE=engine)
+    # Buildout may have left the bind-mounted checkout owned by a mapped UID.
+    run("sh", "scripts/fix-perms.sh", TARGET=str(ADDON), QUIET="1", ENGINE=engine)
     # Compiled translations must be readable by the container user.
     mask = os.umask(0o022)
     try:
@@ -272,6 +270,9 @@ def deploy(repair=False):
         check_writers(engine, expected)
         run(engine, "restart", "--time", "60", APP)
         run("sh", "scripts/wait-ready.sh", SITE_URL=http)
+    # The image may change ownership again during startup. Restore Git access
+    # once Zope is serving, even if the subsequent TLS check fails.
+    run("sh", "scripts/fix-perms.sh", TARGET=str(ADDON), QUIET="1", ENGINE=engine)
     try:
         run("sh", "scripts/wait-https.sh", HTTPS_HOST=host, HTTPS_PORT=tls,
             READY_TIMEOUT=https_timeout, PROXY=PROXY)

@@ -115,7 +115,10 @@ class Deployment(unittest.TestCase):
     def test_install_repeat_stop_update(self):
         events = self.launch()
         self.assertIn("apply-profile.py", events)
-        self.assertLess(events.index("/locales"), events.index("compile-mo"))
+        repair = "permissions addons/senaite.trimeta.samplefields"
+        self.assertLess(events.index(repair), events.index("compile-mo"))
+        self.assertLess(events.index("wait-ready"), events.rindex(repair))
+        self.assertLess(events.rindex(repair), events.index("wait-https"))
         logs = self.launch(child=True)
         for key in ("stop ", "backup-core", "apply-profile.py", "restart "):
             self.assertNotIn(key, logs)
