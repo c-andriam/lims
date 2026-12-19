@@ -1,11 +1,12 @@
 .DEFAULT_GOAL := auto
 
-# Detection automatique de l'outil compose disponible
+# Un client Compose seul (par exemple podman-compose installe par pip)
+# ne suffit pas. Conserver la priorite du serveur Docker historique.
 COMPOSE := $(shell \
 	if docker compose version >/dev/null 2>&1 && docker container inspect senaite >/dev/null 2>&1; then echo "docker compose"; \
-	elif command -v podman-compose >/dev/null 2>&1; then echo "podman-compose"; \
+	elif command -v podman >/dev/null 2>&1 && command -v podman-compose >/dev/null 2>&1; then echo "podman-compose"; \
 	elif docker compose version >/dev/null 2>&1; then echo "docker compose"; \
-	elif command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; \
+	elif command -v docker >/dev/null 2>&1 && command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; \
 	fi)
 
 # Fichiers explicites : podman-compose 1.0.6 ne connait pas --profile.
@@ -74,11 +75,15 @@ prepare-bootstrap: ## Prepare le secret local
 
 check-engine:
 	@if [ -z "$(ENGINE)" ]; then \
-		echo "ERREUR: ni podman ni docker n'est installe."; exit 1; fi
+		if command -v docker >/dev/null 2>&1; then echo "ERREUR: Docker detecte, installer Docker Compose v2 (docker compose version)."; \
+		elif command -v podman >/dev/null 2>&1; then echo "ERREUR: Podman detecte, installer podman-compose."; \
+		elif command -v podman-compose >/dev/null 2>&1; then echo "ERREUR: podman-compose present mais podman absent. Installer Podman ou Docker avec Compose v2."; \
+		else echo "ERREUR: installer Docker avec Compose v2 ou Podman avec podman-compose."; fi; exit 1; fi
+	@command -v "$(ENGINE)" >/dev/null 2>&1 || { echo "ERREUR: moteur $(ENGINE) introuvable dans PATH."; exit 1; }
 
 check-compose: check-engine
 	@test -n "$(COMPOSE)" || { echo "ERREUR: Compose est requis."; exit 1; }
-	@$(ENGINE) info >/dev/null || { echo "ERREUR: moteur inaccessible. Pour Docker, verifier les droits et rouvrir la session apres usermod."; exit 1; }
+	@$(ENGINE) info >/dev/null || { echo "ERREUR: moteur $(ENGINE) inaccessible. Verifier avec $(ENGINE) info."; exit 1; }
 	@command -v curl >/dev/null || { echo "ERREUR: curl est requis."; exit 1; }
 
 debug: ## Affiche les outils detectes

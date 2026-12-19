@@ -11,6 +11,12 @@ Python 3 et curl avec le gestionnaire de paquets de la machine. Python 2.7,
 Plone et les dépendances SENAITE sont fournis par l'image 2.6.0 ; ne pas
 installer ces anciennes dépendances sur l'hôte.
 
+Un `podman-compose` installé seul est ignoré si `podman` est absent.
+Avec Docker, vérifier `docker info` et `docker compose version` dans la session
+qui exécutera le déploiement. Pour afficher le choix sans démarrer de service,
+utiliser `make -C 2.6.0 debug`. Sur une installation neuve, on peut aussi
+sélectionner explicitement Docker avec `make ENGINE=docker COMPOSE="docker compose"`.
+
 Depuis la racine du dépôt ou depuis `2.6.0/`, sur la machine cible, lancer
 
 ```sh

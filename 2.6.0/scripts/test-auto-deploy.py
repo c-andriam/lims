@@ -109,8 +109,36 @@ class Deployment(unittest.TestCase):
         env = dict(HOME=str(self.root), PATH=str(self.root), **options)
         proc = subprocess.run(["make"] + ([target] if target else []), cwd=self.base if child else self.root, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
-        self.assertEqual(proc.returncode == 0, success, proc.stdout.decode())
+        self.output = proc.stdout.decode()
+        self.assertEqual(proc.returncode == 0, success, self.output)
         return events.read_text()
+
+    def test_ubuntu_docker_with_orphan_compose_clients(self):
+        for client in ("podman-compose", "docker-compose"):
+            (self.root / client).symlink_to(shutil.which("false"))
+        events = self.launch()
+        self.assertIn("compose -p 260 -f compose.yml", events)
+        self.assertIn("wait-https", events)
+
+    def test_missing_engine_before_bootstrap(self):
+        (self.root / "docker").unlink()
+        (self.root / "podman-compose").symlink_to(shutil.which("false"))
+        self.launch(False)
+        self.assertIn("podman-compose present mais podman absent", self.output)
+        self.assertFalse((self.base / ".private/bootstrap-password").exists())
+        (self.root / "podman-compose").unlink()
+        self.launch(False)
+        self.assertIn("installer Docker avec Compose v2 ou Podman", self.output)
+
+    def test_podman_pair_when_available(self):
+        (self.root / "podman").symlink_to(self.root / "docker")
+        (self.root / "podman-compose").symlink_to(shutil.which("true"))
+        self.launch(child=True, target="debug")
+        self.assertIn("Outil compose  : podman-compose", self.output)
+        self.assertIn("Moteur conteneur: podman", self.output)
+        (self.base / "senaite").write_text("running")
+        self.launch(child=True, target="debug")
+        self.assertIn("Outil compose  : docker compose", self.output)
 
     def test_install_repeat_stop_update(self):
         events = self.launch()
