@@ -1,5 +1,6 @@
 {
     auto_https disable_redirects
+    default_sni {$LIMS_HTTPS_HOST}
     servers {
         protocols h1 h2
     }

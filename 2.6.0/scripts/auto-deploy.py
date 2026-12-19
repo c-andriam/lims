@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import subprocess
@@ -79,7 +80,7 @@ def prepare_image(engine, image):
         run(engine, "pull", image)
 
 
-def deploy():
+def deploy(repair=False):
     run("sh", "scripts/with-storage-lock.sh", "--assert-held")
     engine = os.environ["ENGINE"]
     compose = shlex.split(os.environ["COMPOSE"])
@@ -93,11 +94,24 @@ def deploy():
     probe_timeout = os.environ.get("PROBE_TIMEOUT", "30")
     require(probe_timeout.isdigit() and int(probe_timeout) > 0, "PROBE_TIMEOUT invalide")
     probe_timeout = str(min(int(timeout), int(probe_timeout)))
+    https_timeout = os.environ.get("HTTPS_TIMEOUT", "45")
+    require(https_timeout.isdigit() and int(https_timeout) > 0, "HTTPS_TIMEOUT invalide")
+    https_timeout = str(min(int(timeout), int(https_timeout)))
     names = run(engine, "ps", "-a", "--format", "{{.Names}}", capture=True).splitlines()
     require("trimeta-storage-senaite" not in names, "Operation de stockage incomplete")
     info = inspect(engine, APP) if APP in names else None
     volumes = run(engine, "volume", "ls", "--format", "{{.Name}}", capture=True).splitlines()
-    local = os.environ.get("COMPOSE_PROJECT_NAME") or "260"
+    requested = os.environ.get("COMPOSE_PROJECT_NAME")
+    # A previous make may have selected a different project (e.g. limsfedora).
+    # Only follow the named service bound to this checkout, never a volume guess.
+    detected = project(info) if info else None
+    local = requested or "260"
+    if not requested and detected and detected not in (APP, PROD, local):
+        labels = info["Config"]["Labels"]
+        require(labels.get("com.docker.compose.service") == APP or
+                labels.get("io.podman.compose.service") == APP, "Service Compose inconnu")
+        local = detected
+    require(re.fullmatch(r"[a-z0-9][a-z0-9_-]*", local), "Nom de projet incorrect")
     require(local not in (APP, PROD, "lims-existing-https"), "Projet local reserve")
     owner = project(info) if info else local
     require(owner in (local, PROD, APP), "Conteneur senaite hors projet")
@@ -108,6 +122,12 @@ def deploy():
         require(HISTORIC not in volumes and "senaite-legacy" not in names,
                 "Volume historique sans serveur actif. Verifier la migration avant creation")
     expected = HISTORIC if historical else local + "_senaite-data"
+    if not info and STAMP.exists():
+        require(json.loads(STAMP.read_text()).get("volume") == expected,
+                "Volume different du dernier deploiement. Preciser COMPOSE_PROJECT_NAME")
+    if repair:
+        require(info and owner != APP and info["State"]["Running"],
+                "Reparation HTTPS reservee a une instance Trimeta active")
     if info:
         require(expected in volumes and volume(info) == expected, "Volume /data inattendu")
         require(info["State"]["Status"] in ("running", "exited", "created", "stopped"),
@@ -119,10 +139,13 @@ def deploy():
     elif STAMP.exists():
         raise RuntimeError("Volume du dernier deploiement absent. Verifier le projet et le moteur")
     proxy_project = "lims-existing-https" if historical else local
-    if PROXY in names:
-        require(project(inspect(engine, PROXY)) == proxy_project,
+    proxy_info = inspect(engine, PROXY) if PROXY in names else None
+    if proxy_info:
+        require(project(proxy_info) == proxy_project,
                 "Le proxy HTTPS appartient a un autre projet")
     if not historical and os.environ.get("TRIMETA_EXPLICIT_HOST") == "no":
+        if proxy_info and "LIMS_HTTPS_HOST=127.0.0.1" in (proxy_info["Config"].get("Env") or []):
+            os.environ["LIMS_HTTPS_HOST"] = "127.0.0.1"
         # Keep the historical LAN endpoint only on its actual host.
         import socket
         try:
@@ -150,9 +173,22 @@ def deploy():
         addon = mounts.get("/home/senaite/senaitelims/src/" + ADDON.name)
         require(addon and addon["Source"] == str(ADDON.resolve()),
                 "Le montage de l'extension ne correspond pas au depot")
+    print("Projet %s, volume %s, HTTPS %s:%s" % (owner, expected, host, tls), flush=True)
     run("python3", "scripts/prepare-bootstrap.py")
     run(*base, "config", capture=True)
     run(*proxy, "config", capture=True)
+    http = "http://127.0.0.1:" + port + "/senaite"
+    if repair:
+        run("sh", "scripts/wait-ready.sh", SITE_URL=http, READY_TIMEOUT=probe_timeout)
+        prepare_image(engine, CADDY)
+        run(*proxy, "up", "-d", "--no-deps", "--force-recreate", PROXY)
+        run("sh", "scripts/wait-https.sh", HTTPS_HOST=host, HTTPS_PORT=tls,
+            READY_TIMEOUT=https_timeout, PROXY=PROXY)
+        final = inspect(engine, APP)
+        require(final["Id"] == info["Id"] and final["State"]["Running"] and
+                volume(final) == expected, "Instance modifiee pendant la reparation")
+        print("HTTPS verifie. Aucun profil applique.")
+        return
     prepare_image(engine, IMAGE)
     prepare_image(engine, CADDY)
     if owner == APP:
@@ -221,7 +257,6 @@ def deploy():
         run(*base, "up", "-d", APP)
     flags = ["--force-recreate"] if proxy_changed and PROXY in names else []
     run(*proxy, "up", "-d", "--no-deps", *flags, PROXY)
-    http = "http://127.0.0.1:" + port + "/senaite"
     warm = unchanged and info["State"]["Running"]
     try:
         run("sh", "scripts/wait-ready.sh", SITE_URL=http,
@@ -232,10 +267,12 @@ def deploy():
         run("sh", "scripts/wait-ready.sh", SITE_URL=http)
     try:
         run("sh", "scripts/wait-https.sh", HTTPS_HOST=host, HTTPS_PORT=tls,
-            READY_TIMEOUT=probe_timeout if warm else timeout)
+            READY_TIMEOUT=https_timeout, PROXY=PROXY)
     except subprocess.CalledProcessError:
+        print("HTTPS indisponible. Redemarrage unique de Caddy.", flush=True)
         run(engine, "restart", PROXY)
-        run("sh", "scripts/wait-https.sh", HTTPS_HOST=host, HTTPS_PORT=tls)
+        run("sh", "scripts/wait-https.sh", HTTPS_HOST=host, HTTPS_PORT=tls,
+            READY_TIMEOUT=https_timeout, PROXY=PROXY)
     final = inspect(engine, APP)
     require(final["State"]["Running"] and volume(final) == expected
             and project(final) == (PROD if historical else local)
@@ -252,6 +289,9 @@ def deploy():
 
 if __name__ == "__main__":
     try:
-        deploy()
+        deploy(sys.argv[1:] == ["repair-https"])
+    except KeyboardInterrupt:
+        print("\nInterruption demandee. Verifier make ps. Si HTTP fonctionne, lancer make repair-https.", file=sys.stderr)
+        sys.exit(130)
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         sys.exit("Deploiement interrompu : %s" % exc)

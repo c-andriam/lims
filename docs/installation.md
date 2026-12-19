@@ -28,11 +28,22 @@ Le fichier privé `2.6.0/.private/last-healthy.json` mémorise le dernier
 déploiement vérifié. À code, image, conteneur, port et volume identiques,
 le serveur actif reste en marche. Un serveur arrêté est démarré. Après
 un échec HTTP ou HTTPS, un seul redémarrage du service concerné est tenté.
-Le délai initial à chaud est de 30 secondes (`PROBE_TIMEOUT`), le délai
-complet de 600 secondes (`READY_TIMEOUT`) par contrôle. Le succès exige
+Le contrôle HTTP attend 30 secondes à chaud (`PROBE_TIMEOUT`) ou 600 secondes
+au démarrage (`READY_TIMEOUT`). Chaque contrôle HTTPS attend au maximum
+45 secondes (`HTTPS_TIMEOUT`, plafonné par `READY_TIMEOUT`) et signale
+la raison de l’attente. Trois échecs TLS consécutifs (curl 35 ou 60)
+écourtent le contrôle. Le succès exige
 une réponse du backend et la page de connexion HTTPS avec certificat vérifié.
 En cas d’échec persistant, la commande retourne une erreur. Aucune
 restauration automatique ne remplace les données.
+
+Si HTTP répond mais que la connexion par IP échoue, lancer `make repair-https`.
+La commande recrée uniquement Caddy sur une instance Trimeta active, puis
+vérifie le certificat et la page de connexion. Elle ne valide pas le profil.
+Après une installation interrompue, relancer `make` pour finir les contrôles.
+Sans nom de projet explicite, les deux commandes reconnaissent aussi un projet
+local personnalisé si le conteneur senaite, son service Compose, son volume
+et le montage de l’extension correspondent à ce dépôt.
 
 Sur une machine locale sans l’adresse du laboratoire, sans configuration
 explicite, `make` choisit 127.0.0.1 pour HTTPS. Adapter si besoin

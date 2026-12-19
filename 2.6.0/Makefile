@@ -100,7 +100,7 @@ pull: ## Telecharge l'image senaite v2.6.0
 	$(COMPOSE) pull
 
 # Le verrou couvre aussi les sous-make et sauvegardes des migrations.
-STORAGE_OPERATIONS := auto start deploy up stop down restart redeploy-addon redeploy-instance first-setup test-setup clean fclean
+STORAGE_OPERATIONS := auto repair-https start deploy up stop down restart redeploy-addon redeploy-instance first-setup test-setup clean fclean
 .PHONY: $(STORAGE_OPERATIONS) $(addprefix _locked-,$(STORAGE_OPERATIONS)) require-storage-lock
 $(addprefix _locked-,$(STORAGE_OPERATIONS)): | require-storage-lock
 require-storage-lock:
@@ -109,9 +109,12 @@ $(STORAGE_OPERATIONS):
 	+@sh scripts/with-storage-lock.sh $(MAKE) _locked-$@
 
 _locked-auto: check-compose ## Deploie Trimeta et controle HTTPS, sans arret si deja a jour
+_locked-repair-https: check-compose ## Repare seulement Caddy sur une instance active
+_locked-auto _locked-repair-https:
+	@command -v timeout >/dev/null || { echo "Installer GNU coreutils (timeout)."; exit 1; }
 	@ENGINE="$(ENGINE)" COMPOSE="$(COMPOSE)" SENAITE_PORT="$(PORT)" \
 	  TRIMETA_EXPLICIT_HOST="$(if $(or $(ENV_HTTPS_HOST),$(filter command line environment,$(origin HTTPS_HOST))),yes,no)" \
-	  python3 scripts/auto-deploy.py
+	  python3 scripts/auto-deploy.py $(patsubst _locked-%,%,$@)
 
 _locked-start: check-compose ## Demarre SENAITE et HTTPS, attend une vraie reponse
 	@test "$(PORT)" != "$(HTTPS_PORT)" || { echo "ERREUR: ports HTTP et HTTPS identiques; modifier PORT."; exit 1; }

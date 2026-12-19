@@ -18,7 +18,8 @@ def exists(name):
 app = "senaite"
 proxy = "senaite-https"
 owner = Path("owner").read_text() if exists("owner") else "260"
-vol = "260_senaite-data" if owner == "260" else "senaite_senaite_data"
+historical = owner in ("senaite", "lims-trimeta")
+vol = "senaite_senaite_data" if historical else owner + "_senaite-data"
 if a[0] == "ps":
     if "--filter" not in a:
         for n in (app, proxy, "senaite-legacy"):
@@ -26,12 +27,13 @@ if a[0] == "ps":
     elif "writer" in os.environ and a[2].startswith("volume="): print("other")
 elif a[:2] == ["volume","ls"]:
     if exists(app): print(vol)
+    if owner == "limsfedora": print("260_senaite-data")
 elif a[:2] == ["container","inspect"]:
     name = a[-1]
     if not exists(name): sys.exit(1)
-    project = "lims-existing-https" if name == proxy and owner != "260" else owner
+    project = "lims-existing-https" if name == proxy and historical else owner
     running = Path(name).read_text() == "running"
-    print(json.dumps([dict(Id=name, Config=dict(Labels={"com.docker.compose.project":project}),
+    print(json.dumps([dict(Id=name, Config=dict(Labels={"com.docker.compose.project":project, "com.docker.compose.service":name}),
           State=dict(Status="running" if running else "exited", Running=running),
           Mounts=[dict(Destination="/data",Name=vol),
                   dict(Destination="/home/senaite/senaitelims/src/senaite.trimeta.samplefields",
@@ -85,17 +87,17 @@ class Deployment(unittest.TestCase):
         (tests / "run_pure.py").write_text('import os\nassert os.getenv("FAIL") != "tests"\n')
         # Never allow Compose discovery to reach a host daemon.
         for command in ("sh", "make", "python3", "mkdir", "stat", "flock", "sed",
-                        "tail", "dirname", "grep", "rm", "curl"):
+                        "tail", "dirname", "grep", "rm", "curl", "timeout"):
             (self.root / command).symlink_to(shutil.which(command))
         docker = self.root / "docker"
         docker.write_text(FAKE)
         docker.chmod(0o755)
 
-    def launch(self, success=True, child=False, **options):
+    def launch(self, success=True, child=False, target=None, **options):
         events = self.base / "events"
         events.write_text("")
         env = dict(HOME=str(self.root), PATH=str(self.root), **options)
-        proc = subprocess.run(["make"], cwd=self.base if child else self.root, env=env,
+        proc = subprocess.run(["make"] + ([target] if target else []), cwd=self.base if child else self.root, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
         self.assertEqual(proc.returncode == 0, success, proc.stdout.decode())
         return events.read_text()
@@ -128,6 +130,30 @@ class Deployment(unittest.TestCase):
         self.assertIn("restart senaite-https", logs)
         self.assertNotIn("restart --time", logs)
         self.assertEqual(self.launch(False, FAIL="wait-ready").count("restart --time"), 1)
+
+    def test_fedora_repair_after_interruption(self):
+        (self.base / "owner").write_text("limsfedora")
+        self.launch(COMPOSE_PROJECT_NAME="limsfedora")
+        stamp = self.base / ".private/last-healthy.json"
+        stamp.unlink()
+        logs = self.launch(target="repair-https")
+        for key in ("-p limsfedora", "--no-deps --force-recreate senaite-https", "wait-https"):
+            self.assertIn(key, logs)
+        for key in ("stop ", "backup-core", "apply-profile.py", "restart ", "260_senaite-data"):
+            self.assertNotIn(key, logs)
+        self.assertFalse(stamp.exists())
+        self.assertIn("-p limsfedora", self.launch())
+        self.assertNotIn("stop ", self.launch())
+
+    def test_repair_guards(self):
+        self.assertNotIn("up -d", self.launch(False, target="repair-https"))
+        self.launch()
+        self.assertNotIn("up -d", self.launch(False, target="repair-https", COMPOSE_PROJECT_NAME="foreign"))
+        logs = self.launch(False, target="repair-https", FAIL="wait-https")
+        self.assertEqual(logs.count("wait-https"), 1)
+        self.assertNotIn("stop ", logs)
+        (self.base / ".private/bootstrap-password").unlink()
+        self.assertNotIn("up -d", self.launch(False, target="repair-https"))
 
     def test_migration(self):
         (self.base / "owner").write_text("senaite")
