@@ -111,6 +111,24 @@ class TestReceptionLabels(unittest.TestCase):
 
 
 class TestShippedCatalogs(unittest.TestCase):
+    def test_replace_read_only_catalog_without_writing_old_inode(self):
+        import tempfile
+        import shutil
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        mo = os.path.join(folder, "plone.mo")
+        with open(os.path.join(folder, "plone.po"), "wb") as source:
+            source.write(b'msgid "Save"\nmsgstr "Enregistrer"\n')
+        with open(mo, "wb") as prior:
+            prior.write(b"old")
+        os.chmod(mo, 0o444)
+        with open(mo, "rb") as prior:
+            self.assertEqual(i18n.compile_directory(folder), [mo])
+            self.assertEqual(prior.read(), b"old")
+        self.assertEqual(os.stat(mo).st_mode & 0o777, 0o644)
+        self.assertEqual(i18n.compile_directory(folder), [])
+        self.assertEqual(sorted(os.listdir(folder)), ["plone.mo", "plone.po"])
+
     """Chaque .mo livre doit correspondre a son .po.
 
     Zope ne lit que les .mo: une traduction ajoutee au .po sans

@@ -198,6 +198,10 @@ def deploy(repair=False):
         require(run(engine, "inspect", "-f", "{{.Image}}", APP, capture=True) ==
                 run(engine, "image", "inspect", "-f", "{{.Id}}", IMAGE, capture=True),
                 "Image historique differente de SENAITE 2.6.0. Verifier avant migration")
+    # Buildout may have left locale directories owned by a mapped UID.
+    locales = ADDON / "senaite/trimeta/samplefields/locales"
+    if locales.is_dir():
+        run("sh", "scripts/fix-perms.sh", TARGET=str(locales), QUIET="1", ENGINE=engine)
     # Compiled translations must be readable by the container user.
     mask = os.umask(0o022)
     try:

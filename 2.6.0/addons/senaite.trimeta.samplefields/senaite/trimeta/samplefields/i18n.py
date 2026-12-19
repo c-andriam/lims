@@ -177,6 +177,7 @@ def compile_directory(path):
     :returns: liste des .mo réécrits
     """
     import io
+    import tempfile
 
     written = []
     for root, _dirs, files in os.walk(path):
@@ -192,7 +193,19 @@ def compile_directory(path):
                 with open(mo_path, "rb") as mo_file:
                     previous = mo_file.read()
             if previous != content:
-                with open(mo_path, "wb") as mo_file:
-                    mo_file.write(content)
+                # Publish a complete catalog even when the old .mo is read-only.
+                # Keep Python 2 compatibility for the SENAITE runtime on Linux.
+                temporary = tempfile.NamedTemporaryFile(
+                    dir=root, prefix=".catalog-", delete=False)
+                try:
+                    with temporary as mo_file:
+                        mo_file.write(content)
+                        mo_file.flush()
+                        os.fchmod(mo_file.fileno(), 0o644)
+                    os.rename(temporary.name, mo_path)
+                except BaseException:
+                    if os.path.exists(temporary.name):
+                        os.unlink(temporary.name)
+                    raise
                 written.append(mo_path)
     return written

@@ -90,6 +90,10 @@ class Deployment(unittest.TestCase):
                 'if [ -f {0}.once ]; then rm {0}.once; exit 1; fi\n'.format(name))
         tests = self.base / "addons/senaite.trimeta.samplefields/senaite/trimeta/samplefields/tests"
         tests.mkdir(parents=True)
+        (tests.parent / "locales").mkdir()
+        (scripts / "fix-perms.sh").write_text('echo "permissions $TARGET" >> events\n')
+        (scripts / "compile-mo.py").write_text(
+            'with open("events", "a") as f: print("compile-mo", file=f)\n')
         (tests / "run_pure.py").write_text('import os\nassert os.getenv("FAIL") != "tests"\n')
         # Never allow Compose discovery to reach a host daemon.
         for command in ("sh", "make", "python3", "mkdir", "stat", "flock", "sed",
@@ -109,7 +113,9 @@ class Deployment(unittest.TestCase):
         return events.read_text()
 
     def test_install_repeat_stop_update(self):
-        self.assertIn("apply-profile.py", self.launch())
+        events = self.launch()
+        self.assertIn("apply-profile.py", events)
+        self.assertLess(events.index("/locales"), events.index("compile-mo"))
         logs = self.launch(child=True)
         for key in ("stop ", "backup-core", "apply-profile.py", "restart "):
             self.assertNotIn(key, logs)
