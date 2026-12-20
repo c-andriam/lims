@@ -242,7 +242,6 @@ try:
     site._trimeta_qa_recovery_blob = Blob(b"Trimeta synthetic recovery fixture v1\n")
     # Check new workbook paths with real schemas, then roll all test rows back.
     from senaite.trimeta.samplefields.browser import bulk_create as bulk
-    from senaite.trimeta.samplefields.browser.sample_book import read_book
     from openpyxl import load_workbook
     from io import BytesIO
     import traceback
@@ -281,7 +280,17 @@ try:
                 assert not cell.protection.locked
                 assert (cell.fill.fgColor.rgb == 'FF9DC3E6') == (fieldname in mandatory)
                 if fieldname in inputs:
-                    cell.value = inputs[fieldname]
+                    value = inputs[fieldname]
+                    if kind == 'samples' and fieldname in bulk.REFS:
+                        matches = [item.value for items in workbook['Choix'].rows for item in items
+                                   if item.value and item.value.endswith('[' + value + ']')]
+                        assert matches, fieldname
+                        value = matches[0]
+                    if (kind == 'samples' and fieldname in bulk.REFS or
+                            kind in ('supply', 'equipment') and fieldname in ('level', 'unit', 'condition', 'place')):
+                        assert any(rule.type == 'list' and cell.coordinate in rule.sqref
+                                   for rule in workbook.active.data_validations.dataValidation), fieldname
+                    cell.value = value
             buf = BytesIO()
             workbook.save(buf)
             nonce, parsed = bulk.parse(container, kind, columns, mandatory, buf.getvalue())
@@ -293,7 +302,7 @@ try:
                 assert any(o.Title() == 'QA serie' for o in container.objectValues('Batch'))
         except Exception as error:
             traceback.print_exc()
-            failures.append('%s=%s' % (kind, type(error).__name__))
+            failures.append('%s=%s' % (kind, repr(error)[:165]))
         finally:
             request.form.pop('audit_id', None)
             checkpoint.rollback()

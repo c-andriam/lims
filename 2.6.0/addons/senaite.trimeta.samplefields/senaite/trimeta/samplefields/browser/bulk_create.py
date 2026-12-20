@@ -56,7 +56,8 @@ SCHEMAS = {
                     ('start', u'Début (AAAA-MM-JJ)'), ('due', u'Échéance (AAAA-MM-JJ)'),
                     ('progress', u'Avancement (0–100)'), ('evidence', u'Justification')], 5),
     'batches': ([('title', u'Titre'), ('description', u'Description'),
-                 ('BatchDate', u'Date (AAAA-MM-JJ)'), ('ClientBatchID', u'ID du lot du client')], 0),
+                 ('BatchDate', u'Date (AAAA-MM-JJ)'), ('ClientBatchID', u'ID du lot du client'),
+                 ('BatchLabels', u'Libellés du lot (;)')], 0),
     'contacts': ([('Firstname', u'Prénom'), ('Surname', u'Nom'), ('EmailAddress', u'Courriel')], 2),
     'list_clientsfolder': ([('Name', u'Nom'), ('ClientID', u'Identifiant client')], 2),
     'places': ([('place', u'Emplacement'), ('occupancy', u'Occupation'), ('note', u'Observation')], 2),
@@ -75,7 +76,7 @@ SAMPLE = [('Client', u'Client'), ('Contact', u'Contact'), ('SampleType', u'Type'
           ('EntryVoucher', u'Bon d’entrée'), ('AnalysisSheetNumber', u'Fiche d’analyse'),
           ('DateReceived', u'Réception (AAAA-MM-JJ HH:MM)'),
           ('ClientSampleID', u'Lot client'), ('ClientOrderNumber', u'Commande client')]
-REFS = dict(Client='Client', Contact='Contact', SampleType='SampleType',
+REFS = dict(BatchLabels='BatchLabel', Client='Client', Contact='Contact', SampleType='SampleType',
             Receptionist='LabContact', Analyses='AnalysisService')
 
 
@@ -160,7 +161,8 @@ def options(context, key, name):
             return list(inv.TEST_STATES)
         if name == 'place' and key != 'places':
             store = IAnnotations(context).get(STORE) or fresh()
-            return sorted(r['name'] for r in store['places'].values())
+            return sorted(r['name'] for r in store['places'].values()
+                          if r['occupancy'] not in ('Plein', 'Indisponible'))
         return []
     if name not in REFS:
         return []
@@ -228,7 +230,7 @@ def template(context, key, columns, required):
         if values:
             lists[j] = values
             if (key in STOCK and (name in inv.DEFAULTS or name == 'category') or
-                    key == 'samples' and name == 'Analyses'):
+                    name in ('BatchLabels', 'Analyses')):
                 extensible.add(j)
     return write_book([header, labels] + [[''] * len(labels) for _ in range(MAX_ROWS)],
                       [mask]*MAX_ROWS, required=[blue]*MAX_ROWS, choices=lists, extensible=extensible)
@@ -386,6 +388,11 @@ def apply(context, request, key, records):
                 target = reference(row.pop('Client'), 'Client')
                 if 'batches' not in available(target):
                     raise Unauthorized('Batch creation denied')
+            if 'BatchLabels' in row:
+                labels = [api.get_uid(reference(v.strip(), 'BatchLabels'))
+                          for v in row['BatchLabels'].split(';')]
+                check(len(set(labels)) == len(labels), u'Libellé dupliqué.')
+                row['BatchLabels'] = labels
             if 'BatchDate' in row:
                 date = datetime.datetime.strptime(row['BatchDate'], '%Y-%m-%d')
                 row['BatchDate'] = DateTime(date.strftime('%Y/%m/%d'))

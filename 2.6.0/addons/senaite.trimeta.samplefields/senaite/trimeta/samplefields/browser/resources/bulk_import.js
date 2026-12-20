@@ -84,7 +84,8 @@
       Array.from(source.rows).forEach(function (row) {
         if (!row.getClientRects().length || row.querySelector(".stock-panel")) return;
         var values = Array.from(row.cells).filter(function (cell) {
-          return cell.getClientRects().length && !cell.querySelector('input[name="uids:list"]');
+          return cell.getClientRects().length && !cell.querySelector('input[name="uids:list"]') &&
+            !(cell.tagName === "TH" && cell.querySelector('input[type=checkbox]') && !cell.innerText.trim());
         }).map(function (cell) {
           var input = cell.querySelector('input:not([type=hidden]):not([type=checkbox]),textarea,select');
           if (input && input.getClientRects().length) return input.tagName === "SELECT" ?
