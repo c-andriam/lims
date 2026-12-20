@@ -486,11 +486,22 @@ def apply(context, request, key, records):
             if key == 'list_clientsfolder':
                 check(not any(to_text(c.getClientID()).lower() == row['ClientID'].lower()
                               for c in target.objectValues('Client')), u'Identifiant client existant.')
-            obj = api.create(target, typename, **row)
+            # Organisation.setTitle writes Name too. Avoid a generated title
+            # replacing the submitted name during Archetypes initialization.
+            values = dict(row)
+            if key == 'list_clientsfolder':
+                values['title'] = row['Name']
+            obj = api.create(target, typename, **values)
             for name, value in row.items():
                 field = obj.getField(name)
                 check(field and field.checkPermission('edit', obj)
                       and not field.validate(value, obj), u'Champ invalide : ' + name)
+            if key == 'list_clientsfolder':
+                if to_text(obj.Title()) != to_text(row['Name']):
+                    obj.getField('Name').set(obj, row['Name'])
+                check(to_text(obj.Title()) == to_text(row['Name']) and
+                      to_text(obj.getClientID()) == to_text(row['ClientID']),
+                      u'Nom ou identifiant du client non enregistré.')
             obj.reindexObject()
         except (Invalid, inv.Refused) as exc:
             raise Invalid(u'Ligne %d : %s' % (line, to_text(exc.args[0])))

@@ -260,7 +260,7 @@ try:
                         SampleCode='QA-NEW-RECEPTION', ClientAssignedSampleCode='CLI-TEST',
                         Aroma=u'Vanillé', AnalysisPreparer=api.get_uid(contact))
     tests = [(site.batches, 'batches', dict(title='QA serie', BatchDate='2026-12-14')),
-             (site.clients, 'list_clientsfolder', dict(Name='QA test', ClientID='QABULK')),
+             (site.clients, 'list_clientsfolder', dict(Name=u'QA Café', ClientID='QABULK')),
              (cl, 'contacts', dict(Firstname='QA', Surname='Recette')),
              (site, 'supply', article), (site, 'equipment', dict(article, code='EQ-NEW', unit='g')),
              (site, 'places', dict(place='QA tiroir', occupancy='Vide')),
@@ -316,6 +316,16 @@ try:
             nonce, parsed = bulk.parse(container, kind, columns, mandatory, buf.getvalue())
             assert len(parsed) == 1
             bulk.apply(container, request, kind, parsed)
+            if kind == 'list_clientsfolder':
+                from senaite.core.catalog import CLIENT_CATALOG
+                clients = [o for o in container.objectValues('Client') if o.getClientID() == 'QABULK']
+                assert len(clients) == 1, 'client ID'
+                client = clients[0]
+                assert bulk.to_text(client.getField('Name').get(client)) == inputs['Name'], 'client name'
+                assert bulk.to_text(client.Title()) == inputs['Name'], 'client title'
+                brains = api.search({'UID': api.get_uid(client)}, catalog=CLIENT_CATALOG)
+                assert len(brains) == 1, 'client catalog count'
+                assert bulk.to_text(brains[0].Title) == inputs['Name'], 'indexed client name'
             if kind == 'samples':
                 assert len(cl.objectIds('AnalysisRequest')) == 3
                 created = [o for o in cl.objectValues('AnalysisRequest')
