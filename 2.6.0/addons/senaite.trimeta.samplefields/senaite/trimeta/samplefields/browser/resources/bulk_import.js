@@ -317,7 +317,20 @@
     }
     if (key === "reception") {
       direct = true;
-      sampleChoices(content.querySelector("form"));
+      var exchange = content.querySelector("form");
+      sampleChoices(exchange);
+      var dirty = false;
+      function changed(event) {
+        if (event.isTrusted && event.target.closest("table.ar-table")) dirty = true;
+      }
+      table.addEventListener("input", changed);
+      table.addEventListener("change", changed);
+      exchange.addEventListener("submit", function (event) {
+        if (dirty && !exchange.querySelector("input[type=file]").disabled &&
+            !root.confirm("L’importation quittera ce formulaire. Les saisies non enregistrées seront perdues. Continuer ?")) {
+          event.preventDefault();
+        }
+      });
     }
     if (direct) {
       content.querySelector("button[value=export]").textContent = "Gabarit à remplir";

@@ -141,6 +141,8 @@ def check_inventory(page):
     assert response.status == 200
     bar = form.locator(".trimeta-reception")
     expect(bar).to_have_count(1)
+    manual = form.locator('tr[fieldname="Aroma"] input:not([type=hidden]):visible').first
+    manual.fill("Vanille QA")
     bar.locator(".trimeta-export").click()
     dialog = page.locator("dialog[open]")
     template = dialog.get_by_text("Gabarit à remplir", exact=True)
@@ -159,11 +161,19 @@ def check_inventory(page):
     with page.expect_download() as report:
         dialog.get_by_text("Tableau Excel", exact=True).click()
     assert report.value.suggested_filename == "Tableau.xlsx"
+    from zipfile import ZipFile
+    with ZipFile(report.value.path()) as archive:
+        assert any(b"Vanille QA" in archive.read(n) for n in archive.namelist() if n.endswith(".xml"))
+    expect(manual).to_have_value("Vanille QA")
     bar.locator(".trimeta-import").click()
     expect(form.locator("form[data-kind=samples]")).to_have_count(0)
     dialog.locator("input[type=file]").set_input_files({
         "name": "reception.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "buffer": blank.value.path().read_bytes()})
+    page.once("dialog", lambda prompt: prompt.dismiss())
+    dialog.locator("button[value=import]").click()
+    expect(manual).to_have_value("Vanille QA")
+    page.once("dialog", lambda prompt: prompt.accept())
     with page.expect_navigation(wait_until="domcontentloaded"):
         dialog.locator("button[value=import]").click()
     expect(page.get_by_text("Aucune écriture.", exact=False).first).to_be_visible()

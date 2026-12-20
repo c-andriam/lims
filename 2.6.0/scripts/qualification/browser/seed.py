@@ -421,6 +421,23 @@ try:
                 data = export_samples(items[0], request, [item.getId() for item in items])
                 incoming = bulk.read_book(data, choices=True)
                 assert bulk.update_samples(container, request, data, incoming) == 0
+                if container == site.samples:
+                    edit_book = load_workbook(BytesIO(data))
+                    column = incoming[0].index('Aroma') + 1
+                    assert not edit_book.active.cell(3, column).protection.locked, 'Aroma locked'
+                    edit_book.active.cell(3, column).value = u'Boisé'
+                    buf = BytesIO()
+                    edit_book.save(buf)
+                    changed = buf.getvalue()
+                    assert bulk.update_samples(container, request, changed,
+                                               bulk.read_book(changed, choices=True)) == 1
+                    assert bulk.to_text(items[0].getField('Aroma').get(items[0])) == u'Boisé'
+                    try:
+                        bulk.update_samples(container, request, data, incoming)
+                    except bulk.Invalid:
+                        pass
+                    else:
+                        raise AssertionError('Outdated workbook accepted')
                 if container == cl:
                     other = utils.create_client(site, 'QA other', 'QAOTHER')
                     try:
@@ -432,7 +449,8 @@ try:
                 created = [o for o in cl.objectValues('AnalysisRequest')
                            if o.getField('SampleCode').get(o) == inputs['SampleCode']][0]
                 assert created.getField('ClientAssignedSampleCode').get(created) == 'CLI-TEST'
-                assert bulk.to_text(created.getField('Aroma').get(created)) == u'Vanillé'
+                expected = u'Boisé' if container == site.samples and created == items[0] else u'Vanillé'
+                assert bulk.to_text(created.getField('Aroma').get(created)) == expected
                 assert api.get_uid(contact) in created.getField('AnalysisPreparer').getRaw(created)
             if kind == 'reference':
                 typename = bulk.REFERENCES[api.get_portal_type(container)]
@@ -446,7 +464,11 @@ try:
                 else:
                     raise AssertionError('Duplicate accepted')
             if kind == 'batches':
-                assert any(o.Title() == 'QA serie' for o in container.objectValues('Batch'))
+                batch = next(o for o in container.objectValues('Batch') if o.Title() == 'QA serie')
+                assert 'samples' in bulk.available(batch), 'Batch reception unavailable'
+                bulk.apply(batch, request, 'samples', [(3, dict(sample_input, SampleCode='QA-BATCH'))])
+                linked = bulk.existing_samples(batch, api.get_uid(cl))
+                assert len(linked) == 1 and linked[0].getField('SampleCode').get(linked[0]) == 'QA-BATCH'
         except Exception as error:
             traceback.print_exc()
             failures.append('%s=%s' % (api.get_portal_type(container) if kind == 'reference' else kind, repr(error)[:165]))
