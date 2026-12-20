@@ -305,8 +305,15 @@ try:
                     value = inputs[fieldname]
                     if (kind == 'samples' and fieldname in bulk.REFS or
                             kind == 'reference' and fieldname in bulk.SETUP_LINKS):
-                        matches = [item.value for items in workbook['Choix'].rows for item in items
-                                   if item.value and item.value.endswith('[' + value + ']')]
+                        if kind == 'samples':
+                            labels = bulk.sample_labels(container, fieldname)
+                            matches = [title for title, uid in labels.items() if uid == value]
+                            assert matches and not matches[0].endswith('[' + value + ']'), fieldname
+                            assert any(item.value == matches[0] for items in workbook['Choix'].rows
+                                       for item in items), fieldname
+                        else:
+                            matches = [item.value for items in workbook['Choix'].rows for item in items
+                                       if item.value and item.value.endswith('[' + value + ']')]
                         assert matches, fieldname
                         value = matches[0]
                     if (kind == 'samples' and fieldname in bulk.REFS or

@@ -214,6 +214,26 @@ def options(context, key, name):
     return reference_options(REFS[name], context)
 
 
+def sample_labels(context, name):
+    """Resolve display names only against live, readable catalog entries."""
+    labels = {}
+    for value in options(context, 'samples', name):
+        title, uid = value[:-1].rsplit(u' [', 1)
+        title = title.strip()
+        if title:
+            labels.setdefault(title, []).append(uid)
+    result = {}
+    for title, ids in labels.items():
+        for uid in ids:
+            label = title
+            if len(ids) > 1:
+                obj = reference(uid, name)
+                label += u' (' + to_text(obj.getId()) + u')'
+            check(label not in result, u'Libellé ambigu : ' + label)
+            result[label] = uid
+    return result
+
+
 def reference(text, name, mapping=REFS):
     uid = text.rsplit('[', 1)[-1].rstrip(']')
     check(re.match(r'^[a-fA-F0-9]{32}\Z', uid), u'Référence incorrecte : ' + name)
@@ -269,6 +289,8 @@ def template(context, key, columns, required):
             values, other = sample_choices(sample.getField(name), sample)
             if other:
                 extensible.add(j)
+        elif key == 'samples':
+            values = sorted(sample_labels(context, name), key=lambda item: item.lower())
         else:
             values = options(context, key, name)
         if values:
@@ -339,6 +361,7 @@ def parse(context, key, columns, required, data):
             return nonce, normalize_values(values)
         except ValueError as exc:
             raise Invalid(to_text(exc.args[0]))
+    catalogs = {}
     records = []
     for line, row in enumerate(rows[2:], 3):
         original = source[line-3] if line-3 < len(source) else None
@@ -365,6 +388,22 @@ def parse(context, key, columns, required, data):
             check(value or name not in required, u'Ligne %d, %s obligatoire.' % (line, label))
             check(len(value) <= 2048 and not value.startswith(('=', '@')) and
                   '<' not in value and '>' not in value, u'Ligne %d, %s invalide.' % (line, label))
+            if key == 'samples' and value and name in REFS:
+                if name not in catalogs:
+                    catalogs[name] = sample_labels(context, name)
+                choices = catalogs[name]
+                parts = value.split(';') if name in MULTI_REFS else [value]
+                resolved = []
+                for part in parts:
+                    part = part.strip()
+                    uid = choices.get(part)
+                    if not uid and re.search(r'(?:^| \[)[a-fA-F0-9]{32}\]?\Z', part):
+                        uid = api.get_uid(reference(part, name))
+                        check(uid in choices.values(), u'Référence hors contexte.')
+                    check(uid, u'Ligne %d, %s : choix absent ou ambigu. Vérifier le catalogue et réexporter.' %
+                          (line, label))
+                    resolved.append(uid)
+                value = u';'.join(resolved)
             if value or original:
                 record[name] = value
         if original:
