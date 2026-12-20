@@ -37,7 +37,7 @@ def write_book(rows, editable, dropdowns=(), required=None, choices=None):
     book = Workbook()
     ws = book.active
     ws.title = 'Trimeta'
-    ws.freeze_panes = 'C3'
+    ws.freeze_panes = 'C3' if len(rows[1]) > 2 else 'A3'
     ws.row_dimensions[1].hidden = True
     ws.protection.sheet = True
     for i, row in enumerate(rows, 1):
@@ -53,7 +53,7 @@ def write_book(rows, editable, dropdowns=(), required=None, choices=None):
                 color = 'FF9DC3E6'
             cell.fill = PatternFill('solid', fgColor=color)
             if i == 2:
-                ws.column_dimensions[get_column_letter(j)].width = 32
+                ws.column_dimensions[get_column_letter(j)].width = 46 if choices and j in choices else 32
     # Only static application labels are passed here, never user input.
     for i, j, labels in dropdowns:
         check(3 <= i <= len(rows) and j in editable[i-3] and labels)
@@ -160,7 +160,7 @@ def read_book(data, choices=False):
                 total += len(text)
                 check(len(text) <= 8192 and total <= MAX_BYTES)
                 grid[height, j] = text
-        check(height >= 3 and width >= 3 and
+        check(height >= 3 and width >= (1 if choices else 3) and
               len(grid) == len(sheet.findall('.//'+NS+'c')))
         return [[grid.get((i, j), '') for j in range(1, width+1)]
                 for i in range(1, height+1)]
@@ -168,3 +168,39 @@ def read_book(data, choices=False):
         raise
     except Exception:
         raise Invalid('Format XLSX illisible ou non pris en charge.')
+
+
+def report_book(rows):
+    """Display-only copy. Never evaluate table values or generate import metadata."""
+    from openpyxl.styles import Font, Alignment
+    from ..compat import string_types
+    check(isinstance(rows, list) and 1 <= len(rows) <= 1001)
+    book = Workbook()
+    sheet = book.active
+    sheet.title = 'Tableau'
+    sheet.freeze_panes = 'A2'
+    widths = {}
+    count = 0
+    for i, row in enumerate(rows, 1):
+        check(isinstance(row, list) and 0 < len(row) <= MAX_COLUMNS)
+        count += len(row)
+        check(count <= 30000)
+        for j, value in enumerate(row, 1):
+            check(isinstance(value, string_types) and len(value) <= 8192)
+            check(not re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', value))
+            cell = sheet.cell(i, j, value)
+            cell.data_type = 's'
+            cell.number_format = '@'
+            cell.alignment = Alignment(vertical='top', wrap_text=True)
+            widths[j] = max(widths.get(j, 12), min(50, len(value)+3))
+            if i == 1:
+                cell.font = Font(bold=True, color='FFFFFFFF')
+                cell.fill = PatternFill('solid', fgColor='FF235D68')
+            elif i % 2:
+                cell.fill = PatternFill('solid', fgColor='FFEFF6F7')
+    for j, width in widths.items():
+        sheet.column_dimensions[get_column_letter(j)].width = width
+    sheet.auto_filter.ref = sheet.dimensions
+    buf = BytesIO()
+    book.save(buf)
+    return buf.getvalue()

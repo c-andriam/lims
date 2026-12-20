@@ -14,7 +14,7 @@
   var doc = root.document, script = doc.currentScript;
   var token = script.dataset.bulkToken;
   var kinds = script.dataset.kinds.split(" ");
-  var names = {batches: "Séries", contacts: "Contacts", list_clientsfolder: "Clients",
+  var names = {audit: "Audits", corrective: "Actions correctives", reference: "Fiches", batches: "Séries", contacts: "Contacts", list_clientsfolder: "Clients",
     samples: "Échantillons", supply: "Consommables", equipment: "Matériel", places: "Emplacements"};
   function element(tag, cls, text) {
     var node = doc.createElement(tag);
@@ -44,6 +44,7 @@
     }
     hidden("_authenticator", token);
     hidden("kind", kind);
+    if (kind === "corrective") hidden("audit_id", doc.querySelector('[data-trimeta-kind="corrective"]').dataset.parent);
     var caption = selected ? "Modifier la sélection" : "Créer · " + names[kind];
     form.appendChild(element("strong", "d-block mb-1", caption));
     var exportBtn = element("button", "btn btn-outline-secondary btn-sm", "Gabarit Excel");
@@ -73,6 +74,52 @@
     }
     return form;
   }
+  function displayedRows(table, key) {
+    var grid = [];
+    var source = table && table.querySelector("table");
+    if (!source && key === "stock") source = doc.querySelector("#trimeta-stock .stock-items");
+    if (!source && key === "places") source = doc.querySelector(".stock-locations table");
+    if (!source && (key === "audit" || key === "corrective")) source = doc.querySelector("#content-core table, #content table");
+    if (source) {
+      Array.from(source.rows).forEach(function (row) {
+        if (!row.getClientRects().length || row.querySelector(".stock-panel")) return;
+        var values = Array.from(row.cells).filter(function (cell) {
+          return cell.getClientRects().length && !cell.querySelector('input[name="uids:list"]');
+        }).map(function (cell) {
+          var input = cell.querySelector('input:not([type=hidden]):not([type=checkbox]),textarea,select');
+          if (input && input.getClientRects().length) return input.tagName === "SELECT" ?
+            Array.from(input.selectedOptions).map(function (o) { return o.text; }).join(", ") : input.value;
+          return cell.innerText.trim();
+        });
+        if (values.length && values.some(Boolean)) grid.push(values);
+      });
+    } else {
+      var form = doc.querySelector(key === "samples" ? "#senaite-sampleheader" : "#trimeta-stock form[method=post]");
+      if (form) {
+        grid.push(["Champ", "Valeur"]);
+        form.querySelectorAll("input,select,textarea").forEach(function (input) {
+          if (!input.getClientRects().length || /^(hidden|submit|button|password|file)$/.test(input.type)) return;
+          var label = input.labels && input.labels[0];
+          var value = input.tagName === "SELECT" ? Array.from(input.selectedOptions).map(function (o) { return o.text; }).join(", ") : input.value;
+          grid.push([label ? label.textContent.trim() : input.name, value]);
+        });
+      }
+    }
+    return grid;
+  }
+  function download(table, key) {
+    var form = element("form", "");
+    form.action = script.dataset.target + "/@@trimeta-bulk-create";
+    form.method = "post";
+    var data = {_authenticator: token, task: "report", grid: JSON.stringify(displayedRows(table, key))};
+    Object.keys(data).forEach(function (name) {
+      var input = element("input", "");
+      input.type = "hidden"; input.name = name; input.value = data[name]; form.appendChild(input);
+    });
+    doc.body.appendChild(form);
+    form.submit();
+    form.remove();
+  }
   function controls(bar, key, table, native, panel, types) {
     if (bar.querySelector(".trimeta-import")) return;
     var cls = native ? native.className : "btn btn-outline-secondary";
@@ -82,32 +129,40 @@
     var close = button("btn btn-sm btn-link float-right", "Fermer", function () { dialog.close(); });
     dialog.appendChild(close);
     dialog.appendChild(title);
-    var original;
-    if (native) {
-      native.style.display = "none";
-      original = button("btn btn-outline-secondary btn-sm mb-3", "Tableau actuel", function () {
-        dialog.close(); native.click();
-      });
-      dialog.appendChild(original);
-    }
-    types.forEach(function (kind) { dialog.appendChild(formFor(kind, table)); });
+    if (native) native.style.display = "none";
+    var options = element("div", "");
+    var content = element("div", "");
+    options.appendChild(button("btn btn-outline-secondary btn-block mb-2", "Gabarit à remplir", function () {
+      options.hidden = true;
+      content.hidden = false;
+      var buttons = content.querySelectorAll("button[value=export]:not([hidden])");
+      if (buttons.length === 1 && !content.querySelector("textarea")) {
+        buttons[0].click();
+      } else if (buttons.length) buttons[0].focus();
+    }));
+    var report = button("btn btn-outline-secondary btn-block", "Tableau Excel", function () {
+      download(table, key);
+      dialog.close();
+    });
+    options.appendChild(report);
+    dialog.appendChild(options);
+    dialog.appendChild(content);
+    types.forEach(function (kind) { content.appendChild(formFor(kind, table)); });
     if (panel) {
-      panel.hidden = true;
       panel.querySelector("summary").hidden = true;
       panel.open = true;
-      dialog.appendChild(panel);
+      content.appendChild(panel);
       panel.hidden = false;
     }
-    var owner = bar.closest("#trimeta-stock") || doc.body;
+    var owner = key === "stock" ? bar.closest("#trimeta-stock") : doc.body;
     owner.appendChild(dialog);
     function open(action) {
       var importing = action === "import";
       title.textContent = importing ? "Importation" : "Exportation";
       dialog.setAttribute("aria-label", title.textContent);
-      if (original) {
-        original.hidden = importing;
-        original.disabled = native.disabled;
-      }
+      options.hidden = importing;
+      content.hidden = !importing;
+      report.disabled = !displayedRows(table, key).length;
       dialog.querySelectorAll("form button[value]").forEach(function (btn) {
         btn.hidden = btn.value !== action;
         btn.disabled = btn.hidden;
@@ -144,6 +199,7 @@
     });
     doc.querySelectorAll("[data-listing_identifier]").forEach(function (table) {
       var key = scope(table.dataset.form_id, table.dataset.listing_identifier);
+      if (!key && kinds.indexOf("reference") >= 0 && doc.querySelectorAll("[data-listing_identifier]").length === 1) key = "reference";
       if (!key) return;
       var bar = table.querySelector(".pagination-controls .input-group-append");
       if (!bar || bar.querySelector(".trimeta-import")) return;
@@ -166,6 +222,10 @@
     doc.querySelectorAll("[data-trimeta-kind]").forEach(function (node) {
       var kind = node.dataset.trimetaKind;
       if (kinds.indexOf(kind) >= 0) standalone(node, kind, null, [kind]);
+    });
+    ["lab", "field", "worksheet"].forEach(function (key) {
+      var panel = doc.getElementById("trimeta-import-" + key);
+      if (panel) panel.hidden = true;
     });
     var pending = false;
     new MutationObserver(function () {

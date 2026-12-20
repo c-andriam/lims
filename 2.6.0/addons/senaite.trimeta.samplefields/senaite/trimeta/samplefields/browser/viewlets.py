@@ -174,7 +174,7 @@ class ExportNamesViewlet(TrimetaViewletBase):
             from .sample_excel import STAFF
             roles = set(getSecurityManager().getUser().getRolesInContext(self.context))
             token = ""
-            if (roles.intersection(STAFF) and not roles.intersection(
+            if (roles.intersection(STAFF | {"StockManager"}) and not roles.intersection(
                     {"Client", "ClientGuest", "RegulatoryInspector"})):
                 token = createToken()
             from .bulk_create import available

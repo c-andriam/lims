@@ -18,6 +18,7 @@
         <td tal:content="r/audited"></td><td tal:content="r/next_date"></td>
       </tr></tbody>
     </table></div>
+    <div tal:condition="view/manager" data-trimeta-kind="audit"></div>
     <p tal:condition="not:view/rows">Aucun audit dans cette page.</p>
   </tal:listing>
   <tal:detail condition="python:mode=='list' and item">

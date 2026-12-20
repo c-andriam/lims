@@ -14,11 +14,13 @@ from Products.statusmessages.interfaces import IStatusMessage
 from bika.lims import api
 from plone.protect import CheckAuthenticator, createToken
 from plone.protect.authenticator import AuthenticatorView
+from senaite.core import permissions
 from senaite.core.permissions import AddBatch, AddClient, AddAnalysisRequest
 from zope.annotation.interfaces import IAnnotations
 
 from .. import inventory as inv
 from ..compat import to_text
+from . import audit as audits, corrective as actions
 from .inventory import access, fresh, post_entry, STORE
 from .sample_book import check, Invalid, MAX_BYTES, MAX_ROWS, read_book, write_book
 from .sample_excel import STAFF
@@ -29,6 +31,14 @@ KINDS = {
     'list_clientsfolder': ('Client', AddClient, ('ClientFolder',)),
     'contacts': ('Contact', 'Add portal content', ('Client',)),
 }
+REFERENCES = {
+    'BatchLabels': 'BatchLabel', 'SampleConditions': 'SampleCondition',
+    'InstrumentTypes': 'InstrumentType', 'InstrumentLocations': 'InstrumentLocation',
+    'SamplingDeviations': 'SamplingDeviation', 'SampleMatrices': 'SampleMatrix',
+    'AttachmentTypes': 'AttachmentType', 'ContainerTypes': 'ContainerType',
+    'Manufacturers': 'Manufacturer', 'SubGroups': 'SubGroup',
+    'StorageLocations': 'StorageLocation',
+}
 STOCK = ('supply', 'equipment', 'places')
 COMMON = [('code', u'Code'), ('name', u'Désignation'), ('category', u'Type'),
           ('condition', u'État'), ('place', u'Emplacement'), ('unit', u'Unité'),
@@ -38,6 +48,13 @@ COMMON = [('code', u'Code'), ('name', u'Désignation'), ('category', u'Type'),
           ('acquired', u'Acquisition (AAAA-MM-JJ)'), ('expiry', u'Péremption (AAAA-MM-JJ)'),
           ('note', u'Observation')]
 SCHEMAS = {
+    'audit': ([('date', u'Date (AAAA-MM-JJ)'), ('auditor', u'Auditeur'),
+               ('audited', u'Audité'), ('observation', u'Observation'),
+               ('finding', u'Constat'), ('recommendation', u'Recommandation'),
+               ('next_date', u'Prochain audit (AAAA-MM-JJ)')], 3),
+    'corrective': ([('title', u'Action'), ('responsible', u'Responsable'),
+                    ('start', u'Début (AAAA-MM-JJ)'), ('due', u'Échéance (AAAA-MM-JJ)'),
+                    ('progress', u'Avancement (0–100)'), ('evidence', u'Justification')], 5),
     'batches': ([('title', u'Titre'), ('description', u'Description'),
                  ('BatchDate', u'Date (AAAA-MM-JJ)'), ('ClientBatchID', u'ID du lot du client')], 0),
     'contacts': ([('Firstname', u'Prénom'), ('Surname', u'Nom'), ('EmailAddress', u'Courriel')], 2),
@@ -56,6 +73,7 @@ SAMPLE = [('Client', u'Client'), ('Contact', u'Contact'), ('SampleType', u'Type'
           ('Origin', u'Provenance'), ('SupplierCustomerDetail', u'Fournisseur / client'),
           ('Receptionist', u'Réceptionniste'), ('Contract', u'Contrat'),
           ('EntryVoucher', u'Bon d’entrée'), ('AnalysisSheetNumber', u'Fiche d’analyse'),
+          ('DateReceived', u'Réception (AAAA-MM-JJ HH:MM)'),
           ('ClientSampleID', u'Lot client'), ('ClientOrderNumber', u'Commande client')]
 REFS = dict(Client='Client', Contact='Contact', SampleType='SampleType',
             Receptionist='LabContact', Analyses='AnalysisService')
@@ -64,7 +82,7 @@ REFS = dict(Client='Client', Contact='Contact', SampleType='SampleType',
 def available(context):
     manager = getSecurityManager()
     roles = set(manager.getUser().getRolesInContext(context))
-    if not STAFF.intersection(roles) or roles.intersection(
+    if not (STAFF | {'StockManager'}).intersection(roles) or roles.intersection(
             {'Client', 'ClientGuest', 'RegulatoryInspector', 'Anonymous'}):
         return []
     if not manager.checkPermission('View', context):
@@ -74,6 +92,14 @@ def available(context):
     result = [key for key, (typename, permission, containers) in KINDS.items()
               if kind in containers and manager.checkPermission(permission, context)
               and api.get_tool('portal_types').getTypeInfo(typename).isConstructionAllowed(context)]
+    if kind in REFERENCES:
+        typename = REFERENCES[kind]
+        permission = getattr(permissions, 'Add' + typename, None)
+        fti = api.get_tool('portal_types').getTypeInfo(typename)
+        if permission and fti and manager.checkPermission(permission, context) and fti.isConstructionAllowed(context):
+            result.append('reference')
+    if context == site and audits.access(site) == 'manage':
+        result.extend(('audit', 'corrective'))
     if context == site and access(site) == 'manage':
         result.extend(STOCK)
     if (context == site or kind in ('Samples', 'Client')) and manager.checkPermission(
@@ -83,6 +109,19 @@ def available(context):
 
 
 def schema(context, key):
+    if key == 'reference':
+        typename = REFERENCES[api.get_portal_type(context)]
+        cols = [('title', u'Nom')]
+        if typename != 'BatchLabel':
+            cols.append(('description', u'Description'))
+        if typename == 'SubGroup':
+            cols.append(('sort_key', u'Ordre de tri'))
+        if typename == 'StorageLocation':
+            cols.extend([('site_title', u'Site'), ('site_code', u'Code site'),
+                         ('site_description', u'Description du site'),
+                         ('location_title', u'Emplacement'), ('location_code', u'Code emplacement'),
+                         ('location_description', u'Description emplacement')])
+        return cols, {'title'}
     if key == 'samples':
         from .sample_submit import TrimetaSampleSubmitView
         view = TrimetaSampleSubmitView(context, context.REQUEST)
@@ -117,7 +156,7 @@ def options(context, key, name):
     labels = []
     for brain in objects[:200]:
         obj = brain.getObject()
-        if obj is None or not getSecurityManager().checkPermission('View', obj):
+        if obj is None or not getSecurityManager().checkPermission('View', obj) or not api.is_active(obj):
             continue
         if api.get_portal_type(context) == 'Client' and name in ('Client', 'Contact'):
             parent = obj if name == 'Client' else api.get_parent(obj)
@@ -139,7 +178,17 @@ def reference(text, name):
     return obj
 
 
+def parent_id(context):
+    parent = audits.audit.audit_id(context.REQUEST.form.get('audit_id', ''))
+    store = IAnnotations(context).get(audits.STORE)
+    check(store and parent in store['items'] and not store['items'][parent].get('closure'),
+          u'Audit absent ou clôturé.')
+    return parent
+
+
 def proof(context, key, headers, nonce):
+    if key == 'corrective':
+        key += '-' + parent_id(context)
     payload = json.dumps([context.absolute_url(), key, headers, nonce], ensure_ascii=True)
     return 'trimeta-create-' + hashlib.sha256(payload.encode('ascii')).hexdigest()
 
@@ -148,7 +197,8 @@ def template(context, key, columns, required):
     nonce = uuid.uuid4().hex
     labels = [label + (u' *' if name in required else u'') for name, label in columns]
     token = createToken(extra=proof(context, key, labels, nonce))
-    header = [token, nonce, key] + [''] * (len(labels)-3)
+    # Keep the version and nonce in a single cell for one-column vocabularies.
+    header = [token + ':' + nonce] + [''] * (len(labels)-1)
     mask = list(range(1, len(labels)+1))
     blue = [j for j, (name, label) in enumerate(columns, 1) if name in required]
     lists = {}
@@ -163,8 +213,8 @@ def template(context, key, columns, required):
 def parse(context, key, columns, required, data):
     rows = read_book(data, choices=True)
     labels = [label + (u' *' if name in required else u'') for name, label in columns]
-    token, nonce = rows[0][:2]
-    check(rows[1] == labels and rows[0][2:] == [key]+['']*(len(labels)-3)
+    token, _, nonce = rows[0][0].partition(':')
+    check(rows[1] == labels and not any(rows[0][1:])
           and re.match(r'^[a-f0-9]{32}\Z', nonce) and re.match(r'^[a-f0-9]{40}\Z', token))
     auth = AuthenticatorView(context, {'_authenticator': str(token)})
     check(auth.verify(extra=proof(context, key, labels, nonce)), u'Gabarit invalide. Réexporter.')
@@ -242,6 +292,24 @@ def create_samples(context, request, records):
 def apply(context, request, key, records):
     if key == 'samples':
         return create_samples(context, request, records)
+    if key in ('audit', 'corrective'):
+        annotations = IAnnotations(context)
+        module = audits if key == 'audit' else actions
+        store = annotations.get(module.STORE) or audits.fresh()
+        actor = to_text(getSecurityManager().getUser().getId())
+        now = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+        for line, row in records:
+            values = {name: row.get(name, u'') for name, label in SCHEMAS[key][0]}
+            try:
+                if key == 'audit':
+                    audits.persist(store, 'create', '', store['revision'], values, actor, now)
+                else:
+                    actions.persist(store, annotations.get(audits.STORE), 'create',
+                                    parent_id(context), '', store['revision'], values, actor, now)
+            except inv.Refused as error:
+                raise Invalid(u'Ligne %d : %s' % (line, to_text(error.args[0])))
+        annotations[module.STORE] = store
+        return
     if key in STOCK:
         store = IAnnotations(context).get(STORE) or fresh()
         actor = to_text(getSecurityManager().getUser().getId())
@@ -256,6 +324,19 @@ def apply(context, request, key, records):
                     row['kind'] = key
                     row['level'] = {u'Critique': 'required', u'Non critique': 'optional'}.get(row['level'])
                 post_entry(store, action, row, actor, True, now)
+                continue
+            if key == 'reference':
+                typename = REFERENCES[api.get_portal_type(context)]
+                check(not any(to_text(o.Title()).strip().lower() == row['title'].lower()
+                              for o in context.objectValues(typename)), u'Nom déjà utilisé.')
+                if 'sort_key' in row:
+                    check(re.match(r'^-?[0-9]{1,8}([.,][0-9]{1,5})?$', row['sort_key']))
+                    row['sort_key'] = float(row['sort_key'].replace(',', '.'))
+                schema_type = api.get_tool('portal_types').getTypeInfo(typename).lookupSchema()
+                for name, value in row.items():
+                    schema_type[name].bind(context).validate(value)
+                obj = api.create(context, typename, **row)
+                check(to_text(obj.Title()) == row['title'])
                 continue
             target = context
             if 'Client' in row:
@@ -290,6 +371,24 @@ class CreateBook(BrowserView):
             raise Unauthorized('POST required')
         CheckAuthenticator(request)
         key = request.form.get('kind')
+        if request.form.get('task') == 'report':
+            from .sample_book import report_book
+            roles = set(getSecurityManager().getUser().getRolesInContext(context))
+            if not (STAFF | {'StockManager'}).intersection(roles) or roles.intersection(
+                    {'Client', 'ClientGuest', 'RegulatoryInspector', 'Anonymous'}):
+                raise Unauthorized('Internal listing required')
+            response = request.response
+            response.setHeader('Cache-Control', 'private, no-store')
+            try:
+                raw = request.form.get('grid', '')
+                check(0 < len(raw) <= MAX_BYTES)
+                data = report_book(json.loads(raw))
+            except (Invalid, TypeError, ValueError, RuntimeError):
+                response.setStatus(400)
+                return 'Tableau invalide ou trop volumineux.'
+            response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            response.setHeader('Content-Disposition', 'attachment; filename="Tableau.xlsx"')
+            return data
         if key not in available(context):
             raise Unauthorized('Creation denied')
         response = request.response
@@ -297,6 +396,10 @@ class CreateBook(BrowserView):
         target = context.absolute_url()
         if key in STOCK:
             target += '/@@trimeta-inventory?tab=' + ('places' if key == 'places' else 'list')
+        elif key == 'audit':
+            target += '/@@trimeta-audit'
+        elif key == 'corrective':
+            target += '/@@trimeta-corrective?audit_id=' + audits.audit.audit_id(request.form.get('audit_id', ''))
         elif key == 'samples' and context == api.get_portal():
             target += '/trimeta-dashboard'
         point = transaction.savepoint(optimistic=True)
@@ -320,7 +423,11 @@ class CreateBook(BrowserView):
             annotations[HISTORY] = updated
             IStatusMessage(request).addStatusMessage(u'%d création(s).' % len(records), type='info')
         except Exception as exc:
-            point.rollback()
+            try:
+                point.rollback()
+            except Exception:
+                transaction.doom()
+                raise
             if not isinstance(exc, Invalid):
                 raise
             IStatusMessage(request).addStatusMessage(u'Aucune création. ' + to_text(exc.args[0]), type='error')

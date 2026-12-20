@@ -241,12 +241,14 @@ jobs:
                   assert page.goto(stock_url + "?tab=list&search=" + code).status == 200
                   stock.locator(".trimeta-" + action + "[data-scope=stock]").click()
                   form = stock.locator('form[enctype="multipart/form-data"]')
+                  if action == "export":
+                      return stock.get_by_text("Gabarit à remplir", exact=True)
                   expect(form).to_be_visible()
                   return form
 
               form = stock_form("export")
               with page.expect_download() as event:
-                  form.locator('button[value="export"]').click()
+                  form.click()
               download = event.value
               assert download.suggested_filename == "Stock.xlsx"
               original = download.path().read_bytes()
@@ -544,6 +546,8 @@ jobs:
                   panel = page.locator("#trimeta-import-samples")
                   expect(panel).to_be_attached()
                   page.locator(".trimeta-" + action + "[data-scope=samples]").first.click()
+                  if action == "export":
+                      page.get_by_text("Gabarit à remplir", exact=True).click()
                   form = panel.locator("form")
                   expect(form).to_be_visible()
                   form.locator('textarea[name="samples"]').fill(sample_ids[1])
@@ -769,6 +773,8 @@ jobs:
                       panel = analyst.locator("#trimeta-import-worksheet")
                       expect(panel).to_be_attached()
                       analyst.locator(".trimeta-" + action + "[data-scope=worksheet]").first.click()
+                      if action == "export":
+                          analyst.get_by_text("Gabarit à remplir", exact=True).click()
                       form = panel.locator("form").filter(
                           has=analyst.locator('input[type="file"][accept=".' + format_name + '"]'))
                       expect(form).to_be_visible()

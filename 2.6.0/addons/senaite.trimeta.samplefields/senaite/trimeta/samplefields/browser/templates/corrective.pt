@@ -26,6 +26,8 @@
           <span tal:condition="not:r/bar">Hors fenêtre</span></td>
       </tr></tbody>
     </table></div>
+    <div tal:condition="python:view.manager and not view.closed" data-trimeta-kind="corrective"
+         tal:attributes="data-parent view/parent"></div>
     <p tal:condition="not:view/rows">Aucune action dans cette page.</p>
   </tal:list>
   <tal:detail condition="python:mode=='list' and item">

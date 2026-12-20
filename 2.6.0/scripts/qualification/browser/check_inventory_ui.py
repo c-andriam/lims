@@ -108,10 +108,19 @@ def check_inventory(page):
         export.click()
         dialog = page.locator("dialog[open]")
         if scope == "selection":
+            with page.expect_download() as event:
+                dialog.get_by_text("Tableau Excel", exact=True).click()
+            assert event.value.suggested_filename == "Tableau.xlsx"
+            export.click()
+            dialog.get_by_text("Gabarit à remplir", exact=True).click()
             expect(dialog.locator("form[data-kind=selection]")).to_be_visible()
+            expect(dialog.locator("form[data-kind=samples]")).to_be_visible()
+            with page.expect_download() as event:
+                dialog.locator("form[data-kind=samples] button[value=export]").click()
+            assert event.value.suggested_filename == "Trimeta-samples.xlsx"
         else:
             with page.expect_download() as event:
-                dialog.locator('button[value=export]').click()
+                dialog.get_by_text("Gabarit à remplir", exact=True).click()
             assert event.value.suggested_filename == "Trimeta-" + scope + ".xlsx"
         page.keyboard.press("Escape")
     for folder in ("databoxes", "senaite_storage"):
@@ -248,9 +257,13 @@ def check_inventory(page):
     assert page.goto(base + "clients/client-1/QAT-0001").status == 200
     for scope in ("lab", "field", "samples"):
         panel = page.locator("#trimeta-import-" + scope)
-        page.locator(".trimeta-import[data-scope=" + scope + "]").first.click()
-        assert panel.is_visible()
-        page.keyboard.press("Escape")
+        trigger = page.locator(".trimeta-import[data-scope=" + scope + "]").first
+        if scope == "field" and not trigger.count():
+            assert not panel.is_visible()
+        else:
+            trigger.click()
+            assert panel.is_visible()
+            page.keyboard.press("Escape")
         assert panel.locator("p").count() == 0
         formats = [".xlsx"] if scope == "samples" else [".csv", ".xlsx"]
         assert panel.locator("input[type=file]").evaluate_all(
