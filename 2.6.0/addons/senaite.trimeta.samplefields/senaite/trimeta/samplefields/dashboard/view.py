@@ -106,12 +106,10 @@ class DashboardView(ListingView):
         self.description = ""
         self.form_id = "trimeta_dashboard"
 
-        # Vue de consultation: ni cases a cocher, ni boutons de
-        # transition. Les afficher laisserait croire qu'on peut agir
-        # sur les echantillons depuis ici.
+        # Only select rows for the guarded workbook, never for transitions.
         self.context_actions = {}
-        self.show_select_column = False
-        self.show_select_all_checkbox = False
+        self.show_select_column = True
+        self.show_select_all_checkbox = True
         self.show_workflow_action_buttons = False
         self.show_column_toggles = True
         self.show_search = True

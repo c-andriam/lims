@@ -30,11 +30,15 @@ def check(ok, error='Classeur invalide. Refaire un export.'):
         raise Invalid(error)
 
 
-def write_book(rows, editable, dropdowns=()):
+def write_book(rows, editable, dropdowns=(), required=None, choices=None):
+    required = required or [() for row in editable]
+    check(len(required) == len(editable) == len(rows)-2)
+    check(all(set(r).issubset(e) for r, e in zip(required, editable)))
     book = Workbook()
     ws = book.active
     ws.title = 'Trimeta'
     ws.freeze_panes = 'C3'
+    ws.row_dimensions[1].hidden = True
     ws.protection.sheet = True
     for i, row in enumerate(rows, 1):
         for j, value in enumerate(row, 1):
@@ -45,6 +49,8 @@ def write_book(rows, editable, dropdowns=()):
             unlocked = i > 2 and j in editable[i-3]
             cell.protection = Protection(locked=not unlocked)
             color = 'B8E0DA' if i <= 2 else ('FFF2C6' if unlocked else 'E2E8EF')
+            if i > 2 and j in required[i-3]:
+                color = 'FF9DC3E6'
             cell.fill = PatternFill('solid', fgColor=color)
             if i == 2:
                 ws.column_dimensions[get_column_letter(j)].width = 32
@@ -54,13 +60,28 @@ def write_book(rows, editable, dropdowns=()):
         check(all(label and not re.search(r'[,;"\r\n]', label) for label in labels))
         formula = '"' + ','.join(labels) + '"'
         check(len(formula) <= 255)
-        rule = DataValidation(type='list', formula1=formula, allow_blank=True,
+        rule = DataValidation(type='list', formula1=formula, allow_blank=j not in required[i-3],
                               showDropDown=False, showErrorMessage=True,
                               errorStyle='stop')
         rule.errorTitle = 'Choix non autorisé'
         rule.error = 'Choisissez une valeur dans la liste de cette ligne.'
         ws.add_data_validation(rule)
         rule.add(ws.cell(i, j))
+    if choices:
+        refs = book.create_sheet('Choix')
+        refs.sheet_state = 'hidden'
+        refs.protection.sheet = True
+        for j, values in sorted(choices.items()):
+            letter = get_column_letter(j)
+            for i, text in enumerate(values, 1):
+                ref = refs.cell(i, j, text)
+                ref.data_type = 's'
+            source = "'Choix'!$%s$1:$%s$%d" % (letter, letter, len(values))
+            rule = DataValidation(type='list', formula1=source,
+                                  allow_blank=j not in required[0], showDropDown=False,
+                                  showErrorMessage=False)
+            ws.add_data_validation(rule)
+            rule.add('%s3:%s%d' % (letter, letter, len(rows)))
     buf = BytesIO()
     book.save(buf)
     data = buf.getvalue()
@@ -68,14 +89,15 @@ def write_book(rows, editable, dropdowns=()):
     return data
 
 
-def parts(data):
+def parts(data, choices=False):
     check(0 < len(data) <= MAX_BYTES, 'Limite de 2 Mio.')
     result = {}
     budget = 8 * MAX_BYTES
     with ZipFile(BytesIO(data)) as z:
         for info in z.infolist():
             name = info.filename
-            check(name in PARTS and name not in result and
+            check((name in PARTS or (choices and name == 'xl/worksheets/sheet2.xml'))
+                  and name not in result and
                   info.compress_type in (ZIP_STORED, ZIP_DEFLATED) and
                   not info.flag_bits & 1 and info.file_size <= budget)
             budget -= info.file_size
@@ -100,10 +122,13 @@ def plain(node):
     return node.findtext(NS+'t') or ''
 
 
-def read_book(data):
+def read_book(data, choices=False):
     try:
-        files = parts(data)
+        files = parts(data, choices)
         sheets = files['xl/workbook.xml'].findall('.//'+NS+'sheet')
+        if choices and len(sheets) == 2:
+            check(sheets[1].get('name') == 'Choix' and 'xl/worksheets/sheet2.xml' in files)
+            sheets = sheets[:1]
         check(len(sheets) == 1 and sheets[0].get('name') == 'Trimeta')
         strings = [plain(si) for si in files.get('xl/sharedStrings.xml', [])]
         sheet = files['xl/worksheets/sheet1.xml']

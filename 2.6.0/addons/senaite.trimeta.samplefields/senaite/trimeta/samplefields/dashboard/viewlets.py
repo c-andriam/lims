@@ -173,8 +173,5 @@ class DashboardFiltersViewlet(ViewletBase):
             label = u'<span class="badge badge-info mr-2">Recette · données fictives</span>'
         return (u'<nav class="mb-2" aria-label="Accès rapides du laboratoire">'
                 u'{}<a class="btn btn-sm btn-outline-primary mr-2" href={}>'
-                u'Stock et inventaire</a>'
-                u'<a class="btn btn-sm btn-outline-secondary" href={}>'
-                u'Échantillons · Exporter / Importer Excel</a></nav>').format(
-                    label, quoteattr(root + "/@@trimeta-inventory"),
-                    quoteattr(root + "/samples"))
+                u'Stock et inventaire</a></nav>').format(
+                    label, quoteattr(root + "/@@trimeta-inventory"))

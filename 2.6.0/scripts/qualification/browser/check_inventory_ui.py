@@ -95,6 +95,25 @@ def check_inventory(page):
     if not page.get_by_text("Recette · données fictives", exact=True).count():
         raise ValueError("Open the synthetic QA dashboard first")
     base = "http://127.0.0.1:18081/senaite/"
+    for folder, scope in (("trimeta-dashboard", "selection"), ("batches", "batches"),
+                          ("clients", "list_clientsfolder")):
+        assert page.goto(base + folder).status == 200
+        page.wait_for_timeout(1400)
+        print("Bulk controls", folder, page.locator("script[data-kinds]").evaluate_all(
+            "els => els.map(e => e.dataset.kinds)"), page.locator("[data-form_id]").evaluate_all(
+            "els => els.map(e => [e.dataset.form_id, e.querySelector('.pagination-controls')?.innerText])"), flush=True)
+        export = page.locator(".trimeta-export[data-scope=" + scope + "]").first
+        expect(export).to_be_visible()
+        assert export.evaluate("e => e.nextElementSibling.classList.contains('trimeta-import')")
+        export.click()
+        dialog = page.locator("dialog[open]")
+        if scope == "selection":
+            expect(dialog.locator("form[data-kind=selection]")).to_be_visible()
+        else:
+            with page.expect_download() as event:
+                dialog.locator('button[value=export]').click()
+            assert event.value.suggested_filename == "Trimeta-" + scope + ".xlsx"
+        page.keyboard.press("Escape")
     for folder in ("databoxes", "senaite_storage"):
         response = page.goto(base + folder)
         assert response.status == 200 and urlsplit(page.url).path.rstrip("/") == "/senaite/" + folder, page.url
@@ -159,8 +178,9 @@ def check_inventory(page):
             assert stock.locator("input[name=search]:visible").bounding_box()["width"] == 250
             assert stock.locator("select[name=family]").bounding_box()["width"] == 200
             assert stock.locator(".stock-items thead th").count() == 9
-            stock.locator("summary").first.click()
+            stock.locator(".trimeta-import[data-scope=stock]").click()
             assert stock.locator("button[value=import]").is_visible()
+            page.keyboard.press("Escape")
             eth = stock.locator(".stock-record").filter(has_text="QA-ETH-001").first
             balance = eth.locator("td.stock-amount strong").inner_text()
             assert balance.endswith(" L")
@@ -228,7 +248,9 @@ def check_inventory(page):
     assert page.goto(base + "clients/client-1/QAT-0001").status == 200
     for scope in ("lab", "field", "samples"):
         panel = page.locator("#trimeta-import-" + scope)
-        panel.locator("summary").click()
+        page.locator(".trimeta-import[data-scope=" + scope + "]").first.click()
+        assert panel.is_visible()
+        page.keyboard.press("Escape")
         assert panel.locator("p").count() == 0
         formats = [".xlsx"] if scope == "samples" else [".csv", ".xlsx"]
         assert panel.locator("input[type=file]").evaluate_all(

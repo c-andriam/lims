@@ -220,9 +220,11 @@ def snapshot(context, request, ids):
 
 
 def export_samples(context, request, ids):
-    _, _, rows, editable, extra = snapshot(context, request, ids)
+    _, layouts, rows, editable, extra = snapshot(context, request, ids)
+    required = [[col for col in mask if fields[rows[0][col-1]][0].required]
+                for fields, mask in zip(layouts, editable)]
     rows[0][0] = u'T1-' + createToken(extra=extra)
-    return write_book(rows, editable)
+    return write_book(rows, editable, required=required)
 
 
 def import_samples(context, request, data, selected=None):
@@ -250,6 +252,7 @@ def import_samples(context, request, data, selected=None):
             where = u'Ligne %d, %s' % (k+3, name)
             check(i in editable[k], where + u' en lecture seule.')
             if not new:
+                check(not layouts[k][name][0].required, where + u' obligatoire.')
                 continue
             try:
                 changes[name] = parse(layouts[k][name][0], sample, new)

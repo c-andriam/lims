@@ -332,7 +332,8 @@ class Inventory(BrowserView):
         header = [stamp, 'Stock', 'Trimeta', '', '', '', 'Choisir dans la liste', '', '']
         dropdowns = [(i, 7, [label for _, label in options(r['kind'] == 'equipment', self.manager)])
                      for i, r in enumerate(items, 3)]
-        data = write_book([header, COLUMNS] + rows, [[7, 8, 9] for r in rows], dropdowns)
+        data = write_book([header, COLUMNS] + rows, [[7, 8, 9] for r in rows], dropdowns,
+                          required=[[7, 8] for r in rows])
         response = self.request.response
         response.setHeader('Content-Type',
                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

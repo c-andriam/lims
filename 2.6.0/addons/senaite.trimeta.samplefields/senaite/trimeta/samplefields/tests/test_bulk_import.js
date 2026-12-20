@@ -8,7 +8,9 @@ for (const point of ["lab", "field"]) {
   assert.strictEqual(scope("SYN-01_" + point + "_analyses", ""), point);
 }
 assert.strictEqual(scope("samples", "AnalysisRequest-samples"), "selection");
-for (const form of ["trimeta_dashboard", "SYN-01_qc_analyses", "reports", "invoice", "auditlog"]) {
+assert.strictEqual(scope("trimeta_dashboard", ""), "selection");
+for (const form of ["batches", "list_clientsfolder", "contacts"]) assert.strictEqual(scope(form, ""), form);
+for (const form of ["SYN-01_qc_analyses", "reports", "invoice", "auditlog"]) {
   assert.strictEqual(scope(form, ""), null);
 }
-console.log("10 bulk import routing checks passed");
+console.log("13 bulk import routing checks passed");

@@ -186,7 +186,12 @@ def exchange(view, listing, action):
     rows, masks, items, extra = project(view, listing)
     if action == 'export':
         rows[0][0] = u'T1-' + createToken(extra=extra)
-        return write_book(rows, masks)
+        required = []
+        for row, mask in zip(rows[2:], masks):
+            obj = items[str(row[0])][0]
+            required.append([j for j in mask if rows[1][j-1] == "Result" or
+                             getattr(obj.getField(rows[1][j-1]), "required", False)])
+        return write_book(rows, masks, required=required)
     upload = view.request.form.get('worksheet_file')
     check(hasattr(upload, 'read'))
     actual = read_book(upload.read(MAX_BYTES+1))

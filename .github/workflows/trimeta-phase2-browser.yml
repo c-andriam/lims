@@ -237,14 +237,14 @@ jobs:
               sheet_path = "xl/worksheets/sheet1.xml"
               mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-              def stock_form():
+              def stock_form(action="import"):
                   assert page.goto(stock_url + "?tab=list&search=" + code).status == 200
-                  stock.locator("summary").first.click()
+                  stock.locator(".trimeta-" + action + "[data-scope=stock]").click()
                   form = stock.locator('form[enctype="multipart/form-data"]')
                   expect(form).to_be_visible()
                   return form
 
-              form = stock_form()
+              form = stock_form("export")
               with page.expect_download() as event:
                   form.locator('button[value="export"]').click()
               download = event.value
@@ -539,19 +539,18 @@ jobs:
               sample_url = base + "clients/client-1/QAT-0001"
               sample_ids = ("QAT-0001", "QAT-0002")
 
-              def sample_form():
+              def sample_form(action="import"):
                   assert page.goto(sample_url).status == 200
                   panel = page.locator("#trimeta-import-samples")
                   expect(panel).to_be_attached()
-                  if panel.get_attribute("open") is None:
-                      panel.locator("summary").click()
+                  page.locator(".trimeta-" + action + "[data-scope=samples]").first.click()
                   form = panel.locator("form")
                   expect(form).to_be_visible()
                   form.locator('textarea[name="samples"]').fill(sample_ids[1])
                   return form
 
               def export_samples():
-                  form = sample_form()
+                  form = sample_form("export")
                   with page.expect_download() as event:
                       form.locator('button[value="export"]').click()
                   assert event.value.suggested_filename == "Trimeta.xlsx"
@@ -765,19 +764,18 @@ jobs:
 
                   worksheet_url = base + "worksheets/WS-001/manage_results"
 
-                  def result_form(format_name):
+                  def result_form(format_name, action="import"):
                       assert analyst.goto(worksheet_url).status == 200
                       panel = analyst.locator("#trimeta-import-worksheet")
                       expect(panel).to_be_attached()
-                      if panel.get_attribute("open") is None:
-                          panel.locator("summary").click()
+                      analyst.locator(".trimeta-" + action + "[data-scope=worksheet]").first.click()
                       form = panel.locator("form").filter(
                           has=analyst.locator('input[type="file"][accept=".' + format_name + '"]'))
                       expect(form).to_be_visible()
                       return form
 
                   def export_results(format_name):
-                      form = result_form(format_name)
+                      form = result_form(format_name, "export")
                       with analyst.expect_download() as event:
                           form.locator('button[value="export"]').click()
                       expected = {"xlsx": "Trimeta-analyses.xlsx", "csv": "Trimeta-resultats.csv"}
