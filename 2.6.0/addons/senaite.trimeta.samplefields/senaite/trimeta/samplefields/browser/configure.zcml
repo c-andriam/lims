@@ -12,6 +12,8 @@
               handler=".operation_events.removed" />
   <subscriber for="Products.CMFCore.interfaces.IContentish zope.lifecycleevent.interfaces.IObjectMovedEvent"
               handler=".operation_events.moved" />
+  <subscriber for="Products.CMFCore.interfaces.IContentish Products.DCWorkflow.interfaces.IBeforeTransitionEvent"
+              handler=".operation_events.before_transition" />
   <subscriber for="Products.CMFCore.interfaces.IContentish Products.DCWorkflow.interfaces.IAfterTransitionEvent"
               handler=".operation_events.transitioned" />
 

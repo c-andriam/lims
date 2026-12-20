@@ -23,3 +23,23 @@ Les référentiels pris en charge pour la création sont les types d’échantil
 Créer les matrices et les types de contenants avant les types d’échantillons. Renseigner la durée de conservation en minutes entières, le volume avec son unité, un préfixe unique et le caractère dangereux (Oui ou Non). Les points de prélèvement peuvent ensuite référencer plusieurs types séparés par un point-virgule. Les catégories d’analyse nécessitent un département existant. Les réglages avancés des étiquettes et les coordonnées GPS restent accessibles dans la fiche.
 
 Pour les conditions d’analyse complémentaires, les champs personnalisés non pris en charge et les opérations de validation, conserver le parcours manuel. Les contrôles du serveur restent applicables même si le logiciel de tableur autorise le collage d’une valeur hors liste.
+
+## Modifier les fiches existantes
+
+Les gabarits des clients, contacts, séries ouvertes, référentiels pris en charge, stocks, emplacements, audits et actions correctives reprennent les fiches accessibles. La page 1 contient au plus 50 fiches. Le numéro de page dans la fenêtre permet de demander la suite. La page 0 est vierge. Les pages Excel suivent l’ordre interne de la rubrique, indépendamment des filtres du tableau web. Vérifier les références avant diffusion du fichier.
+
+Pour les clients, le gabarit propose le nom, l’identifiant, l’adresse mail, le téléphone, le fax et le numéro fiscal. Modifier les cellules déverrouillées sur la ligne existante. Effacer la valeur d’un champ facultatif le vide. Les lignes libres servent aux créations. Ne pas déplacer les lignes, modifier leur référence ou trier une colonne isolément. Un changement des valeurs exportées, des droits ou de l’ordre des fiches peut invalider la page. Dans ce cas, réexporter et reporter les modifications.
+
+Un changement de quantité passe par un mouvement. Les échantillons existants se modifient depuis la sélection d’un même client, les résultats depuis la feuille d’analyse. Leurs habilitations et leurs étapes de validation restent applicables.
+
+## Journal des opérations
+
+L’administrateur accède au journal à partir du lien **Journal des opérations** ou de l’adresse relative `@@trimeta-excel-log` à la racine du site. Les dates et les filtres sont en UTC. La recherche porte sur les références, les auteurs, les rubriques, les motifs et les valeurs enregistrées. **Voir les valeurs** affiche les différences. Une opération Excel peut également déclencher un événement natif ou une transition.
+
+Les événements de contenu concernent les opérations web d’écriture signalées par SENAITE. Pour les fiches existantes, la première observation peut ne contenir que la nouvelle valeur. Les champs capturés sont limités pour ne pas enregistrer les mots de passe, les fichiers ni les formulaires bruts. Le journal ne reconstitue pas les opérations antérieures à l’installation. Les historiques métier, notamment le journal des mouvements, restent disponibles. Le journal est conservé dans la même base ZODB et doit être inclus dans les sauvegardes.
+
+## Archivage
+
+Seul un administrateur dispose de la colonne **Motif d’archivage** pour une ligne existante. Compléter uniquement cette colonne pour archiver. Ne jamais supprimer une ligne Excel pour demander un archivage. Les clients, contacts et référentiels sont désactivés via le workflow. Pour les séries, l’action est la clôture. Les stocks doivent être à zéro, sans matériel en service ni instrument lié. Un emplacement ne doit plus avoir d’article affecté. Un audit doit être clôturé, une action corrective vérifiée. Les données scientifiques conservent leur cycle de vie propre.
+
+**Archiver la trace** exige un motif et masque l’entrée de la vue courante. **Inclure les archives** permet de retrouver l’original. Le retrait lui-même reste visible. Cette opération ne supprime aucune fiche.

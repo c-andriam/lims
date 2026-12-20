@@ -375,7 +375,14 @@ try:
                     buf = BytesIO()
                     archive.save(buf)
                     nonce, updates = bulk.parse(container, kind, columns, mandatory, buf.getvalue())
-                    bulk.apply(container, request, kind, updates)
+                    old_method = request.get('REQUEST_METHOD', 'GET')
+                    request.set('REQUEST_METHOD', 'POST')
+                    try:
+                        bulk.apply(container, request, kind, updates)
+                        assert any(ev['source'] == 'SENAITE' and ev['target'] == api.get_uid(client)
+                                   and ev['reason'] == 'QA archive' for ev in events.values()), 'workflow trace'
+                    finally:
+                        request.set('REQUEST_METHOD', old_method)
                     assert not api.is_active(client), 'active after archive'
                     assert events[events.keys()[-1]]['reason'] == 'QA archive'
                 finally:

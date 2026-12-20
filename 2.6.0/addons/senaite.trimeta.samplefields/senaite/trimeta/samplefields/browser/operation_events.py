@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Record web content events in the same ZODB transaction as the change."""
 from Acquisition import aq_base
+from AccessControl import Unauthorized
+import transaction
 from BTrees.OOBTree import OOBTree
 from bika.lims import api
 from zope.annotation.interfaces import IAnnotations
@@ -8,7 +10,7 @@ from zope.globalrequest import getRequest
 from zope.component.hooks import getSite
 
 from ..compat import to_text, string_types
-from .excel_log import record
+from .excel_log import record, admin
 
 SNAPSHOTS = 'trimeta.operations.latest.v1'
 # Never serialize arbitrary form values, authentication data, blobs or the request.
@@ -49,7 +51,7 @@ def facts(obj):
     return data
 
 
-def capture(obj, action, deleted=False):
+def capture(obj, action, deleted=False, reason=u''):
     site = scope(obj)
     if site is None:
         return
@@ -65,7 +67,7 @@ def capture(obj, action, deleted=False):
     else:
         cache[uid] = data
     record(obj.portal_type, uid, action, data if deleted else old,
-           {} if deleted else data, source=u'SENAITE')
+           {} if deleted else data, reason, source=u'SENAITE')
 
 
 def added(obj, event):
@@ -79,8 +81,33 @@ def modified(obj, event):
 
 
 def removed(obj, event):
-    if event.object is obj:
-        capture(obj, u'Suppression', True)
+    if event.object is not obj or scope(obj) is None:
+        return
+    # Operate on the original removal only, not recursive child events.
+    req = getRequest()
+    reason = to_text(req.form.get('archive_reason') or req.form.get('reason')).strip()
+    if obj.portal_type in protected_types():
+        # These records must be preserved through the archive operation.
+        transaction.doom()
+        raise Unauthorized(u'Utiliser l’archivage avec motif.')
+    if not admin() or not 1 <= len(reason) <= 512:
+        transaction.doom()
+        raise Unauthorized('Administrator and removal reason required')
+    capture(obj, u'Suppression', True, reason)
+
+
+def protected_types():
+    from .bulk_create import REFERENCES
+    return set(REFERENCES.values()) | set(SAFE_FIELDS) | {'Worksheet', 'Instrument'}
+
+
+def before_transition(obj, event):
+    if not event.transition or event.transition.id != 'deactivate' or scope(obj) is None:
+        return
+    if obj.portal_type in protected_types():
+        reason = to_text((getattr(event, 'kwargs', None) or {}).get('comment', '')).strip()
+        if not admin() or not 1 <= len(reason) <= 512:
+            raise Unauthorized('Administrator and archive reason required')
 
 
 def moved(obj, event):
@@ -94,4 +121,5 @@ def transitioned(obj, event):
     record(obj.portal_type, api.get_uid(obj) or obj.getId(),
            u'Changement d’état · ' + to_text(event.transition.id),
            {'state': getattr(event.old_state, 'id', '')},
-           {'state': getattr(event.new_state, 'id', '')}, source=u'SENAITE')
+           {'state': getattr(event.new_state, 'id', '')},
+           to_text((getattr(event, 'kwargs', None) or {}).get('comment', ''))[:512], source=u'SENAITE')

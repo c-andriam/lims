@@ -537,7 +537,15 @@ jobs:
               try:
                   logpage = supervisor.new_page()
                   logpage.set_default_timeout(15000)
-                  assert logpage.goto(journal_url).status == 200
+                  logpage.goto(base + "login_form")
+                  if logpage.locator('input[name="__ac_name"]').count():
+                      logpage.locator('input[name="__ac_name"]').fill("admin")
+                      password_field = logpage.locator('input[name="__ac_password"]')
+                      password_field.fill((qa / "private/access").read_text().strip())
+                      with logpage.expect_navigation(wait_until="domcontentloaded"):
+                          password_field.press("Enter")
+                  response = logpage.goto(journal_url)
+                  assert response.status == 200 and logpage.url == journal_url, (response.status, logpage.title())
                   logbook = logpage.locator("#trimeta-operations")
                   expect(logbook).to_be_visible()
                   logbook.locator("input[name=q]").fill(code)
@@ -545,7 +553,7 @@ jobs:
                   expect(logbook.locator("tbody tr").first).to_be_visible()
                   remove = logbook.get_by_text("Archiver la trace", exact=True).first
                   remove.click()
-                  form = remove.locator("..").locator("form")
+                  form = remove.locator("xpath=..").locator("form")
                   form.locator("textarea").fill("QA journal archive")
                   form.locator("button").click()
                   expect(logbook.get_by_text("QA journal archive", exact=True).first).to_be_visible()

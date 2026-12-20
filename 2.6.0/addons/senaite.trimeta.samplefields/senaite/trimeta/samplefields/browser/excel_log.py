@@ -19,7 +19,8 @@ REMOVED = 'trimeta.excel.withdrawals.v1'
 
 
 def admin():
-    return 'Manager' in getSecurityManager().getUser().getRolesInContext(api.get_portal())
+    roles = set(getSecurityManager().getUser().getRolesInContext(api.get_portal()))
+    return 'Manager' in roles and not roles.intersection({'Client', 'ClientGuest', 'Anonymous'})
 
 
 def record(kind, target, action, before, after, reason=u'', source=u'Excel'):

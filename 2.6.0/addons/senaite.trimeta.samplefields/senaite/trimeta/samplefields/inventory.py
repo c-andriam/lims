@@ -306,6 +306,7 @@ def current_reagent_events(store):
             latest[code] = event
     return {event['number']: event for code, event in latest.items()
             if event['after'] == store['items'].get(code)
+            and not event['after'].get('archived')
             and event['after'].get('lot')
             and event['after'].get('condition') != 'Non utilisable'}
 
