@@ -133,6 +133,10 @@ class CoaValidationMixin(object):
         sample = model.instance
         return sample.getField("ClientOrderNumber").get(sample) or u"—"
 
+    def coa_manager_signature(self, manager):
+        from senaite.trimeta.samplefields.coa.metadata import signature_uri
+        return signature_uri(manager)
+
     def coa_sample_qrcode(self, model):
         from senaite.trimeta.samplefields.coa.qrcode_image import qr_uri
         return qr_uri(model.instance.absolute_url())

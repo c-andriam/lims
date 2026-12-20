@@ -989,6 +989,12 @@ try:
 
     def save_pdf(filename, binary, source_sample):
         require(binary.startswith(b"%PDF-"), "Missing PDF signature")
+        import re
+        objects = [obj.split(b"stream", 1)[0] for obj in binary.split(b"endobj")
+                   if re.search(br"/Subtype\s*/Image\b", obj.split(b"stream", 1)[0])]
+        require(any(re.search(br"/Width\s+137\b", obj) and re.search(br"/Height\s+37\b", obj)
+                    for obj in objects), "Missing department signature raster in " + filename)
+        print("PASS embedded manager signature", filename)
         dest = "/evidence/" + filename
         with open(dest, "wb") as stream:
             stream.write(binary)

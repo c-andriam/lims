@@ -80,8 +80,17 @@ try:
     signatory.getField("JobTitle").set(signatory, "QA SIGNATAIRE")
     signatory.reindexObject()
     department_manager = utils.create_labcontact(site, "QA", "Responsable fictif")
-    department_manager.getField("Signature").set(department_manager, signature)
+    from PIL import Image, ImageDraw
+    from io import BytesIO
+    # Unique size for the embedded PDF raster check. No personal signature.
+    marker = Image.new("RGB", (137, 37), "white")
+    ImageDraw.Draw(marker).text((8, 11), "TEST QA", fill="black")
+    marker_file = BytesIO()
+    marker.save(marker_file, format="PNG")
+    department_manager.getField("Signature").set(department_manager, marker_file.getvalue())
     department_manager.reindexObject()
+    from senaite.trimeta.samplefields.coa.metadata import signature_uri
+    assert signature_uri(department_manager).startswith("data:image/png;base64,")
     department = api.create(site.setup.departments, "Department",
                             title="QA Department", department_id="QADEP",
                             manager=api.get_uid(department_manager))

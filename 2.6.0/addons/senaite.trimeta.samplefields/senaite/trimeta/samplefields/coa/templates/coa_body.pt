@@ -438,7 +438,7 @@
                 <div tal:define="value manager/JobTitle|nothing" tal:content="python:view.coa_term(value)"></div>
                 <div tal:define="value manager/DefaultDepartment/title|nothing" tal:content="python:view.coa_term(value)"></div>
                 <img class="trimeta-coa-signature" tal:condition="manager/Signature"
-                     tal:attributes="src string:${manager/absolute_url}/Signature" />
+                     tal:attributes="src python:view.coa_manager_signature(manager)" />
               </td>
             </tr>
             <tr class="trimeta-coa-publisher"

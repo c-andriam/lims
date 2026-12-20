@@ -43,18 +43,16 @@ def optional_reference(sample, name):
     return obj
 
 
-def signature_digest(contact):
-    """Hash the actual stored image bytes; never fetch a URL or expose bytes."""
+def _signature_chunks(contact):
     field = contact.getField("Signature")
     if field is None:
         raise Unauthorized("Missing signature field")
     image = field.get(contact)
     if not image:
-        return None
+        return
     if getattr(image, "_p_jar", None) is not None:
         protect_read(image)
     data = image.data
-    digest = hashlib.sha256()
     size = 0
     limit = 8 * 1024 * 1024
     while isinstance(data, Pdata):
@@ -66,7 +64,7 @@ def signature_digest(contact):
         size += len(chunk)
         if size > limit:
             raise Unauthorized("Signature too large")
-        digest.update(chunk)
+        yield chunk
         data = data.next
     if data is not None:
         if not isinstance(data, bytes):
@@ -74,10 +72,41 @@ def signature_digest(contact):
         size += len(data)
         if size > limit:
             raise Unauthorized("Signature too large")
-        digest.update(data)
-    if not size:
-        return None
-    return (size, digest.hexdigest())
+        yield data
+
+
+def signature_digest(contact):
+    """Keep the existing proof over the exact stored bytes."""
+    digest = hashlib.sha256()
+    size = 0
+    for chunk in _signature_chunks(contact):
+        size += len(chunk)
+        digest.update(chunk)
+    return (size, digest.hexdigest()) if size else None
+
+
+def signature_uri(contact):
+    """Render the authorized raster directly, without an anonymous subrequest."""
+    import base64
+    from io import BytesIO
+    from PIL import Image
+    from AccessControl import getSecurityManager
+    field = contact.getField("Signature")
+    if (not getSecurityManager().checkPermission("View", contact)
+            or field is None or not field.checkPermission("view", contact)):
+        raise Unauthorized("Signature unavailable")
+    raw = b"".join(_signature_chunks(contact))
+    if not raw:
+        raise ValueError("Missing signature image")
+    image = Image.open(BytesIO(raw))
+    if image.format not in ("PNG", "JPEG", "GIF") or image.width * image.height > 12000000:
+        raise ValueError("Invalid signature image")
+    image.load()
+    output = BytesIO()
+    raster = image.convert("RGBA")
+    raster.info.clear()
+    raster.save(output, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(output.getvalue()).decode("ascii")
 
 
 def contact_evidence(contact):
