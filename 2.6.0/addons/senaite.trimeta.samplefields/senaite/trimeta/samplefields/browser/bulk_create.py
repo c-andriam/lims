@@ -377,10 +377,15 @@ def create_samples(context, request, records):
     check(result.get('created') == len(records), u'Confirmation manuelle requise.')
 
 
+def setup_items(context, typename):
+    # objectValues(spec) filters by Zope meta_type, shared by Dexterity items.
+    return (obj for obj in context.objectValues() if api.get_portal_type(obj) == typename)
+
+
 def setup_values(context, typename, row):
     if typename == 'SampleType':
         check(not any(to_text(obj.getPrefix()).strip().lower() == row['prefix'].lower()
-                      for obj in context.objectValues(typename)), u'Préfixe déjà utilisé.')
+                      for obj in setup_items(context, typename)), u'Préfixe déjà utilisé.')
     for name in ('hazardous', 'composite'):
         if name in row:
             check(row[name] in YES_NO, u'Choisir Oui ou Non.')
@@ -444,7 +449,7 @@ def apply(context, request, key, records):
                 typename = REFERENCES[api.get_portal_type(context)]
                 row = {name: to_text(value) for name, value in row.items()}
                 check(not any(to_text(o.Title()).strip().lower() == row['title'].lower()
-                              for o in context.objectValues(typename)), u'Nom déjà utilisé.')
+                              for o in setup_items(context, typename)), u'Nom déjà utilisé.')
                 setup_values(context, typename, row)
                 if 'sort_key' in row:
                     check(re.match(r'^-?[0-9]{1,8}([.,][0-9]{1,5})?$', row['sort_key']))

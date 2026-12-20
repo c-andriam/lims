@@ -325,7 +325,15 @@ try:
                 assert api.get_uid(contact) in created.getField('AnalysisPreparer').getRaw(created)
             if kind == 'reference':
                 typename = bulk.REFERENCES[api.get_portal_type(container)]
-                assert any(bulk.to_text(o.Title()) == inputs['title'] for o in container.objectValues(typename))
+                matches = [o for o in container.objectValues() if api.get_portal_type(o) == typename
+                           and bulk.to_text(o.Title()) == inputs['title']]
+                assert len(matches) == 1, typename
+                try:
+                    bulk.apply(container, request, kind, parsed)
+                except bulk.Invalid as invalid:
+                    assert u'Nom déjà utilisé' in bulk.to_text(invalid.args[0])
+                else:
+                    raise AssertionError('Duplicate accepted')
             if kind == 'batches':
                 assert any(o.Title() == 'QA serie' for o in container.objectValues('Batch'))
         except Exception as error:
