@@ -317,6 +317,10 @@ try:
             nonce, parsed = bulk.parse(container, kind, columns, mandatory, buf.getvalue())
             assert len(parsed) == 1
             bulk.apply(container, request, kind, parsed)
+            request.form['excel_page'] = '1'
+            if kind not in ('samples', 'repetitions'):
+                reopened = load_workbook(BytesIO(bulk.template(container, kind, columns, mandatory)))
+                assert reopened.active.cell(3, reopened.active.max_column).value, 'missing existing row'
             if kind == 'list_clientsfolder':
                 from senaite.core.catalog import CLIENT_CATALOG
                 clients = [o for o in container.objectValues('Client') if o.getClientID() == 'QABULK']
@@ -345,10 +349,37 @@ try:
                     pass
                 else:
                     raise AssertionError('stale client accepted')
-            request.form['excel_page'] = '1'
-            if kind not in ('samples', 'repetitions'):
-                reopened = load_workbook(BytesIO(bulk.template(container, kind, columns, mandatory)))
-                assert reopened.active.cell(3, len(columns)+1).value, 'missing existing row'
+                from senaite.trimeta.samplefields.browser import excel_log as log
+                events = IAnnotations(site)[log.LOG]
+                entry = events.keys()[-1]
+                assert 'qa@example.org' in events[entry]['after']
+                try:
+                    log.withdraw(entry, 'QA')
+                except bulk.Unauthorized:
+                    pass
+                else:
+                    raise AssertionError('non-admin withdrew log')
+                newSecurityManager(None, user.__of__(app.acl_users))
+                try:
+                    try:
+                        log.withdraw(entry, ' ')
+                    except ValueError:
+                        pass
+                    else:
+                        raise AssertionError('missing reason')
+                    log.withdraw(entry, 'QA withdrawal')
+                    assert entry in events and events[events.keys()[-1]]['reason'] == 'QA withdrawal'
+                    archive = load_workbook(BytesIO(bulk.template(container, kind, columns, mandatory)))
+                    sheet = archive.active
+                    sheet.cell(pos, sheet.max_column-1).value = 'QA archive'
+                    buf = BytesIO()
+                    archive.save(buf)
+                    nonce, updates = bulk.parse(container, kind, columns, mandatory, buf.getvalue())
+                    bulk.apply(container, request, kind, updates)
+                    assert not api.is_active(client), 'active after archive'
+                    assert events[events.keys()[-1]]['reason'] == 'QA archive'
+                finally:
+                    newSecurityManager(request, actor.__of__(site.acl_users))
             if kind == 'samples':
                 assert len(cl.objectIds('AnalysisRequest')) == 3
                 created = [o for o in cl.objectValues('AnalysisRequest')

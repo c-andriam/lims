@@ -21,6 +21,7 @@ from bika.lims import api
 from senaite.core.catalog import SETUP_CATALOG
 from .. import inventory as inv
 from ..compat import to_text
+from .excel_log import admin, record as log_change
 from .sample_book import MAX_BYTES, Invalid, read_book, write_book
 
 STORE = 'senaite.trimeta.inventory.v1'
@@ -112,6 +113,7 @@ def post_entry(store, operation, form, actor, manager, now):
     else:
         identifier = inv.code(form.get('code', ''))
         old = items.get(identifier)
+        inv.require(not old or not old.get('archived'), 'Article archivé.')
         new, amount = inv.change(operation, old, form, lists, places, now[:10])
         if 'instrument_uid' in form:
             uid = form['instrument_uid']
@@ -272,6 +274,11 @@ class Inventory(BrowserView):
             if existing and operation == 'location' and not form.get('editing'):
                 raise inv.Refused('Cet emplacement existe déjà. Utilisez Modifier.')
             inv.require(operation != 'remove' or existing)
+            if operation == 'remove':
+                if not admin():
+                    raise Unauthorized('Administrator required')
+                reason = inv.clean(form.get('archive_reason', ''), True, 512)
+                form = dict(form, note=reason)
         else:
             scope = ['list', '']
         self.verify(form.get('proof'), scope)
@@ -288,8 +295,9 @@ class Inventory(BrowserView):
             try:
                 last = post_entry(self.store, action, payload, actor, self.manager, self.now)
                 if operation == 'import':
-                    from .excel_log import record
-                    record('stock', last['identifier'], last['action'], last['before'], last['after'])
+                    log_change('stock', last['identifier'], last['action'], last['before'], last['after'])
+                if operation == 'remove':
+                    log_change('places', last['identifier'], u'Archivage', last['before'], {}, reason)
             except inv.Refused as exc:
                 if operation == 'import':
                     raise inv.Refused('Mouvement %d. %s' % (index, exc.args[0]))
@@ -319,7 +327,7 @@ class Inventory(BrowserView):
             + tuple(field for field, _ in inv.EQUIPMENT_FIELDS))
         matches = []
         for item in self.store['items'].values():
-            if kind and item['kind'] != kind:
+            if item.get('archived') or (kind and item['kind'] != kind):
                 continue
             if search and not any(search in inv.key(item.get(k, '')) for k in fields):
                 continue
@@ -376,7 +384,7 @@ class Inventory(BrowserView):
         self.item = {}
         if self.tab in ('edit', 'move'):
             self.item = store['items'].get(inv.code(form.get('code', '')))
-            if not self.item or (self.tab == 'edit' and not self.manager):
+            if not self.item or self.item.get('archived') or (self.tab == 'edit' and not self.manager):
                 raise Unauthorized('Inventory management required')
         elif self.tab not in dict(self.tabs):
             raise Unauthorized('Unknown inventory view')
@@ -428,7 +436,7 @@ class Inventory(BrowserView):
                 counts[token] = counts.get(token, 0) + 1
             self.places = [dict(loc, articles=counts.get(inv.key(loc['name']), 0))
                            for loc in self.places]
-            self.can_remove = bool(target and not counts.get(target))
+            self.can_remove = bool(admin() and target and not counts.get(target))
         self.family = form.get('family', '')
         self.search = inv.clean(form.get('search', ''))
         self.rows = []

@@ -24,7 +24,7 @@ from . import audit as audits, corrective as actions
 from .inventory import access, fresh, post_entry, STORE
 from .sample_book import check, Invalid, MAX_BYTES, MAX_ROWS, read_book, write_book
 from .sample_excel import STAFF
-from .excel_log import record as log_change
+from .excel_log import record as log_change, admin
 
 HISTORY = 'trimeta.excel.creation.v1'
 KINDS = {
@@ -276,13 +276,18 @@ def template(context, key, columns, required):
         from .excel_rows import snapshot, signature, page_number, IDENTITY
         page = page_number(context.REQUEST.form.get('excel_page', '1'))
         source = snapshot(context, key, columns, page)
+        from .excel_rows import ARCHIVE
+        if admin():
+            labels.append(ARCHIVE)
         labels.append(IDENTITY)
         token = createToken(extra=proof(context, key, signature(labels, page, source), nonce))
         header = [token + ':' + nonce, str(page)] + [''] * (len(labels)-2)
         rows, masks, required_rows = [], [], []
         for uid, obj, values, locked in source:
-            rows.append(values + [uid])
+            rows.append(values + ([''] if admin() else []) + [uid])
             masks.append([j for j in mask if columns[j-1][0] not in locked])
+            if admin():
+                masks[-1].append(len(labels)-1)
             required_rows.append([j for j in blue if j in masks[-1]])
         while len(rows) < MAX_ROWS:
             rows.append([''] * len(labels))
@@ -304,6 +309,9 @@ def parse(context, key, columns, required, data):
     mixed = key not in ('samples', 'repetitions')
     if mixed:
         from .excel_rows import snapshot, signature, page_number, IDENTITY
+        from .excel_rows import ARCHIVE
+        if admin():
+            labels.append(ARCHIVE)
         labels.append(IDENTITY)
         check(len(rows[0]) == len(labels) and len(rows) >= 3)
         page = page_number(rows[0][1])
@@ -332,6 +340,13 @@ def parse(context, key, columns, required, data):
         if mixed:
             check(row[-1] == (original[0] if original else u''), u'Ligne %d : référence modifiée.' % line)
             row = row[:-1]
+            if admin():
+                reason, row = row[-1].strip(), row[:-1]
+                if reason:
+                    check(original and original[2] == row and len(reason) <= 512,
+                          u'Ligne %d : archiver sans modifier les autres champs.' % line)
+                    records.append((line, {'_original': original, '_changes': {}, '_archive': reason}))
+                    continue
         if original and row == original[2]:
             continue
         if not original and not any(v.strip() for v in row):

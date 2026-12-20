@@ -370,7 +370,8 @@
             <a tal:condition="selected" tal:attributes="href python:view.url+'?tab=places'">Annuler</a>
           </div>
           <details class="mt-3" tal:condition="view/can_remove">
-            <summary class="text-danger">Retirer cet emplacement</summary>
+            <summary class="text-danger">Archiver cet emplacement</summary>
+            <label>Motif obligatoire<input class="form-control" type="text" maxlength="512" name="archive_reason" /></label>
             <button class="btn btn-sm btn-outline-danger mt-2" name="operation" value="remove">Confirmer le retrait</button>
           </details>
         </fieldset>

@@ -15,11 +15,12 @@ from ..compat import to_text, string_types
 from .. import inventory as inv
 from .sample_book import MAX_ROWS, check, Invalid
 from . import bulk_create as bulk
-from .excel_log import record
+from .excel_log import record, admin
 
 FIXED = {'places': {'place'}, 'equipment': {'code', 'unit', 'amount'},
          'supply': {'code', 'unit', 'amount'}, 'batches': {'Client'}}
 IDENTITY = u'Référence protégée'
+ARCHIVE = u'Motif d’archivage (admin uniquement)'
 
 
 def page_number(value):
@@ -88,14 +89,14 @@ def candidates(context, key):
                 yield name, item
         else:
             for code, item in store['items'].items():
-                if item['kind'] == key:
+                if item['kind'] == key and not item.get('archived'):
                     yield code, item
     elif key in ('audit', 'corrective'):
         module = bulk.audits if key == 'audit' else bulk.actions
         store = IAnnotations(context).get(module.STORE) or bulk.audits.fresh()
         parent = bulk.parent_id(context) if key == 'corrective' else None
         for code, item in store['items'].items():
-            if parent is None or parent == item['audit_id']:
+            if not item.get('archived') and (parent is None or parent == item['audit_id']):
                 yield code, item
     else:
         typename = (bulk.REFERENCES[api.get_portal_type(context)] if key == 'reference'
@@ -104,7 +105,8 @@ def candidates(context, key):
         for oid in sorted(context.objectIds()):
             obj = context._getOb(oid)
             if (api.get_portal_type(obj) == typename and manager.checkPermission('View', obj)
-                    and api.is_active(obj)):
+                    and api.is_active(obj) and (key != 'batches' or
+                    api.get_workflow_status_of(obj) == 'open')):
                 yield api.get_uid(obj), obj
 
 
@@ -199,6 +201,43 @@ def modify(context, key, obj, before, changes):
     obj.reindexObject()
 
 
+def archive(context, key, uid, obj, before, reason):
+    check(admin() and 1 <= len(reason.strip()) <= 512, u'Administrateur et motif obligatoires.')
+    annotations = IAnnotations(context)
+    now = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+    actor = to_text(getSecurityManager().getUser().getId())
+    marker = dict(actor=actor, reason=reason, date=now)
+    if key in bulk.STOCK:
+        store = annotations.get(bulk.STORE) or bulk.fresh()
+        if key == 'places':
+            bulk.post_entry(store, 'remove', dict(place=obj['name'], note=reason), actor, True, now)
+        else:
+            check(not obj['balance'] and not obj['issued'] and not obj.get('instrument_uid'),
+                  u'Article en stock, en service ou lié à un instrument.')
+            updated = dict(obj, archived=marker)
+            store['items'][uid] = updated
+            store['revision'] += 1
+            n = store['revision']
+            check(store['journal'].insert(n, dict(number=n, action=u'Archivage', identifier=uid,
+                  actor=actor, date=now, before=obj, after=updated, raw='', amount='', note=reason)))
+        annotations[bulk.STORE] = store
+    elif key in ('audit', 'corrective'):
+        module = bulk.audits if key == 'audit' else bulk.actions
+        check(obj.get('closure') or obj.get('verification'), u'Clôture ou vérification préalable requise.')
+        store = annotations[module.STORE]
+        store['revision'] += 1
+        store['items'][uid] = dict(obj, archived=marker)
+    else:
+        workflow = api.get_tool('portal_workflow')
+        action = 'close' if key == 'batches' else 'deactivate'
+        check(action in [t['id'] for t in workflow.getTransitionsFor(obj)],
+              u'Archivage interdit par le workflow.')
+        workflow.doActionFor(obj, action, comment=reason)
+        obj.reindexObject()
+        check(api.get_workflow_status_of(obj) == ('closed' if key == 'batches' else 'inactive'))
+    record(key, uid, u'Archivage', before, marker, reason)
+
+
 def apply_updates(context, key, columns, records):
     names = [name for name, label in columns]
     for line, row in records:
@@ -209,6 +248,9 @@ def apply_updates(context, key, columns, records):
         before = dict(zip(names, values))
         changes = row['_changes']
         try:
+            if row.get('_archive'):
+                archive(context, key, uid, obj, before, row['_archive'])
+                continue
             modify(context, key, obj, before, changes)
             if key not in bulk.STOCK + ('audit', 'corrective'):
                 saved, _ = native(obj, key, changes)

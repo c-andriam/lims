@@ -120,7 +120,7 @@ class CorrectiveView(BrowserView):
                 self.total = len(keys)
                 self.history = [store["journal"][key] for key in keys[offset:offset+30]]
             else:
-                rows = [row for row in store["items"].values() if row["audit_id"] == self.parent]
+                rows = [row for row in store["items"].values() if row["audit_id"] == self.parent and not row.get("archived")]
                 rows.sort(key=lambda row: (row["start"], row["id"]))
                 self.total = len(rows)
                 for row in rows[offset:offset+30]:

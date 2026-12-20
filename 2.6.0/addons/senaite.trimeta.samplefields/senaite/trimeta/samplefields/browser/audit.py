@@ -145,8 +145,9 @@ class AuditView(BrowserView):
                 self.total = len(keys)
                 self.history = [store["journal"][key] for key in keys[offset:offset+30]]
             else:
-                self.total = len(store["items"])
-                keys = list(reversed(store["items"].keys()))[offset:offset+30]
+                active = [k for k in reversed(store["items"].keys()) if not store["items"][k].get("archived")]
+                self.total = len(active)
+                keys = active[offset:offset+30]
                 self.rows = [store["items"][key] for key in keys]
             self.pages = max(1, (self.total + 29) // 30)
             self.fields = (("date", "Date audit", "date"), ("auditor", "Auditeur", "text"),
