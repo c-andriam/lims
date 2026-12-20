@@ -92,6 +92,7 @@ def check_article_history(page, base):
 def check_admin_configuration(page, base):
     """Exercise Plone and SENAITE settings with the disposable QA administrator."""
     import os
+    import runpy
     from pathlib import Path
     from base64 import b64encode
     qa = Path.home() / "lims-phase2-recette"
@@ -101,8 +102,8 @@ def check_admin_configuration(page, base):
     auth = b64encode(("admin:" + secret).encode()).decode()
     isolated = page.context.browser.new_context(locale="fr-FR")
     try:
-        for route in ("@@overview-controlpanel", "setup/sampletypes",
-                      "bika_setup/bika_analysisservices", "bika_setup/bika_labcontacts"):
+        routes = runpy.run_path(str(Path(__file__).resolve().parents[2] / "recette.py"))["ROUTES"]
+        for route in routes:
             response = isolated.request.get(base + route, max_redirects=0,
                                             headers={"Authorization": "Basic " + auth})
             body = response.text()

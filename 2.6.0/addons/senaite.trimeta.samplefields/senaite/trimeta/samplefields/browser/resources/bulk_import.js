@@ -101,6 +101,46 @@
     var importBtn = element("button", "btn btn-primary btn-sm", "Importer");
     importBtn.name = "task"; importBtn.value = "import";
     form.appendChild(importBtn);
+    if (kind === "samples") {
+      var feedback = element("div", "text-danger small mt-2");
+      feedback.setAttribute("role", "alert");
+      form.appendChild(feedback);
+      form.addEventListener("submit", function (event) {
+        if (event.submitter !== exportBtn || (form.elements.sample_mode &&
+            form.elements.sample_mode.value === "existing")) return;
+        event.preventDefault();
+        var body = new FormData(form);
+        body.set("task", "export");
+        body.set("download", "inline");
+        feedback.textContent = "";
+        exportBtn.disabled = true;
+        fetch(form.action, {method: "POST", body: body, credentials: "same-origin"})
+          .then(function (response) {
+            if (response.status === 422) return response.json().then(function (result) {
+              feedback.textContent = result.error;
+            });
+            if (!response.ok || !(response.headers.get("Content-Type") || "").includes("spreadsheetml.sheet")) {
+              throw new Error();
+            }
+            return response.blob().then(function (blob) {
+              var link = element("a", "");
+              link.href = URL.createObjectURL(blob);
+              link.download = "Trimeta-samples.xlsx";
+              form.appendChild(link);
+              link.click();
+              link.remove();
+              root.setTimeout(function () { URL.revokeObjectURL(link.href); }, 30000);
+            });
+          }).catch(function () {
+            feedback.textContent = "Téléchargement impossible. Vérifiez votre session et réessayez.";
+          }).finally(function () {
+            if (!form.elements.sample_mode || form.elements.sample_mode.value === "new") {
+              exportBtn.disabled = exportBtn.hidden;
+            }
+          });
+      });
+      form.addEventListener("change", function () { feedback.textContent = ""; });
+    }
     if (selected) {
       var uids = hidden("selection", "");
       var error = element("div", "text-danger");
@@ -345,6 +385,7 @@
       var importing = action === "import";
       title.textContent = (importing ? "Importation" : "Exportation") + (direct ? " · " + names[key] : "");
       dialog.setAttribute("aria-label", importing ? "Importation" : "Exportation");
+      dialog.querySelectorAll('form[data-kind=samples] [role="alert"]').forEach(function (el) { el.textContent = ""; });
       options.hidden = importing;
       content.hidden = !importing && !direct;
       report.disabled = !displayedRows(table, key).length;

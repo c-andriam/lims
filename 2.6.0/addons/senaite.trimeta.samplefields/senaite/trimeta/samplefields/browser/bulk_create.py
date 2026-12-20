@@ -264,6 +264,41 @@ def proof(context, key, headers, nonce):
     return 'trimeta-create-' + hashlib.sha256(payload.encode('ascii')).hexdigest()
 
 
+def check_sample_lists(columns, required, lists):
+    missing = [label for j, (name, label) in enumerate(columns, 1)
+               if name in REFS and name in required and not lists.get(j)]
+    check(not missing, u'Aucun choix accessible pour ' + u', '.join(missing) +
+          u'. Vérifiez les fiches actives et vos droits, puis relancez l’export.')
+
+
+def check_sample_cells(rows, columns, required):
+    """Group equal gaps without overflowing Plone's status-message cookie."""
+    from openpyxl.utils import get_column_letter
+    groups = {}
+    for line, row in enumerate(rows[2:], 3):
+        if not any(value.strip() for value in row):
+            continue
+        for j, (name, label) in enumerate(columns):
+            if name in required and not row[j].strip():
+                groups.setdefault(j, []).append(line)
+    if not groups:
+        return
+    details = []
+    for j, lines in sorted(groups.items()):
+        spans = []
+        start = end = lines[0]
+        for number in lines[1:] + [None]:
+            if number == end + 1:
+                end = number
+                continue
+            spans.append(str(start) if start == end else u'%d–%d' % (start, end))
+            start = end = number
+        details.append(u'%s (%s), ligne%s %s' % (
+            columns[j][1].split(' (')[0], get_column_letter(j + 1),
+            's' if len(lines) > 1 else '', ', '.join(spans)))
+    raise Invalid(u'Champs obligatoires à compléter. ' + u' / '.join(details))
+
+
 def template(context, key, columns, required):
     nonce = uuid.uuid4().hex
     labels = [label + (u' *' if name in required else u'') for name, label in columns]
@@ -298,6 +333,8 @@ def template(context, key, columns, required):
             if (key in STOCK and (name in inv.DEFAULTS or name == 'category') or
                     name in MULTI_REFS + ('BatchLabels', 'sample_types')):
                 extensible.add(j)
+    if key == 'samples':
+        check_sample_lists(columns, required, lists)
     if key != 'samples':
         from .excel_rows import snapshot, signature, page_number, IDENTITY
         page = page_number(context.REQUEST.form.get('excel_page', '1'))
@@ -361,6 +398,8 @@ def parse(context, key, columns, required, data):
             return nonce, normalize_values(values)
         except ValueError as exc:
             raise Invalid(to_text(exc.args[0]))
+    if key == 'samples':
+        check_sample_cells(rows, columns, required)
     catalogs = {}
     records = []
     for line, row in enumerate(rows[2:], 3):
@@ -776,5 +815,9 @@ class CreateBook(BrowserView):
                 raise
             if not isinstance(exc, Invalid):
                 raise
+            if key == 'samples' and mode == 'export' and request.form.get('download') == 'inline':
+                response.setStatus(422)
+                response.setHeader('Content-Type', 'application/json')
+                return json.dumps(dict(error=to_text(exc.args[0])))
             IStatusMessage(request).addStatusMessage(u'Aucune écriture. ' + to_text(exc.args[0]), type='error')
         return response.redirect(target, status=303)

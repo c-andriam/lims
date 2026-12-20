@@ -295,6 +295,24 @@ try:
             assert kind in bulk.available(container), kind
             columns, mandatory = bulk.schema(container, kind)
             request.form['excel_page'] = '0'
+            if kind == 'samples':
+                try:
+                    bulk.check_sample_lists(columns, mandatory, {1: ['QA']})
+                except bulk.Invalid as exc:
+                    assert all(label in exc.args[0] for label in
+                               (u'Contact', u'Type', u'Réceptionniste'))
+                else:
+                    raise AssertionError('Incomplete sample catalog accepted')
+                sparse = [[u'QA'] + [u''] * (len(columns)-1) for _ in range(6)]
+                sparse[1][1] = u'QA'
+                try:
+                    bulk.check_sample_cells([[], []] + sparse, columns, mandatory)
+                except bulk.Invalid as exc:
+                    assert u'Contact (B), lignes 3, 5–8' in exc.args[0]
+                    assert u'Type (C), lignes 3–8' in exc.args[0]
+                    assert u'Réceptionniste (R), lignes 3–8' in exc.args[0]
+                else:
+                    raise AssertionError('Incomplete rows accepted')
             data = bulk.template(container, kind, columns, mandatory)
             workbook = load_workbook(BytesIO(data))
             for index, (fieldname, label) in enumerate(columns, 1):

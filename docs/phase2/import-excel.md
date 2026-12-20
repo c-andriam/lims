@@ -11,7 +11,7 @@ Les listes reflètent les valeurs accessibles à la date du téléchargement. Ap
 1. Ouvrir le tableau concerné. Utiliser les boutons en bas à droite. Pour modifier des objets existants, les sélectionner lorsque le tableau propose cette action.
 2. Dans **Exportation**, choisir **Gabarit à remplir** pour la saisie ou **Tableau Excel** pour une copie des lignes affichées. Seul le gabarit est réimportable.
 3. Remplir les cellules bleues obligatoires de chaque ligne utilisée. Les cellules jaunes sont facultatives, les grises sont protégées. Conserver le format Texte, les en-têtes et les feuilles du classeur. Ne pas utiliser de formules. Respecter les formats de date indiqués.
-4. Sélectionner les valeurs proposées. Conserver les identifiants entre crochets. Pour plusieurs analyses ou libellés de lot, séparer les références complètes par un point-virgule. Vérifier que le contact appartient au client.
+4. Sélectionner les valeurs proposées. Pour les créations d’échantillons, choisir les libellés complets, y compris la précision entre parenthèses en cas d’homonymie. Conserver les identifiants entre crochets dans les autres gabarits qui les affichent. Pour plusieurs analyses ou libellés de lot, séparer les références complètes par un point-virgule. Vérifier que le contact appartient au client.
 5. Enregistrer au format XLSX. Revenir sur le même écran, avec le même compte, puis choisir **Importation**. Corriger les erreurs signalées avant de représenter le fichier. Après une création réussie, télécharger un gabarit neuf pour le lot suivant.
 
 ## Périmètre
@@ -53,3 +53,5 @@ Sur le formulaire d’ajout, **Exportation** et **Importation** se trouvent à d
 - **Tableau Excel** fournit une copie des champs visibles de la saisie en cours pour consultation. Utiliser les gabarits pour la réimportation.
 
 Enregistrer les saisies manuelles avant une importation. Conserver le format .xlsx (Excel 2007 dans LibreOffice). Importer le gabarit dans le même contexte avec le compte qui l’a téléchargé. En cas de conflit, télécharger un nouvel exemplaire.
+
+Si un référentiel obligatoire ne propose aucun choix accessible, le téléchargement de création est arrêté. Vérifier les clients et leurs contacts, les types, les services d’analyse et les contacts du laboratoire actifs. Un contact doit appartenir au client de sa ligne. La présence d’un contact pour un autre client ne suffit pas. Les cellules obligatoires vides sont regroupées par colonne et par lignes avant création. Les contrôles de cohérence et de droits restent applicables après correction.

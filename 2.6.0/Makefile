@@ -69,6 +69,11 @@ ARGS ?=
 
 test-auto-deploy: ## Teste make avec un moteur simule
 	@python3 scripts/test-auto-deploy.py
+	@python3 scripts/test-recette.py
+
+.PHONY: recette
+recette: check-engine ## Controle local des ecrans sans redeploiement
+	@ENGINE="$(ENGINE)" python3 scripts/recette.py
 
 prepare-bootstrap: ## Prepare le secret local
 	@python3 scripts/prepare-bootstrap.py
