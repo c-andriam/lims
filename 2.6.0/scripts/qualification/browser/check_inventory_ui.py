@@ -89,12 +89,40 @@ def check_article_history(page, base):
     print("OK article history")
 
 
+def check_admin_configuration(page, base):
+    """Exercise Plone and SENAITE settings with the disposable QA administrator."""
+    import os
+    from pathlib import Path
+    from base64 import b64encode
+    qa = Path.home() / "lims-phase2-recette"
+    assert base == "http://127.0.0.1:18081/senaite/"
+    assert (qa / "source-revision").read_text().strip() == os.environ["GITHUB_SHA"]
+    secret = (qa / "private/access").read_text().strip()
+    auth = b64encode(("admin:" + secret).encode()).decode()
+    isolated = page.context.browser.new_context(locale="fr-FR")
+    try:
+        for route in ("@@overview-controlpanel", "setup/sampletypes",
+                      "bika_setup/bika_analysisservices", "bika_setup/bika_labcontacts"):
+            response = isolated.request.get(base + route, max_redirects=0,
+                                            headers={"Authorization": "Basic " + auth})
+            body = response.text()
+            if response.status != 200 or "Traceback (innermost last)" in body:
+                import re
+                errors = re.findall(r"([A-Za-z]+(?:Error|Exception)):", body)
+                raise AssertionError((route, response.status, errors[-3:], "view/pil" in body))
+            assert 'name="__ac_password"' not in body, route
+            print("PASS admin configuration", route, flush=True)
+    finally:
+        isolated.close()
+
+
 def check_inventory(page):
     if not page.url.startswith("http://127.0.0.1:18081/senaite/"):
         raise ValueError("Local QA tunnel required")
     if not page.get_by_text("Recette · données fictives", exact=True).count():
         raise ValueError("Open the synthetic QA dashboard first")
     base = "http://127.0.0.1:18081/senaite/"
+    check_admin_configuration(page, base)
     for folder, scope in (("trimeta-dashboard", "selection"), ("batches", "batches"),
                           ("clients", "list_clientsfolder")):
         assert page.goto(base + folder).status == 200
