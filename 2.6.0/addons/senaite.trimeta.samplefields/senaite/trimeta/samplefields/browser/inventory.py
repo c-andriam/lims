@@ -287,6 +287,9 @@ class Inventory(BrowserView):
         for index, (action, payload) in enumerate(actions, 1):
             try:
                 last = post_entry(self.store, action, payload, actor, self.manager, self.now)
+                if operation == 'import':
+                    from .excel_log import record
+                    record('stock', last['identifier'], last['action'], last['before'], last['after'])
             except inv.Refused as exc:
                 if operation == 'import':
                     raise inv.Refused('Mouvement %d. %s' % (index, exc.args[0]))

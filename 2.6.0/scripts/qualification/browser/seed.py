@@ -292,6 +292,7 @@ try:
             request.form['audit_id'] = first['id']
             assert kind in bulk.available(container), kind
             columns, mandatory = bulk.schema(container, kind)
+            request.form['excel_page'] = '0'
             data = bulk.template(container, kind, columns, mandatory)
             workbook = load_workbook(BytesIO(data))
             for index, (fieldname, label) in enumerate(columns, 1):
@@ -326,6 +327,28 @@ try:
                 brains = api.search({'UID': api.get_uid(client)}, catalog=CLIENT_CATALOG)
                 assert len(brains) == 1, 'client catalog count'
                 assert bulk.to_text(brains[0].Title) == inputs['Name'], 'indexed client name'
+                sheet = reopened.active
+                pos = next(i for i in range(3, 53) if sheet.cell(i, 2).value == 'QABULK')
+                sheet.cell(pos, 3).value = u'qa@example.org'
+                sheet.cell(pos, 4).value = u'+261 000'
+                buf = BytesIO()
+                reopened.save(buf)
+                args = (container, kind, columns, mandatory, buf.getvalue())
+                nonce, updated = bulk.parse(*args)
+                assert len(updated) == 1
+                bulk.apply(container, request, kind, updated)
+                assert client.getField('EmailAddress').get(client) == 'qa@example.org'
+                assert client.getField('Phone').get(client) == '+261 000'
+                try:
+                    bulk.parse(*args)
+                except bulk.Invalid:
+                    pass
+                else:
+                    raise AssertionError('stale client accepted')
+            request.form['excel_page'] = '1'
+            if kind not in ('samples', 'repetitions'):
+                reopened = load_workbook(BytesIO(bulk.template(container, kind, columns, mandatory)))
+                assert reopened.active.cell(3, len(columns)+1).value, 'missing existing row'
             if kind == 'samples':
                 assert len(cl.objectIds('AnalysisRequest')) == 3
                 created = [o for o in cl.objectValues('AnalysisRequest')
@@ -351,6 +374,7 @@ try:
             failures.append('%s=%s' % (api.get_portal_type(container) if kind == 'reference' else kind, repr(error)[:165]))
         finally:
             request.form.pop('audit_id', None)
+            request.form.pop('excel_page', None)
             checkpoint.rollback()
     newSecurityManager(None, user.__of__(app.acl_users))
     if failures:

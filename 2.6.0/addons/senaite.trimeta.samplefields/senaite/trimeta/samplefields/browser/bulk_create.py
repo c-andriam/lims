@@ -24,6 +24,7 @@ from . import audit as audits, corrective as actions
 from .inventory import access, fresh, post_entry, STORE
 from .sample_book import check, Invalid, MAX_BYTES, MAX_ROWS, read_book, write_book
 from .sample_excel import STAFF
+from .excel_log import record as log_change
 
 HISTORY = 'trimeta.excel.creation.v1'
 KINDS = {
@@ -62,8 +63,12 @@ SCHEMAS = {
     'batches': ([('title', u'Titre'), ('description', u'Description'),
                  ('BatchDate', u'Date (AAAA-MM-JJ)'), ('ClientBatchID', u'ID du lot du client'),
                  ('BatchLabels', u'Libellés du lot (;)')], 0),
-    'contacts': ([('Firstname', u'Prénom'), ('Surname', u'Nom'), ('EmailAddress', u'Courriel')], 2),
-    'list_clientsfolder': ([('Name', u'Nom'), ('ClientID', u'Identifiant client')], 2),
+    'contacts': ([('Firstname', u'Prénom'), ('Surname', u'Nom'), ('EmailAddress', u'Adresse mail'),
+                  ('BusinessPhone', u'Téléphone professionnel'), ('MobilePhone', u'Mobile'),
+                  ('BusinessFax', u'Fax'), ('JobTitle', u'Fonction')], 2),
+    'list_clientsfolder': ([('Name', u'Nom'), ('ClientID', u'Identifiant client'),
+                            ('EmailAddress', u'Adresse mail'), ('Phone', u'Téléphone'),
+                            ('Fax', u'Fax'), ('TaxNumber', u'Numéro fiscal')], 2),
     'places': ([('place', u'Emplacement'), ('occupancy', u'Occupation'), ('note', u'Observation')], 2),
     'supply': (COMMON + [('manufactured', u'Fabrication (AAAA-MM-JJ)')], 8),
     'equipment': (COMMON + list(inv.EQUIPMENT_FIELDS), 8),
@@ -267,6 +272,26 @@ def template(context, key, columns, required):
             if (key in STOCK and (name in inv.DEFAULTS or name == 'category') or
                     name in MULTI_REFS + ('BatchLabels', 'sample_types')):
                 extensible.add(j)
+    if key != 'samples':
+        from .excel_rows import snapshot, signature, page_number, IDENTITY
+        page = page_number(context.REQUEST.form.get('excel_page', '1'))
+        source = snapshot(context, key, columns, page)
+        labels.append(IDENTITY)
+        token = createToken(extra=proof(context, key, signature(labels, page, source), nonce))
+        header = [token + ':' + nonce, str(page)] + [''] * (len(labels)-2)
+        rows, masks, required_rows = [], [], []
+        for uid, obj, values, locked in source:
+            rows.append(values + [uid])
+            masks.append([j for j in mask if columns[j-1][0] not in locked])
+            required_rows.append([j for j in blue if j in masks[-1]])
+        while len(rows) < MAX_ROWS:
+            rows.append([''] * len(labels))
+            masks.append(mask)
+            required_rows.append(blue)
+        rules = {(i, j): options for j, options in lists.items()
+                 for i, allowed in enumerate(masks, 3) if j in allowed}
+        return write_book([header, labels] + rows, masks, required=required_rows,
+                          choices=rules, extensible={k for k in rules if k[1] in extensible})
     return write_book([header, labels] + [[''] * len(labels) for _ in range(MAX_ROWS)],
                       [mask]*MAX_ROWS, required=[blue]*MAX_ROWS, choices=lists, extensible=extensible)
 
@@ -275,10 +300,20 @@ def parse(context, key, columns, required, data):
     rows = read_book(data, choices=True)
     labels = [label + (u' *' if name in required else u'') for name, label in columns]
     token, _, nonce = rows[0][0].partition(':')
-    check(rows[1] == labels and not any(rows[0][1:])
+    source, signed = [], labels
+    mixed = key not in ('samples', 'repetitions')
+    if mixed:
+        from .excel_rows import snapshot, signature, page_number, IDENTITY
+        labels.append(IDENTITY)
+        check(len(rows[0]) == len(labels) and len(rows) >= 3)
+        page = page_number(rows[0][1])
+        source = snapshot(context, key, columns, page)
+        signed = signature(labels, page, source)
+        check(len(rows) >= len(source)+2, u'Lignes manquantes. Réexporter.')
+    check(rows[1] == labels and not any(rows[0][2 if mixed else 1:])
           and re.match(r'^[a-f0-9]{32}\Z', nonce) and re.match(r'^[a-f0-9]{40}\Z', token))
     auth = AuthenticatorView(context, {'_authenticator': str(token)})
-    check(auth.verify(extra=proof(context, key, labels, nonce)), u'Gabarit invalide. Réexporter.')
+    check(auth.verify(extra=proof(context, key, signed, nonce)), u'Gabarit périmé ou modifié. Réexporter.')
     if key == 'repetitions':
         check([row[0] for row in rows[2:]] == ['R%d' % n for n in range(1, MAX_ROWS+1)])
         values = [row[1].strip() for row in rows[2:]]
@@ -293,19 +328,31 @@ def parse(context, key, columns, required, data):
             raise Invalid(to_text(exc.args[0]))
     records = []
     for line, row in enumerate(rows[2:], 3):
-        if not any(v.strip() for v in row):
+        original = source[line-3] if line-3 < len(source) else None
+        if mixed:
+            check(row[-1] == (original[0] if original else u''), u'Ligne %d : référence modifiée.' % line)
+            row = row[:-1]
+        if original and row == original[2]:
+            continue
+        if not original and not any(v.strip() for v in row):
             continue
         record = {}
-        for (name, label), raw in zip(columns, row):
+        for col, ((name, label), raw) in enumerate(zip(columns, row)):
+            if original and raw == original[2][col]:
+                continue
+            check(not original or name not in original[3], u'Ligne %d : champ protégé.' % line)
             value = raw.strip()
             check(value or name not in required, u'Ligne %d, %s obligatoire.' % (line, label))
             check(len(value) <= 2048 and not value.startswith(('=', '@')) and
                   '<' not in value and '>' not in value, u'Ligne %d, %s invalide.' % (line, label))
-            if value:
+            if value or original:
                 record[name] = value
+        if original:
+            record = {'_original': original, '_changes': record}
         records.append((line, record))
-    check(records, u'Aucune ligne renseignée.')
-    check(len({tuple(sorted(r.items())) for _, r in records}) == len(records),
+    check(records, u'Aucune modification ni nouvelle ligne.')
+    created = [r for _, r in records if '_original' not in r]
+    check(len({tuple(sorted(r.items())) for r in created}) == len(created),
           u'Lignes identiques dans le classeur.')
     return nonce, records
 
@@ -319,6 +366,8 @@ def create_samples(context, request, records):
             return [dict(row) for row in planned]
 
         def handle_redirect(self, uids, message):
+            for uid, row in zip(uids, planned):
+                log_change('samples', uid, u'Création', {}, row)
             return {'created': len(uids)}
 
     planned, codes = [], set()
@@ -382,10 +431,10 @@ def setup_items(context, typename):
     return (obj for obj in context.objectValues() if api.get_portal_type(obj) == typename)
 
 
-def setup_values(context, typename, row):
-    if typename == 'SampleType':
+def setup_values(context, typename, row, current=None):
+    if typename == 'SampleType' and 'prefix' in row:
         check(not any(to_text(obj.getPrefix()).strip().lower() == row['prefix'].lower()
-                      for obj in setup_items(context, typename)), u'Préfixe déjà utilisé.')
+                      for obj in setup_items(context, typename) if current is None or api.get_uid(obj) != api.get_uid(current)), u'Préfixe déjà utilisé.')
     for name in ('hazardous', 'composite'):
         if name in row:
             check(row[name] in YES_NO, u'Choisir Oui ou Non.')
@@ -403,12 +452,17 @@ def setup_values(context, typename, row):
 
 
 def apply(context, request, key, records):
+    if key != 'repetitions' and any('_original' in row for _, row in records):
+        from .excel_rows import apply_updates
+        return apply_updates(context, key, schema(context, key)[0], records)
     if key == 'repetitions':
         from .repetitions import RepetitionsView, revision
         view = RepetitionsView(context, request)
         view.values = records
         request.form['revision'] = revision(context)
+        previous = context.getInterimFields()
         view.save()
+        log_change(key, api.get_uid(context), 'Modification', previous, context.getInterimFields())
         return
     if key == 'samples':
         return create_samples(context, request, records)
@@ -422,10 +476,11 @@ def apply(context, request, key, records):
             values = {name: row.get(name, u'') for name, label in SCHEMAS[key][0]}
             try:
                 if key == 'audit':
-                    audits.persist(store, 'create', '', store['revision'], values, actor, now)
+                    saved = audits.persist(store, 'create', '', store['revision'], values, actor, now)
                 else:
-                    actions.persist(store, annotations.get(audits.STORE), 'create',
+                    saved = actions.persist(store, annotations.get(audits.STORE), 'create',
                                     parent_id(context), '', store['revision'], values, actor, now)
+                log_change(key, saved['id'], u'Création', {}, row)
             except inv.Refused as error:
                 raise Invalid(u'Ligne %d : %s' % (line, to_text(error.args[0])))
         annotations[module.STORE] = store
@@ -443,7 +498,8 @@ def apply(context, request, key, records):
                 else:
                     row['kind'] = key
                     row['level'] = {v: k for k, v in inv.LEVELS.items()}.get(row['level'])
-                post_entry(store, action, row, actor, True, now)
+                saved = post_entry(store, action, row, actor, True, now)
+                log_change(key, saved['identifier'], u'Création', {}, saved['after'])
                 continue
             if key == 'reference':
                 typename = REFERENCES[api.get_portal_type(context)]
@@ -458,6 +514,7 @@ def apply(context, request, key, records):
                 for name, value in row.items():
                     schema_type[name].bind(context).validate(value)
                 obj = api.create(context, typename, **row)
+                log_change(key, api.get_uid(obj), u'Création', {}, row)
                 check(to_text(obj.Title()) == row['title'])
                 for name in row:
                     if name in SETUP_LINKS:
@@ -503,6 +560,7 @@ def apply(context, request, key, records):
                       to_text(obj.getClientID()) == to_text(row['ClientID']),
                       u'Nom ou identifiant du client non enregistré.')
             obj.reindexObject()
+            log_change(key, api.get_uid(obj), u'Création', {}, row)
         except (Invalid, inv.Refused) as exc:
             raise Invalid(u'Ligne %d : %s' % (line, to_text(exc.args[0])))
         except (TypeError, ValueError, UnicodeError):
@@ -579,5 +637,5 @@ class CreateBook(BrowserView):
                 raise
             if not isinstance(exc, Invalid):
                 raise
-            IStatusMessage(request).addStatusMessage(u'Aucune création. ' + to_text(exc.args[0]), type='error')
+            IStatusMessage(request).addStatusMessage(u'Aucune écriture. ' + to_text(exc.args[0]), type='error')
         return response.redirect(target, status=303)

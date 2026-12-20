@@ -45,11 +45,20 @@
     hidden("_authenticator", token);
     hidden("kind", kind);
     if (kind === "corrective") hidden("audit_id", doc.querySelector('[data-trimeta-kind="corrective"]').dataset.parent);
-    var caption = kind === "repetitions" ? "Répétitions" : selected ? "Modifier la sélection" : "Créer · " + names[kind];
+    var caption = kind === "repetitions" ? "Répétitions" : selected ? "Modifier la sélection" : (kind === "samples" ? "Créer · " : "") + names[kind];
     form.appendChild(element("strong", "d-block mb-1", caption));
     var exportBtn = element("button", "btn btn-outline-secondary btn-sm", "Gabarit Excel");
     exportBtn.name = "task"; exportBtn.value = "export";
     form.appendChild(exportBtn);
+    if (!selected && kind !== "samples" && kind !== "repetitions") {
+      var label = element("label", "ml-2 small", "Page (0 = vierge) ");
+      label.dataset.page = kind;
+      var number = element("input", "ml-1");
+      number.type = "number"; number.min = "0"; number.max = "99999";
+      number.name = "excel_page"; number.value = "1"; number.style.width = "5rem";
+      label.appendChild(number);
+      form.appendChild(label);
+    }
     var file = element("input", "my-1 mw-100");
     file.type = "file"; file.name = "workbook"; file.accept = ".xlsx";
     file.setAttribute("aria-label", caption);
@@ -148,6 +157,11 @@
     options.appendChild(report);
     dialog.appendChild(options);
     dialog.appendChild(content);
+    if (kinds.indexOf("journal") >= 0) {
+      var journal = element("a", "d-block mt-3 small", "Journal des imports");
+      journal.href = script.dataset.base + "/@@trimeta-excel-log";
+      dialog.appendChild(journal);
+    }
     types.forEach(function (kind) { content.appendChild(formFor(kind, table)); });
     if (panel) {
       panel.querySelector("summary").hidden = true;
@@ -174,6 +188,10 @@
         input.required = importing;
         input.disabled = !importing;
         input.value = "";
+      });
+      dialog.querySelectorAll("label[data-page]").forEach(function (label) {
+        label.hidden = importing;
+        label.querySelector("input").disabled = importing;
       });
       dialog.showModal();
     }

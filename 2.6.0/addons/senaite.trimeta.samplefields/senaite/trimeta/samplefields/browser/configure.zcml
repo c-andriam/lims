@@ -5,6 +5,13 @@
     i18n_domain="senaite.trimeta.samplefields">
 
   <browser:page
+      for="Products.CMFPlone.interfaces.IPloneSiteRoot"
+      name="trimeta-excel-log"
+      class=".excel_log.Journal"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer" />
+
+  <browser:page
       for="*"
       name="trimeta-bulk-create"
       class=".bulk_create.CreateBook"

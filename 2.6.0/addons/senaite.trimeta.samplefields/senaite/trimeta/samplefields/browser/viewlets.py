@@ -179,10 +179,13 @@ class ExportNamesViewlet(TrimetaViewletBase):
                 token = createToken()
             from .bulk_create import available
             kinds = available(self.context) if token else []
+            from .excel_log import admin
+            if token and admin():
+                kinds.append('journal')
             return ('<script data-export-context={context} data-export-pdf={pdf} '
                     'src="{portal}/{resources}/export_names.js?v=2"></script>'
                     '<script data-bulk-token={token} data-base={base} data-kinds={kinds} data-target={target} '
-                    'src="{portal}/{resources}/bulk_import.js?v=4"></script>'
+                    'src="{portal}/{resources}/bulk_import.js?v=5"></script>'
                     '<script src="{portal}/{resources}/worksheet_csv_format.js?v=2"></script>').format(
                         kinds=quoteattr(" ".join(kinds)), target=quoteattr(self.context.absolute_url()),
                         token=quoteattr(token), base=quoteattr(self.get_portal_url()),

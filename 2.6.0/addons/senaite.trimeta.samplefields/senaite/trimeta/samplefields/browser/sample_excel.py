@@ -337,6 +337,8 @@ def import_samples(context, request, data, selected=None):
     try:
         for sample, changes in plans:
             fields, _ = layout(sample, request)
+            from .excel_log import record
+            before = {n: display(fields[n][0], sample) for n in changes}
             dm = IDataManager(sample)
             for name in rows[0][2:]:
                 if name in changes:
@@ -344,6 +346,8 @@ def import_samples(context, request, data, selected=None):
                     dm.set(name, changes[name])
             sample.reindexObject()
             event.notify(ObjectEditedEvent(sample))
+            record('samples', api.get_uid(sample), u'Modification', before,
+                   {n: display(fields[n][0], sample) for n in changes})
     except Exception:
         point.rollback()
         raise

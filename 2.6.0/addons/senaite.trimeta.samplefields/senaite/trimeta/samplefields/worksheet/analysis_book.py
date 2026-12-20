@@ -231,6 +231,7 @@ def exchange(view, listing, action):
     rows[0][0] = token
     check(len(actual) == len(rows) and actual[:2] == rows[:2])
     queue, contacts, expected = {}, {}, {}
+    previous = {}
     for k, row in enumerate(rows[2:]):
         uid = str(row[0])
         for j, old in enumerate(row):
@@ -249,6 +250,7 @@ def exchange(view, listing, action):
             except Invalid:
                 raise PreviewError('invalid_cell', k+3)
             expected[uid, name] = value
+            previous.setdefault(uid, {})[name] = old
             if name == 'ContactUID':
                 contacts[uid] = value
             else:
@@ -274,4 +276,8 @@ def exchange(view, listing, action):
             check(stored == value)
         else:
             check(Decimal(stored.replace(',', '.')) == Decimal(value))
+    from ..browser.excel_log import record
+    for uid, before in previous.items():
+        saved = current(items[uid][0])
+        record('analyses', uid, u'Modification', before, {n: saved[n] for n in before})
     return len(set(queue).union(contacts))
