@@ -219,16 +219,76 @@ def snapshot(context, request, ids):
     return samples, layouts, rows, editable, extra
 
 
+def reference_options(typename, context):
+    from senaite.core.catalog import CATALOG_MAPPINGS
+    catalogs = dict(CATALOG_MAPPINGS).get(typename)
+    if not catalogs:
+        return []
+    result = []
+    manager = getSecurityManager()
+    client = context if api.get_portal_type(context) == 'Client' else None
+    if IAnalysisRequest.providedBy(context):
+        client = context.getClient()
+    for brain in api.search({'portal_type': typename}, catalog=catalogs[0]):
+        obj = api.get_object(brain)
+        if obj is None or not manager.checkPermission('View', obj) or not api.is_active(obj):
+            continue
+        if client is not None and typename in ('Client', 'Contact', 'Batch'):
+            parent = obj if typename == 'Client' else api.get_parent(obj)
+            if api.get_uid(parent) != api.get_uid(client):
+                continue
+        title = to_text(api.get_title(obj)).replace(';', ',')
+        result.append(u'%s [%s]' % (title, api.get_uid(obj)))
+    return sorted(result, key=lambda item: item.lower())
+
+
+def sample_choices(field, sample, cache=None):
+    from ..suggestions import SUGGESTION_FIELDS, list_suggestions
+    from senaite.core.permissions import AddAnalysisRequest
+    if field is None:
+        return [], False
+    name = field.getName()
+    if field.type == 'boolean':
+        return [u'0', u'1'], False
+    if field.type == 'uidreference':
+        values = []
+        for typename in field.allowed_types:
+            if cache is None or typename not in cache:
+                options = reference_options(typename, sample)
+                if cache is not None:
+                    cache[typename] = options
+            else:
+                options = cache[typename]
+            values.extend(options)
+        return values, field.multiValued
+    if type(field.widget).__name__ in ('SelectionWidget', 'PrioritySelectionWidget',
+                                       'SelectOtherWidget', 'BikaSelectionWidget'):
+        return ([to_text(k) for k in field.Vocabulary(sample).keys() if k is not None
+                 and to_text(k).strip() and not (name == 'CodeArticle' and k == 'AUTRES')],
+                type(field.widget).__name__ == 'SelectOtherWidget')
+    if name in SUGGESTION_FIELDS and getSecurityManager().checkPermission(AddAnalysisRequest, sample):
+        return list_suggestions(name), True
+    return [], False
+
+
 def export_samples(context, request, ids):
-    _, layouts, rows, editable, extra = snapshot(context, request, ids)
+    samples, layouts, rows, editable, extra = snapshot(context, request, ids)
     required = [[col for col in mask if fields[rows[0][col-1]][0].required]
                 for fields, mask in zip(layouts, editable)]
     rows[0][0] = u'T1-' + createToken(extra=extra)
-    return write_book(rows, editable, required=required)
+    choices, extensible, cache = {}, set(), {}
+    for i, (obj, fields, mask) in enumerate(zip(samples, layouts, editable), 3):
+        for j in mask:
+            values, other = sample_choices(fields[rows[0][j-1]][0], obj, cache)
+            if values:
+                choices[i, j] = values
+                if other:
+                    extensible.add((i, j))
+    return write_book(rows, editable, required=required, choices=choices, extensible=extensible)
 
 
 def import_samples(context, request, data, selected=None):
-    incoming = read_book(data)
+    incoming = read_book(data, choices=True)
     if selected is not None:
         check([row[1] for row in incoming[2:]] == selected,
               u'La sélection ne correspond pas au classeur.')

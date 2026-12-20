@@ -547,7 +547,7 @@ jobs:
                   expect(panel).to_be_attached()
                   page.locator(".trimeta-" + action + "[data-scope=samples]").first.click()
                   if action == "export":
-                      page.get_by_text("Gabarit à remplir", exact=True).click()
+                      page.locator("dialog[open]").get_by_text("Gabarit à remplir", exact=True).click()
                   form = panel.locator("form")
                   expect(form).to_be_visible()
                   form.locator('textarea[name="samples"]').fill(sample_ids[1])
@@ -774,7 +774,7 @@ jobs:
                       expect(panel).to_be_attached()
                       analyst.locator(".trimeta-" + action + "[data-scope=worksheet]").first.click()
                       if action == "export":
-                          analyst.get_by_text("Gabarit à remplir", exact=True).click()
+                          analyst.locator("dialog[open]").get_by_text("Gabarit à remplir", exact=True).click()
                       form = panel.locator("form").filter(
                           has=analyst.locator('input[type="file"][accept=".' + format_name + '"]'))
                       expect(form).to_be_visible()

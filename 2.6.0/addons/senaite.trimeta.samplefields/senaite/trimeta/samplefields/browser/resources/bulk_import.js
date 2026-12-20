@@ -14,7 +14,7 @@
   var doc = root.document, script = doc.currentScript;
   var token = script.dataset.bulkToken;
   var kinds = script.dataset.kinds.split(" ");
-  var names = {audit: "Audits", corrective: "Actions correctives", reference: "Fiches", batches: "Séries", contacts: "Contacts", list_clientsfolder: "Clients",
+  var names = {repetitions: "Répétitions", audit: "Audits", corrective: "Actions correctives", reference: "Fiches", batches: "Séries", contacts: "Contacts", list_clientsfolder: "Clients",
     samples: "Échantillons", supply: "Consommables", equipment: "Matériel", places: "Emplacements"};
   function element(tag, cls, text) {
     var node = doc.createElement(tag);
@@ -45,7 +45,7 @@
     hidden("_authenticator", token);
     hidden("kind", kind);
     if (kind === "corrective") hidden("audit_id", doc.querySelector('[data-trimeta-kind="corrective"]').dataset.parent);
-    var caption = selected ? "Modifier la sélection" : "Créer · " + names[kind];
+    var caption = kind === "repetitions" ? "Répétitions" : selected ? "Modifier la sélection" : "Créer · " + names[kind];
     form.appendChild(element("strong", "d-block mb-1", caption));
     var exportBtn = element("button", "btn btn-outline-secondary btn-sm", "Gabarit Excel");
     exportBtn.name = "task"; exportBtn.value = "export";
@@ -94,7 +94,7 @@
         if (values.length && values.some(Boolean)) grid.push(values);
       });
     } else {
-      var form = doc.querySelector(key === "samples" ? "#senaite-sampleheader" : "#trimeta-stock form[method=post]");
+      var form = doc.querySelector(key === "repetitions" ? "#trimeta-repetitions-form" : key === "samples" ? "#senaite-sampleheader" : "#trimeta-stock form[method=post]");
       if (form) {
         grid.push(["Champ", "Valeur"]);
         form.querySelectorAll("input,select,textarea").forEach(function (input) {

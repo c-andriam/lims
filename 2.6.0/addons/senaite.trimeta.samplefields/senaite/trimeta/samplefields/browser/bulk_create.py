@@ -92,6 +92,10 @@ def available(context):
     result = [key for key, (typename, permission, containers) in KINDS.items()
               if kind in containers and manager.checkPermission(permission, context)
               and api.get_tool('portal_types').getTypeInfo(typename).isConstructionAllowed(context)]
+    if kind == 'Analysis':
+        from .repetitions import can_edit
+        if can_edit(context, context.REQUEST):
+            result.append('repetitions')
     if kind in REFERENCES:
         typename = REFERENCES[kind]
         permission = getattr(permissions, 'Add' + typename, None)
@@ -109,6 +113,8 @@ def available(context):
 
 
 def schema(context, key):
+    if key == 'repetitions':
+        return [('index', u'Répétition'), ('value', u'Valeur')], {'value'}
     if key == 'reference':
         typename = REFERENCES[api.get_portal_type(context)]
         cols = [('title', u'Nom')]
@@ -140,9 +146,16 @@ def schema(context, key):
 
 
 def options(context, key, name):
+    if key == 'samples':
+        if name not in REFS:
+            return []
     if key in STOCK:
+        store = IAnnotations(context).get(STORE) or fresh()
+        group = key if name == 'category' else name
+        if group in inv.DEFAULTS:
+            return list(store['lists'].get(group, inv.DEFAULTS[group]))
         if name == 'level':
-            return [u'Critique', u'Non critique']
+            return [inv.LEVELS[k] for k in sorted(inv.LEVELS)]
         if name == 'test_status':
             return list(inv.TEST_STATES)
         if name == 'place' and key != 'places':
@@ -151,19 +164,8 @@ def options(context, key, name):
         return []
     if name not in REFS:
         return []
-    catalog = api.get_tool('portal_catalog')
-    objects = catalog(portal_type=REFS[name], sort_on='sortable_title')
-    labels = []
-    for brain in objects[:200]:
-        obj = brain.getObject()
-        if obj is None or not getSecurityManager().checkPermission('View', obj) or not api.is_active(obj):
-            continue
-        if api.get_portal_type(context) == 'Client' and name in ('Client', 'Contact'):
-            parent = obj if name == 'Client' else api.get_parent(obj)
-            if api.get_uid(parent) != api.get_uid(context):
-                continue
-        labels.append(u'%s [%s]' % (to_text(api.get_title(obj)), api.get_uid(obj)))
-    return labels
+    from .sample_excel import reference_options
+    return reference_options(REFS[name], context)
 
 
 def reference(text, name):
@@ -173,7 +175,7 @@ def reference(text, name):
     check(obj is not None and api.get_portal_type(obj) == REFS[name] and
           getSecurityManager().checkPermission('View', obj) and api.is_active(obj),
           u'Référence indisponible : ' + name)
-    check(text == uid or text == u'%s [%s]' % (to_text(api.get_title(obj)), uid),
+    check(text == uid or text == u'%s [%s]' % (to_text(api.get_title(obj)).replace(';', ','), uid),
           u'Libellé modifié : ' + name)
     return obj
 
@@ -187,6 +189,9 @@ def parent_id(context):
 
 
 def proof(context, key, headers, nonce):
+    if key == 'repetitions':
+        from .repetitions import revision
+        key += '-' + revision(context)
     if key == 'corrective':
         key += '-' + parent_id(context)
     payload = json.dumps([context.absolute_url(), key, headers, nonce], ensure_ascii=True)
@@ -201,13 +206,32 @@ def template(context, key, columns, required):
     header = [token + ':' + nonce] + [''] * (len(labels)-1)
     mask = list(range(1, len(labels)+1))
     blue = [j for j, (name, label) in enumerate(columns, 1) if name in required]
-    lists = {}
+    if key == 'repetitions':
+        from ..repetitions import KEYWORD
+        values = {field['keyword']: to_text(field.get('value', ''))
+                  for field in context.getInterimFields() if KEYWORD.match(field.get('keyword', ''))}
+        check(all(int(k[1:]) <= MAX_ROWS for k in values), u'Plus de 50 répétitions : saisie manuelle.')
+        rows = [[u'R%d' % n, values.get('R%d' % n, u'')] for n in range(1, MAX_ROWS+1)]
+        return write_book([header, labels] + rows, [[2]]*MAX_ROWS, required=[[2]]*MAX_ROWS)
+    lists, extensible = {}, set()
+    if key == 'samples':
+        from .sample_excel import sample_choices
+        from .sample_submit import TrimetaSampleSubmitView
+        sample = TrimetaSampleSubmitView(context, context.REQUEST).get_ar()
     for j, (name, label) in enumerate(columns, 1):
-        values = options(context, key, name)
+        if key == 'samples' and name not in REFS:
+            values, other = sample_choices(sample.getField(name), sample)
+            if other:
+                extensible.add(j)
+        else:
+            values = options(context, key, name)
         if values:
             lists[j] = values
+            if (key in STOCK and (name in inv.DEFAULTS or name == 'category') or
+                    key == 'samples' and name == 'Analyses'):
+                extensible.add(j)
     return write_book([header, labels] + [[''] * len(labels) for _ in range(MAX_ROWS)],
-                      [mask]*MAX_ROWS, required=[blue]*MAX_ROWS, choices=lists)
+                      [mask]*MAX_ROWS, required=[blue]*MAX_ROWS, choices=lists, extensible=extensible)
 
 
 def parse(context, key, columns, required, data):
@@ -218,6 +242,18 @@ def parse(context, key, columns, required, data):
           and re.match(r'^[a-f0-9]{32}\Z', nonce) and re.match(r'^[a-f0-9]{40}\Z', token))
     auth = AuthenticatorView(context, {'_authenticator': str(token)})
     check(auth.verify(extra=proof(context, key, labels, nonce)), u'Gabarit invalide. Réexporter.')
+    if key == 'repetitions':
+        check([row[0] for row in rows[2:]] == ['R%d' % n for n in range(1, MAX_ROWS+1)])
+        values = [row[1].strip() for row in rows[2:]]
+        while values and not values[-1]:
+            values.pop()
+        from ..repetitions import KEYWORD, normalize_values
+        check(all(int(f['keyword'][1:]) <= len(values) for f in context.getInterimFields()
+                  if KEYWORD.match(f.get('keyword', ''))), u'Suppression de répétitions interdite.')
+        try:
+            return nonce, normalize_values(values)
+        except ValueError as exc:
+            raise Invalid(to_text(exc.args[0]))
     records = []
     for line, row in enumerate(rows[2:], 3):
         if not any(v.strip() for v in row):
@@ -290,6 +326,13 @@ def create_samples(context, request, records):
 
 
 def apply(context, request, key, records):
+    if key == 'repetitions':
+        from .repetitions import RepetitionsView, revision
+        view = RepetitionsView(context, request)
+        view.values = records
+        request.form['revision'] = revision(context)
+        view.save()
+        return
     if key == 'samples':
         return create_samples(context, request, records)
     if key in ('audit', 'corrective'):
@@ -322,7 +365,7 @@ def apply(context, request, key, records):
                     check(inv.key(row['place']) not in store['places'], u'Emplacement existant.')
                 else:
                     row['kind'] = key
-                    row['level'] = {u'Critique': 'required', u'Non critique': 'optional'}.get(row['level'])
+                    row['level'] = {v: k for k, v in inv.LEVELS.items()}.get(row['level'])
                 post_entry(store, action, row, actor, True, now)
                 continue
             if key == 'reference':
@@ -396,6 +439,8 @@ class CreateBook(BrowserView):
         target = context.absolute_url()
         if key in STOCK:
             target += '/@@trimeta-inventory?tab=' + ('places' if key == 'places' else 'list')
+        elif key == 'repetitions':
+            target += '/@@trimeta-repetitions'
         elif key == 'audit':
             target += '/@@trimeta-audit'
         elif key == 'corrective':
@@ -421,7 +466,7 @@ class CreateBook(BrowserView):
             updated[nonce] = (key, len(records), to_text(getSecurityManager().getUser().getId()),
                               datetime.datetime.utcnow().isoformat())
             annotations[HISTORY] = updated
-            IStatusMessage(request).addStatusMessage(u'%d création(s).' % len(records), type='info')
+            IStatusMessage(request).addStatusMessage(u'%d ligne(s) enregistrée(s).' % len(records), type='info')
         except Exception as exc:
             try:
                 point.rollback()

@@ -153,6 +153,32 @@ def project(view, listing):
     return rows, masks, items, extra
 
 
+def choices_for(listing, item, name):
+    if name == 'Hidden':
+        return [u'0', u'1']
+    if name == 'ContactUID':
+        objects = analysts.eligible_analysts()
+    else:
+        if name == 'Unit':
+            values = listing.get_unit_vocabulary(item)
+        elif name == 'Method':
+            values = listing.get_methods_vocabulary(item)
+        elif name == 'Instrument':
+            values = listing.get_instruments_vocabulary(item, method=item.getMethod())
+        elif name == 'Result' and item.getResultType() == 'select':
+            values = item.getResultOptions()
+        else:
+            return []
+        ids = [to_text(v['ResultValue']) for v in values
+               if not v.get('disabled') and v.get('ResultValue') not in ('', None)]
+        if name not in REFS:
+            return ids
+        objects = [api.get_object_by_uid(str(uid), None) for uid in ids if api.is_uid(uid)]
+    return [u'%s [%s]' % (to_text(api.get_title(obj)), api.get_uid(obj))
+            for obj in objects if obj is not None and api.is_active(obj)
+            and getSecurityManager().checkPermission('View', obj)]
+
+
 def normalize(name, value, item):
     check(value == value.strip() and len(value) <= 2048)
     if name in REFS:
@@ -186,15 +212,19 @@ def exchange(view, listing, action):
     rows, masks, items, extra = project(view, listing)
     if action == 'export':
         rows[0][0] = u'T1-' + createToken(extra=extra)
-        required = []
-        for row, mask in zip(rows[2:], masks):
+        required, choices = [], {}
+        for i, (row, mask) in enumerate(zip(rows[2:], masks), 3):
             obj = items[str(row[0])][0]
+            for j in mask:
+                options = choices_for(listing, obj, rows[1][j-1])
+                if options:
+                    choices[i, j] = options
             required.append([j for j in mask if rows[1][j-1] == "Result" or
                              getattr(obj.getField(rows[1][j-1]), "required", False)])
-        return write_book(rows, masks, required=required)
+        return write_book(rows, masks, required=required, choices=choices)
     upload = view.request.form.get('worksheet_file')
     check(hasattr(upload, 'read'))
-    actual = read_book(upload.read(MAX_BYTES+1))
+    actual = read_book(upload.read(MAX_BYTES+1), choices=True)
     token = actual[0][0]
     check(re.match(r'^T1-[a-f0-9]{40}\Z', token))
     check(AuthenticatorView(view.context, {'_authenticator': str(token[3:])}).verify(extra=extra))
@@ -212,6 +242,9 @@ def exchange(view, listing, action):
                 check(j+1 in masks[k])
                 if not new:
                     continue
+                if name in REFS and new.endswith(']'):
+                    check(new in choices_for(listing, items[uid][0], name))
+                    new = new.rsplit('[', 1)[-1][:-1]
                 value = normalize(name, new, items[uid][0])
             except Invalid:
                 raise PreviewError('invalid_cell', k+3)

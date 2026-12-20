@@ -240,6 +240,66 @@ try:
     # Synthetic binary payload used only by the isolated recovery test.
     from ZODB.blob import Blob
     site._trimeta_qa_recovery_blob = Blob(b"Trimeta synthetic recovery fixture v1\n")
+    # Check new workbook paths with real schemas, then roll all test rows back.
+    from senaite.trimeta.samplefields.browser import bulk_create as bulk
+    from senaite.trimeta.samplefields.browser.sample_book import read_book
+    from openpyxl import load_workbook
+    from io import BytesIO
+    import traceback
+    actor = site.acl_users.getUserById('qa_client')
+    newSecurityManager(request, actor.__of__(site.acl_users))
+    if any(bulk.available(o) for o in (site, site.clients, site.batches, cl)):
+        raise RuntimeError('Client can access bulk creation')
+    actor = site.acl_users.getUserById('qa_labmanager')
+    newSecurityManager(request, actor.__of__(site.acl_users))
+    failures = []
+    article = dict(code='QA-NEW', name='QA test', category='Liquide', condition='Bon',
+                   place='Placard 1', unit='L', amount='12', level=bulk.inv.LEVELS['required'])
+    sample_input = dict(reception, Client=api.get_uid(cl), Contact=api.get_uid(person),
+                        SampleType=api.get_uid(typ), Analyses=api.get_uid(svc),
+                        DateSampled='2026-12-14 09:00', DateReceived='2026-12-14 10:00',
+                        SampleCode='QA-NEW-RECEPTION')
+    tests = [(site.batches, 'batches', dict(title='QA serie', BatchDate='2026-12-14')),
+             (site.clients, 'list_clientsfolder', dict(Name='QA test', ClientID='QABULK')),
+             (cl, 'contacts', dict(Firstname='QA', Surname='Recette')),
+             (site, 'supply', article), (site, 'equipment', dict(article, code='EQ-NEW', unit='g')),
+             (site, 'places', dict(place='QA tiroir', occupancy='Vide')),
+             (site, 'audit', dict(date='2026-12-14', auditor='QA', audited='QA labo')),
+             (site, 'corrective', dict(title='QA test', responsible='QA', start='2026-12-12',
+                                       due='2026-12-20', progress='0')),
+             (site, 'samples', sample_input)]
+    for container, kind, inputs in tests:
+        checkpoint = transaction.savepoint(optimistic=True)
+        try:
+            request.form['audit_id'] = first['id']
+            assert kind in bulk.available(container), kind
+            columns, mandatory = bulk.schema(container, kind)
+            data = bulk.template(container, kind, columns, mandatory)
+            workbook = load_workbook(BytesIO(data))
+            for index, (fieldname, label) in enumerate(columns, 1):
+                cell = workbook.active.cell(3, index)
+                assert not cell.protection.locked
+                assert (cell.fill.fgColor.rgb == 'FF9DC3E6') == (fieldname in mandatory)
+                if fieldname in inputs:
+                    cell.value = inputs[fieldname]
+            buf = BytesIO()
+            workbook.save(buf)
+            nonce, parsed = bulk.parse(container, kind, columns, mandatory, buf.getvalue())
+            assert len(parsed) == 1
+            bulk.apply(container, request, kind, parsed)
+            if kind == 'samples':
+                assert len(cl.objectIds('AnalysisRequest')) == 3
+            if kind == 'batches':
+                assert any(o.Title() == 'QA serie' for o in container.objectValues('Batch'))
+        except Exception as error:
+            traceback.print_exc()
+            failures.append('%s=%s' % (kind, type(error).__name__))
+        finally:
+            request.form.pop('audit_id', None)
+            checkpoint.rollback()
+    newSecurityManager(None, user.__of__(app.acl_users))
+    if failures:
+        raise RuntimeError('Bulk workbook qualification: ' + ', '.join(failures))
     site._trimeta_qa_seed = True
     transaction.commit()
     for obj in samples + [ws]:

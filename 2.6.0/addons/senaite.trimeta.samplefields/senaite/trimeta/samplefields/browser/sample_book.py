@@ -30,7 +30,7 @@ def check(ok, error='Classeur invalide. Refaire un export.'):
         raise Invalid(error)
 
 
-def write_book(rows, editable, dropdowns=(), required=None, choices=None):
+def write_book(rows, editable, dropdowns=(), required=None, choices=None, extensible=()):
     required = required or [() for row in editable]
     check(len(required) == len(editable) == len(rows)-2)
     check(all(set(r).issubset(e) for r, e in zip(required, editable)))
@@ -71,17 +71,36 @@ def write_book(rows, editable, dropdowns=(), required=None, choices=None):
         refs = book.create_sheet('Choix')
         refs.sheet_state = 'hidden'
         refs.protection.sheet = True
-        for j, values in sorted(choices.items()):
-            letter = get_column_letter(j)
-            for i, text in enumerate(values, 1):
-                ref = refs.cell(i, j, text)
-                ref.data_type = 's'
-            source = "'Choix'!$%s$1:$%s$%d" % (letter, letter, len(values))
-            rule = DataValidation(type='list', formula1=source,
-                                  allow_blank=j not in required[0], showDropDown=False,
-                                  showErrorMessage=False)
-            ws.add_data_validation(rule)
-            rule.add('%s3:%s%d' % (letter, letter, len(rows)))
+        sources = {}
+        rules = {}
+        count = 0
+        for target, values in choices.items():
+            if not values:
+                continue
+            labels = tuple(values)
+            check(len(labels) <= 32767)
+            if labels not in sources:
+                count += len(labels)
+                check(count <= 60000 and len(sources) < 16384, 'Trop de choix. Réduire la sélection.')
+                col = len(sources) + 1
+                letter = get_column_letter(col)
+                for i, text in enumerate(labels, 1):
+                    check(text and len(text) <= 8192)
+                    ref = refs.cell(i, col, text)
+                    ref.data_type = 's'
+                sources[labels] = "'Choix'!$%s$1:$%s$%d" % (letter, letter, len(labels))
+            targets = [target] if isinstance(target, tuple) else [(r, target) for r in range(3, len(rows)+1)]
+            for i, j in targets:
+                check(3 <= i <= len(rows) and j in editable[i-3])
+                spec = (sources[labels], j not in required[i-3], target not in extensible)
+                if spec not in rules:
+                    rule = DataValidation(type='list', formula1=spec[0], allow_blank=spec[1],
+                                          showDropDown=False, showErrorMessage=spec[2], errorStyle='stop')
+                    rule.errorTitle = 'Choix non autorisé'
+                    rule.error = 'Sélectionnez une valeur de la liste.'
+                    rules[spec] = rule
+                    ws.add_data_validation(rule)
+                rules[spec].add(ws.cell(i, j))
     buf = BytesIO()
     book.save(buf)
     data = buf.getvalue()
