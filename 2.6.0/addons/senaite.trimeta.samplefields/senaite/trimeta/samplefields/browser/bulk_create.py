@@ -364,9 +364,10 @@ def template(context, key, columns, required):
                       [mask]*MAX_ROWS, required=[blue]*MAX_ROWS, choices=lists, extensible=extensible)
 
 
-def parse(context, key, columns, required, data):
+def parse(context, key, columns, required, data, sample_rows=None):
     mail_columns = {j for j, (name, _) in enumerate(columns, 1) if name == 'EmailAddress'}
-    rows = read_book(data, choices=True, mail_columns=mail_columns)
+    rows = (sample_rows if key == 'samples' and sample_rows is not None else
+            read_book(data, choices=True, mail_columns=mail_columns))
     labels = [label + (u' *' if name in required else u'') for name, label in columns]
     token, _, nonce = rows[0][0].partition(':')
     source, signed = [], labels
@@ -475,7 +476,8 @@ def create_samples(context, request, records):
     planned, codes = [], set()
     catalog = api.get_tool(SAMPLE_CATALOG)
     manager = getSecurityManager()
-    for line, row in records:
+    for line, source in records:
+        row = dict(source)
         code = row.get('SampleCode')
         check(code and code.lower() not in codes and 'getSampleCode' in catalog.indexes()
               and not catalog.unrestrictedSearchResults(getSampleCode=code),
@@ -491,30 +493,38 @@ def create_samples(context, request, records):
                   (not owner or api.get_uid(owner) == api.get_uid(client)),
                   u'Ligne %d : série fermée ou client incompatible.' % line)
             row['Batch'] = api.get_uid(context)
-        if row.get('AnalysisEnd'):
-            check(row.get('AnalysisStart') and row['AnalysisStart'] <= row['AnalysisEnd'],
-                  u'Ligne %d : vérifier le début et la fin de l’analyse.' % line)
-        for name in ('AnalysisStart', 'AnalysisEnd'):
-            if name in row:
-                try:
-                    stamp = datetime.datetime.strptime(row[name], '%Y-%m-%d %H:%M')
-                    check(stamp.strftime('%Y-%m-%d %H:%M') == row[name])
-                except ValueError:
-                    raise Invalid(u'Ligne %d : date d’analyse invalide.' % line)
+        previous = None
+        for name, label in (('DateSampled', u'prélèvement'), ('DateReceived', u'réception'),
+                            ('AnalysisStart', u'début d’analyse'), ('AnalysisEnd', u'fin d’analyse')):
+            if not row.get(name):
+                continue
+            if name == 'AnalysisEnd':
+                check(row.get('AnalysisStart'), u'Ligne %d : début d’analyse manquant.' % line)
+            try:
+                stamp = datetime.datetime.strptime(row[name], '%Y-%m-%d %H:%M')
+            except (ValueError, TypeError, UnicodeError):
+                raise Invalid(u'Ligne %d : date de %s invalide (AAAA-MM-JJ HH:MM).' % (line, label))
+            check(stamp.strftime('%Y-%m-%d %H:%M') == row[name],
+                  u'Ligne %d : format de %s attendu AAAA-MM-JJ HH:MM.' % (line, label))
+            check(previous is None or stamp >= previous,
+                  u'Ligne %d : %s antérieur à l’étape précédente.' % (line, label))
+            previous = stamp
         if row.get('SamplePoint'):
             point = reference(row['SamplePoint'], 'SamplePoint')
             admitted = point.getRawSampleTypes()
             check(not admitted or api.get_uid(reference(row['SampleType'], 'SampleType')) in admitted,
                   u'Ligne %d : point incompatible avec le type d’échantillon.' % line)
-        for name in REFS:
+        for name in sorted(REFS):
             if name not in row:
                 continue
             values = row[name].split(';') if name in MULTI_REFS else [row[name]]
             objects = [reference(v.strip(), name) for v in values]
             uids = [api.get_uid(o) for o in objects]
-            check(len(set(uids)) == len(uids))
+            check(len(set(uids)) == len(uids),
+                  u'Ligne %d : sélection répétée dans %s.' % (line, dict(SAMPLE + OPTIONAL_SAMPLE)[name]))
             if name == 'Contact':
-                check(api.get_uid(api.get_parent(objects[0])) == api.get_uid(client))
+                check(api.get_uid(api.get_parent(objects[0])) == api.get_uid(client),
+                      u'Ligne %d, Contact (B) : choisissez un contact du client indiqué en A.' % line)
             if name == 'Analyses':
                 for service in objects:
                     check(not getattr(service, 'getServiceConditions', lambda: [])(),
@@ -716,6 +726,18 @@ def update_samples(context, request, data, incoming):
     return import_samples(first, request, data, [row[1] for row in incoming[2:]])
 
 
+def apply_once(context, request, key, nonce, records):
+    """Commit data and replay marker in the same caller-owned transaction."""
+    annotations = IAnnotations(context)
+    history = annotations.get(HISTORY, {})
+    check(nonce not in history, u'Ce gabarit a déjà été importé. Réexporter.')
+    apply(context, request, key, records)
+    updated = dict(history)
+    updated[nonce] = (key, len(records), to_text(getSecurityManager().getUser().getId()),
+                      datetime.datetime.utcnow().isoformat())
+    annotations[HISTORY] = updated
+
+
 class CreateBook(BrowserView):
     def __call__(self):
         request, context = self.request, self.context
@@ -791,21 +813,15 @@ class CreateBook(BrowserView):
             upload = request.form.get('workbook')
             check(request.form.get('task') == 'import' and hasattr(upload, 'read'))
             data = upload.read(MAX_BYTES+1)
+            incoming = None
             if key == 'samples':
                 incoming = read_book(data, choices=True)
                 if incoming[0][0].startswith('T1-'):
                     count = update_samples(context, request, data, incoming)
                     IStatusMessage(request).addStatusMessage(u'%d fiche(s) modifiée(s).' % count, type='info')
                     return response.redirect(target, status=303)
-            nonce, records = parse(context, key, columns, required, data)
-            annotations = IAnnotations(context)
-            history = annotations.get(HISTORY, {})
-            check(nonce not in history, u'Ce gabarit a déjà été importé. Réexporter.')
-            apply(context, request, key, records)
-            updated = dict(history)
-            updated[nonce] = (key, len(records), to_text(getSecurityManager().getUser().getId()),
-                              datetime.datetime.utcnow().isoformat())
-            annotations[HISTORY] = updated
+            nonce, records = parse(context, key, columns, required, data, incoming)
+            apply_once(context, request, key, nonce, records)
             IStatusMessage(request).addStatusMessage(u'%d ligne(s) enregistrée(s).' % len(records), type='info')
         except Exception as exc:
             try:

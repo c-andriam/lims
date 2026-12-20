@@ -135,7 +135,7 @@ class CoaValidationMixin(object):
 
     def coa_manager_signature(self, manager):
         from senaite.trimeta.samplefields.coa.metadata import signature_uri
-        return signature_uri(manager)
+        return signature_uri(manager.instance)
 
     def coa_sample_qrcode(self, model):
         from senaite.trimeta.samplefields.coa.qrcode_image import qr_uri

@@ -352,7 +352,46 @@ try:
             workbook.save(buf)
             nonce, parsed = bulk.parse(container, kind, columns, mandatory, buf.getvalue())
             assert len(parsed) == 1
-            bulk.apply(container, request, kind, parsed)
+            if kind == 'samples' and container == site.samples:
+                original = buf.getvalue()
+                def pair(overrides):
+                    trial = load_workbook(BytesIO(original))
+                    for j, (name, label) in enumerate(columns, 1):
+                        trial.active.cell(4, j).value = overrides.get(name, trial.active.cell(3, j).value)
+                    output = BytesIO()
+                    trial.save(output)
+                    return bulk.parse(container, kind, columns, mandatory, output.getvalue())
+                different = utils.create_client(site, 'QA secondary', 'QASECOND')
+                alien = utils.create_contact(different, 'QA', 'Secondary')
+                alien.reindexObject()
+                for override, message in [
+                        (dict(Contact=None, SampleType=None), u'Contact (B), ligne 4'),
+                        (dict(AnalysisSheetNumber='QA-DUP'), u'Ligne 4 : code'),
+                        (dict(SampleCode='QA-LATE', DateReceived='2026-12-14 08:00'), u'Ligne 4'),
+                        (dict(SampleCode='QA-BAD', DateSampled='2026-02-30 10:00'), u'Ligne 4'),
+                        (dict(SampleCode='QA-NUM', EntryVoucher=1234), u'Cellule T4'),
+                        (dict(SampleCode='QA-FORM', EntryVoucher='=1+1'), u'Formules'),
+                        (dict(SampleCode='QA-OTHER', Contact=api.get_uid(alien)), u'Contact (B)')]:
+                    try:
+                        trial_nonce, trial_rows = pair(override)
+                        bulk.apply_once(container, request, kind, trial_nonce, trial_rows)
+                    except bulk.Invalid as exc:
+                        assert message in bulk.to_text(exc.args[0]), repr(exc)
+                    else:
+                        raise AssertionError('Invalid sample pair accepted')
+                    assert len(cl.objectIds('AnalysisRequest')) == 2
+                    assert nonce not in bulk.IAnnotations(container).get(bulk.HISTORY, {})
+                nonce, parsed = pair(dict(SampleCode='QA-PAIR', AnalysisSheetNumber='QA-PAIR'))
+                bulk.apply_once(container, request, kind, nonce, parsed)
+                assert len(cl.objectIds('AnalysisRequest')) == 4
+                try:
+                    bulk.apply_once(container, request, kind, nonce, parsed)
+                except bulk.Invalid as exc:
+                    assert u'déjà été importé' in bulk.to_text(exc.args[0])
+                else:
+                    raise AssertionError('Workbook replay accepted')
+            else:
+                bulk.apply(container, request, kind, parsed)
             request.form['excel_page'] = '1'
             if kind not in ('samples', 'repetitions'):
                 reopened = load_workbook(BytesIO(bulk.template(container, kind, columns, mandatory)))
@@ -448,7 +487,7 @@ try:
                 finally:
                     newSecurityManager(request, actor.__of__(site.acl_users))
             if kind == 'samples':
-                assert len(cl.objectIds('AnalysisRequest')) == 3
+                assert len(cl.objectIds('AnalysisRequest')) == 2 + len(parsed)
                 from senaite.trimeta.samplefields.browser.sample_excel import export_samples
                 items = bulk.existing_samples(container, api.get_uid(cl))
                 assert items, 'No editable sample'

@@ -104,7 +104,10 @@ def write_book(rows, editable, dropdowns=(), required=None, choices=None, extens
     buf = BytesIO()
     book.save(buf)
     data = buf.getvalue()
-    check(len(data) <= MAX_BYTES)
+    check(len(data) <= MAX_BYTES, 'Gabarit supérieur à 2 Mio. Réduire la sélection.')
+    with ZipFile(BytesIO(data)) as archive:
+        check(sum(item.file_size for item in archive.infolist()) <= MAX_BYTES * 8,
+              'Gabarit trop volumineux après décompression. Réduire la sélection.')
     return data
 
 
@@ -225,7 +228,7 @@ def read_book(data, choices=False, mail_columns=()):
                     text = strings[index]
                 else:
                     check(kind == 'n' and len(c) == 0,
-                          'Conserver le format Texte du modèle.')
+                          'Cellule %s : conserver le format Texte du modèle.' % c.get('r'))
                     text = ''
                 total += len(text)
                 check(len(text) <= 8192 and total <= MAX_BYTES)
