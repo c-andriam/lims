@@ -267,7 +267,9 @@ try:
              (site, 'audit', dict(date='2026-12-14', auditor='QA', audited='QA labo')),
              (site, 'corrective', dict(title='QA test', responsible='QA', start='2026-12-12',
                                        due='2026-12-20', progress='0')),
-             (site, 'samples', sample_input)]
+             (site, 'samples', sample_input),
+             (site.samples, 'samples', dict(sample_input, SampleCode='QA-NEW-FOLDER')),
+             (cl, 'samples', dict(sample_input, SampleCode='QA-NEW-CLIENT'))]
     setup_folders = {api.get_portal_type(o): o for o in site.setup.objectValues()}
     tests.extend([
         (setup_folders['SampleTypes'], 'reference',
@@ -413,8 +415,22 @@ try:
                     newSecurityManager(request, actor.__of__(site.acl_users))
             if kind == 'samples':
                 assert len(cl.objectIds('AnalysisRequest')) == 3
+                from senaite.trimeta.samplefields.browser.sample_excel import export_samples
+                items = bulk.existing_samples(container, api.get_uid(cl))
+                assert items, 'No editable sample'
+                data = export_samples(items[0], request, [item.getId() for item in items])
+                incoming = bulk.read_book(data, choices=True)
+                assert bulk.update_samples(container, request, data, incoming) == 0
+                if container == cl:
+                    other = utils.create_client(site, 'QA other', 'QAOTHER')
+                    try:
+                        bulk.update_samples(other, request, data, incoming)
+                    except bulk.Invalid:
+                        pass
+                    else:
+                        raise AssertionError('Cross-client import accepted')
                 created = [o for o in cl.objectValues('AnalysisRequest')
-                           if o.getField('SampleCode').get(o) == 'QA-NEW-RECEPTION'][0]
+                           if o.getField('SampleCode').get(o) == inputs['SampleCode']][0]
                 assert created.getField('ClientAssignedSampleCode').get(created) == 'CLI-TEST'
                 assert bulk.to_text(created.getField('Aroma').get(created)) == u'Vanillé'
                 assert api.get_uid(contact) in created.getField('AnalysisPreparer').getRaw(created)

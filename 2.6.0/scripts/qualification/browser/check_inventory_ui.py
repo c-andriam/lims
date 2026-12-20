@@ -133,6 +133,40 @@ def check_inventory(page):
                 dialog.get_by_text("Gabarit à remplir", exact=True).click()
             assert event.value.suggested_filename == "Trimeta-" + scope + ".xlsx"
         page.keyboard.press("Escape")
+    token = page.locator("script[data-bulk-token]").first.get_attribute("data-bulk-token")
+    response = page.goto(base + "samples/ar_add?ar_count=1&_authenticator=" + token)
+    form = page.locator("#analysisrequest_add_form")
+    print("Bulk controls reception", response.status, urlsplit(page.url).path, form.count(),
+          page.locator("script[data-kinds]").evaluate_all("els => els.map(e => e.dataset.kinds)"), flush=True)
+    assert response.status == 200
+    bar = form.locator(".trimeta-reception")
+    expect(bar).to_have_count(1)
+    bar.locator(".trimeta-export").click()
+    dialog = page.locator("dialog[open]")
+    template = dialog.get_by_text("Gabarit à remplir", exact=True)
+    with page.expect_download() as blank:
+        template.click()
+    assert blank.value.suggested_filename == "Trimeta-samples.xlsx"
+    dialog.locator("[name=sample_mode]").select_option("existing")
+    client = dialog.locator("[name=sample_client]")
+    expect(client.locator("option").nth(1)).to_be_attached()
+    if not client.input_value():
+        client.select_option(index=1)
+    expect(template).to_be_enabled()
+    with page.expect_download() as populated:
+        template.click()
+    assert populated.value.suggested_filename == "Trimeta-samples-edit.xlsx"
+    with page.expect_download() as report:
+        dialog.get_by_text("Tableau Excel", exact=True).click()
+    assert report.value.suggested_filename == "Tableau.xlsx"
+    bar.locator(".trimeta-import").click()
+    expect(form.locator("form[data-kind=samples]")).to_have_count(0)
+    dialog.locator("input[type=file]").set_input_files({
+        "name": "reception.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "buffer": blank.value.path().read_bytes()})
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        dialog.locator("button[value=import]").click()
+    expect(page.get_by_text("Aucune écriture.", exact=False).first).to_be_visible()
     assert page.goto(base + "@@trimeta-inventory?tab=list&search=QA-NO-ARTICLE-EXCEL").status == 200
     stock = page.locator("#trimeta-stock")
     stock.locator(".trimeta-export[data-scope=stock]").click()

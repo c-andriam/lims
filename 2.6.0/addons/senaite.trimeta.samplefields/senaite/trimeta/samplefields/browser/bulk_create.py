@@ -125,7 +125,9 @@ def available(context):
         result.extend(('audit', 'corrective'))
     if context == site and access(site) == 'manage':
         result.extend(STOCK)
-    if (context == site or kind in ('Samples', 'Client')) and manager.checkPermission(
+    reception = (context == site or kind in ('Samples', 'Client') or
+                 (kind == 'Batch' and api.get_workflow_status_of(context) == 'open'))
+    if reception and manager.checkPermission(
             AddAnalysisRequest, context):
         result.append('samples')
     return result
@@ -207,6 +209,8 @@ def options(context, key, name):
     if name not in REFS:
         return []
     from .sample_excel import reference_options
+    if key == 'samples' and api.get_portal_type(context) == 'Batch' and context.getClient():
+        context = context.getClient()
     return reference_options(REFS[name], context)
 
 
@@ -383,6 +387,10 @@ def create_samples(context, request, records):
 
         def handle_redirect(self, uids, message):
             for uid, row in zip(uids, planned):
+                if row.get('Batch'):
+                    saved = api.get_object_by_uid(uid)
+                    check(saved.getBatch() and api.get_uid(saved.getBatch()) == row['Batch'],
+                          u'Série non enregistrée. Import annulé.')
                 log_change('samples', uid, u'Création', {}, row)
             return {'created': len(uids)}
 
@@ -399,6 +407,12 @@ def create_samples(context, request, records):
         if (not manager.checkPermission(AddAnalysisRequest, client) or
                 (api.get_portal_type(context) == 'Client' and api.get_uid(context) != api.get_uid(client))):
             raise Unauthorized('Sample creation denied')
+        if api.get_portal_type(context) == 'Batch':
+            owner = context.getClient()
+            check(api.get_workflow_status_of(context) == 'open' and
+                  (not owner or api.get_uid(owner) == api.get_uid(client)),
+                  u'Ligne %d : série fermée ou client incompatible.' % line)
+            row['Batch'] = api.get_uid(context)
         if row.get('AnalysisEnd'):
             check(row.get('AnalysisStart') and row['AnalysisStart'] <= row['AnalysisEnd'],
                   u'Ligne %d : vérifier le début et la fin de l’analyse.' % line)
@@ -585,6 +599,45 @@ def apply(context, request, key, records):
         IAnnotations(context)[STORE] = store
 
 
+def sample_scope(context, sample):
+    from .sample_excel import allowed
+    if not allowed(sample):
+        return False
+    kind = api.get_portal_type(context)
+    if kind == 'Client':
+        return api.get_uid(sample.getClient()) == api.get_uid(context)
+    if kind == 'Batch':
+        return sample.getBatch() and api.get_uid(sample.getBatch()) == api.get_uid(context)
+    return True
+
+
+def existing_samples(context, client_uid):
+    client = reference(to_text(client_uid), 'Client')
+    kind = api.get_portal_type(context)
+    owner = context if kind == 'Client' else context.getClient() if kind == 'Batch' else None
+    check(not owner or api.get_uid(owner) == api.get_uid(client), u'Client hors contexte.')
+    return [sample for sample in client.objectValues('AnalysisRequest')
+            if sample_scope(context, sample)]
+
+
+def update_samples(context, request, data, incoming):
+    from .sample_excel import import_samples
+    check(len(incoming) >= 3 and all(len(r) >= 2 for r in incoming))
+    uid = incoming[2][1]
+    check(re.match(r'^[a-fA-F0-9]{32}\Z', uid))
+    first = api.get_object_by_uid(str(uid), None)
+    check(first is not None and api.get_portal_type(first) == 'AnalysisRequest')
+    client = first.getClient()
+    for row in incoming[2:]:
+        check(re.match(r'^[a-fA-F0-9]{32}\Z', row[1]))
+        sample = api.get_object_by_uid(str(row[1]), None)
+        check(sample is not None and api.get_portal_type(sample) == 'AnalysisRequest'
+              and sample_scope(context, sample) and sample.getId() == row[0]
+              and api.get_uid(sample.getClient()) == api.get_uid(client),
+              u'Échantillon inaccessible ou hors contexte.')
+    return import_samples(first, request, data, [row[1] for row in incoming[2:]])
+
+
 class CreateBook(BrowserView):
     def __call__(self):
         request, context = self.request, self.context
@@ -627,6 +680,25 @@ class CreateBook(BrowserView):
             target += '/trimeta-dashboard'
         point = transaction.savepoint(optimistic=True)
         try:
+            mode = request.form.get('task')
+            if key == 'samples' and mode in ('clients', 'sample_ranges'):
+                response.setHeader('Content-Type', 'application/json')
+                if mode == 'clients':
+                    return json.dumps([label[:-1].rsplit(u' [', 1) for label in
+                                       options(context, key, 'Client')])
+                return json.dumps(dict(count=len(existing_samples(context, request.form.get('sample_client'))),
+                                       size=MAX_ROWS))
+            if key == 'samples' and mode == 'export' and request.form.get('sample_mode') == 'existing':
+                from .sample_excel import export_samples
+                from .excel_rows import page_number
+                offset = (page_number(request.form.get('sample_range', '1'))-1)*MAX_ROWS
+                check(offset >= 0)
+                items = existing_samples(context, request.form.get('sample_client'))[offset:offset+MAX_ROWS]
+                check(items, u'Aucun échantillon modifiable dans cette sélection.')
+                data = export_samples(items[0], request, [obj.getId() for obj in items])
+                response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                response.setHeader('Content-Disposition', 'attachment; filename="Trimeta-samples-edit.xlsx"')
+                return data
             columns, required = schema(context, key)
             if request.form.get('task') == 'ranges' and key not in ('samples', 'repetitions'):
                 from .excel_rows import candidates
@@ -640,7 +712,14 @@ class CreateBook(BrowserView):
                 return data
             upload = request.form.get('workbook')
             check(request.form.get('task') == 'import' and hasattr(upload, 'read'))
-            nonce, records = parse(context, key, columns, required, upload.read(MAX_BYTES+1))
+            data = upload.read(MAX_BYTES+1)
+            if key == 'samples':
+                incoming = read_book(data, choices=True)
+                if incoming[0][0].startswith('T1-'):
+                    count = update_samples(context, request, data, incoming)
+                    IStatusMessage(request).addStatusMessage(u'%d fiche(s) modifiée(s).' % count, type='info')
+                    return response.redirect(target, status=303)
+            nonce, records = parse(context, key, columns, required, data)
             annotations = IAnnotations(context)
             history = annotations.get(HISTORY, {})
             check(nonce not in history, u'Ce gabarit a déjà été importé. Réexporter.')

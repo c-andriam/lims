@@ -43,3 +43,13 @@ Les événements de contenu concernent les opérations web d’écriture signal�
 Seul un administrateur dispose de la colonne **Motif d’archivage** pour une ligne existante. Compléter uniquement cette colonne pour archiver. Ne jamais supprimer une ligne Excel pour demander un archivage. Les clients, contacts et référentiels sont désactivés via le workflow. Pour les séries, l’action est la clôture. Les stocks doivent être à zéro, sans matériel en service ni instrument lié. Un emplacement ne doit plus avoir d’article affecté. Un audit doit être clôturé, une action corrective vérifiée. Les données scientifiques conservent leur cycle de vie propre.
 
 **Archiver la trace** exige un motif et masque l’entrée de la vue courante. **Inclure les archives** permet de retrouver l’original. Le retrait lui-même reste visible. Cette opération ne supprime aucune fiche.
+
+## Création d’échantillons
+
+Sur le formulaire d’ajout, **Exportation** et **Importation** se trouvent à droite des commandes d’enregistrement.
+
+- **Nouveaux échantillons** fournit un gabarit vierge. Remplir une ligne par échantillon, en renseignant les cellules bleues et en utilisant les listes du laboratoire.
+- **Fiches existantes** permet de choisir un client puis, si nécessaire, un groupe de 50 fiches modifiables. Conserver les identifiants, les lignes et leur ordre. Seules les modifications autorisées sont enregistrées et journalisées.
+- **Tableau Excel** fournit une copie des champs visibles de la saisie en cours pour consultation. Utiliser les gabarits pour la réimportation.
+
+Enregistrer les saisies manuelles avant une importation. Conserver le format .xlsx (Excel 2007 dans LibreOffice). Importer le gabarit dans le même contexte avec le compte qui l’a téléchargé. En cas de conflit, télécharger un nouvel exemplaire.

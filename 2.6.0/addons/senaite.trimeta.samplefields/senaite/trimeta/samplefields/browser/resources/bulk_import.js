@@ -14,7 +14,7 @@
   var doc = root.document, script = doc.currentScript;
   var token = script.dataset.bulkToken;
   var kinds = script.dataset.kinds.split(" ");
-  var names = {repetitions: "Répétitions", audit: "Audits", corrective: "Actions correctives", reference: "Fiches", batches: "Séries", contacts: "Contacts", list_clientsfolder: "Clients",
+  var names = {reception: "Échantillons", repetitions: "Répétitions", audit: "Audits", corrective: "Actions correctives", reference: "Fiches", batches: "Séries", contacts: "Contacts", list_clientsfolder: "Clients",
     samples: "Échantillons", supply: "Consommables", equipment: "Matériel", places: "Emplacements"};
   function element(tag, cls, text) {
     var node = doc.createElement(tag);
@@ -118,7 +118,121 @@
     }
     return form;
   }
+  function sampleChoices(form) {
+    var group = element("fieldset", "mb-2");
+    var submit = form.querySelector("button[value=export]");
+    function picker(name, label) {
+      var input = element("select", "custom-select custom-select-sm mb-2");
+      input.name = name;
+      input.setAttribute("aria-label", label);
+      group.appendChild(input);
+      return input;
+    }
+    var mode = picker("sample_mode", "Contenu du gabarit");
+    mode.add(new Option("Nouveaux échantillons", "new"));
+    mode.add(new Option("Fiches existantes", "existing"));
+    var client = picker("sample_client", "Client");
+    var range = picker("sample_range", "Échantillons");
+    var status = element("small", "text-muted d-block");
+    status.setAttribute("role", "status");
+    group.appendChild(status);
+    form.insertBefore(group, submit);
+    var revision = 0;
+    function load(task, callback) {
+      var id = ++revision;
+      var data = new FormData();
+      data.set("_authenticator", token);
+      data.set("kind", "samples");
+      data.set("task", task);
+      data.set("sample_client", client.value);
+      submit.disabled = true;
+      status.textContent = "Chargement…";
+      fetch(form.action, {method: "POST", body: data, credentials: "same-origin"})
+        .then(function (response) {
+          if (!response.ok) throw new Error();
+          return response.json();
+        }).then(function (result) {
+          if (revision !== id) return;
+          status.textContent = "";
+          callback(result);
+        }).catch(function () {
+          if (revision === id) status.textContent = "Chargement impossible. Rouvrez la fenêtre.";
+        });
+    }
+    function ranges() {
+      revision++;
+      range.hidden = true;
+      range.options.length = 0;
+      status.textContent = "";
+      submit.disabled = true;
+      if (!client.value) return;
+      load("sample_ranges", function (result) {
+        if (!result.count) {
+          status.textContent = "Aucun échantillon modifiable pour ce client.";
+          return;
+        }
+        for (var i = 0; i < result.count; i += result.size) {
+          range.add(new Option("Fiches " + (i + 1) + " à " + Math.min(i + result.size, result.count),
+            String(1 + i / result.size)));
+        }
+        range.hidden = result.count <= result.size;
+        submit.disabled = false;
+      });
+    }
+    function change() {
+      revision++;
+      var existing = mode.value === "existing";
+      status.textContent = "";
+      client.hidden = !existing;
+      range.hidden = true;
+      client.options.length = range.options.length = 0;
+      submit.disabled = existing;
+      if (!existing) return;
+      client.add(new Option("Choisir un client", ""));
+      load("clients", function (labels) {
+        labels.forEach(function (label) {
+          client.add(new Option(label[0], label[1]));
+        });
+        if (labels.length === 1) {
+          client.selectedIndex = 1;
+          ranges();
+        } else if (!labels.length) status.textContent = "Aucun client disponible.";
+      });
+    }
+    client.addEventListener("change", ranges);
+    mode.addEventListener("change", change);
+    form.resetChoices = function (importing) {
+      revision++;
+      group.hidden = group.disabled = importing;
+      mode.value = "new";
+      if (!importing) change();
+    };
+  }
+  function receptionRows(form) {
+    var rows = [["Champ"]];
+    form.querySelectorAll("tr.ar-table-row[fieldname]").forEach(function (row) {
+      var cells = row.querySelectorAll("td.sample-column");
+      if (!cells.length || !row.getClientRects().length) return;
+      var values = [row.getAttribute("fieldlabel") || row.getAttribute("fieldname")];
+      cells.forEach(function (cell, index) {
+        if (rows[0].length <= index + 1) rows[0].push("Échantillon " + (index + 1));
+        var parts = [];
+        cell.querySelectorAll("input,select,textarea").forEach(function (input) {
+          if (/^(hidden|submit|button|password|file|reset)$/.test(input.type)) return;
+          if (/^(radio|checkbox)$/.test(input.type) && !input.checked) return;
+          var value = input.tagName === "SELECT" ?
+            Array.from(input.selectedOptions).filter(function (o) { return o.value; })
+              .map(function (o) { return o.text; }).join(", ") : input.value;
+          if (value) parts.push(value);
+        });
+        values.push(parts.join(" "));
+      });
+      rows.push(values);
+    });
+    return rows;
+  }
   function displayedRows(table, key) {
+    if (key === "reception") return receptionRows(table);
     var grid = [];
     var source = table && table.querySelector("table");
     if (!source && key === "stock") source = doc.querySelector("#trimeta-stock .stock-items");
@@ -201,6 +315,10 @@
       content.appendChild(panel);
       panel.hidden = false;
     }
+    if (key === "reception") {
+      direct = true;
+      sampleChoices(content.querySelector("form"));
+    }
     if (direct) {
       content.querySelector("button[value=export]").textContent = "Gabarit à remplir";
       content.querySelector("button[value=export]").className = "btn btn-primary btn-block mb-2";
@@ -233,6 +351,7 @@
         range.disabled = importing;
         if (!importing) range.form.loadRanges();
       });
+      if (key === "reception") content.querySelector("form").resetChoices(importing);
       dialog.showModal();
     }
     [["export", "Exportation"], ["import", "Importation"]].forEach(function (entry) {
@@ -257,6 +376,17 @@
       if (panel) { panel.hidden = true; doc.body.appendChild(panel); }
       dialog.remove();
     });
+    var form = doc.getElementById("analysisrequest_add_form");
+    if (form && token && kinds.indexOf("samples") >= 0 && !form.querySelector(".trimeta-reception")) {
+      var cancel = form.querySelector("[name=cancel_button]");
+      if (cancel && form.querySelector("table.ar-table")) {
+        var bar = element("span", "trimeta-reception btn-group btn-group-sm float-right ml-2");
+        bar.setAttribute("role", "group");
+        bar.setAttribute("aria-label", "Excel · Échantillons");
+        cancel.parentNode.insertBefore(bar, cancel.nextSibling);
+        controls(bar, "reception", form, null, null, ["samples"]);
+      }
+    }
     doc.querySelectorAll("[data-listing_identifier]").forEach(function (table) {
       var key = scope(table.dataset.form_id, table.dataset.listing_identifier);
       if (!key && kinds.indexOf("reference") >= 0 && doc.querySelectorAll("[data-listing_identifier]").length === 1) key = "reference";
