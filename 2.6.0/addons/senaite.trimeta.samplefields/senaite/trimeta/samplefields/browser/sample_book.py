@@ -108,14 +108,55 @@ def write_book(rows, editable, dropdowns=(), required=None, choices=None, extens
     return data
 
 
-def parts(data, choices=False):
+MAIL_PART = 'xl/worksheets/_rels/sheet1.xml.rels'
+REL = '{http://schemas.openxmlformats.org/package/2006/relationships}'
+DOC_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+RID = '{' + DOC_REL + '}id'
+LINK_ERROR = 'Lien non autorisé. Conserver uniquement une adresse mail en texte simple.'
+
+
+def check_mail_links(files, sheet, grid, mail_columns):
+    """Only consume the cell text. Never dereference a relationship."""
+    rels = files.get(MAIL_PART)
+    links = sheet.findall('.//' + NS + 'hyperlink')
+    if rels is None and not links:
+        return
+    check(mail_columns and rels is not None and rels.tag == REL+'Relationships'
+          and 0 < len(links) <= MAX_ROWS * len(mail_columns), LINK_ERROR)
+    targets = {}
+    for rel in rels:
+        rid = rel.get('Id')
+        check(rel.tag == REL+'Relationship' and not len(rel) and rid and rid not in targets
+              and rel.get('Type') == DOC_REL+'/hyperlink' and rel.get('TargetMode') == 'External',
+              LINK_ERROR)
+        targets[rid] = rel.get('Target')
+    seen, used = set(), set()
+    for link in links:
+        ref, rid = link.get('ref', ''), link.get(RID)
+        match = re.match(r'^([A-Z]{1,3})([1-9][0-9]?)\Z', ref)
+        check(match and ref not in seen and rid in targets and not len(link)
+              and set(link.attrib).issubset({'ref', RID, 'display'}), LINK_ERROR)
+        i, j = int(match.group(2)), column_index_from_string(match.group(1))
+        value = grid.get((i, j), '')
+        check(i >= 3 and j in mail_columns and value.count('@') == 1
+              and not re.search(r'[\s\x00-\x1f\x7f?#&%:,;<>]', value)
+              and targets[rid] == 'mailto:' + value and link.get('display', value) == value,
+              'Lien différent de l’adresse mail ou non autorisé en %s. Coller en texte simple.' % ref)
+        seen.add(ref)
+        used.add(rid)
+    check(used == set(targets), LINK_ERROR)
+
+
+def parts(data, choices=False, mail_columns=()):
     check(0 < len(data) <= MAX_BYTES, 'Limite de 2 Mio.')
     result = {}
     budget = 8 * MAX_BYTES
     with ZipFile(BytesIO(data)) as z:
         for info in z.infolist():
             name = info.filename
-            check((name in PARTS or (choices and name == 'xl/worksheets/sheet2.xml'))
+            if name == MAIL_PART:
+                check(mail_columns, LINK_ERROR)
+            check((name in PARTS or name == MAIL_PART or (choices and name == 'xl/worksheets/sheet2.xml'))
                   and name not in result and
                   info.compress_type in (ZIP_STORED, ZIP_DEFLATED) and
                   not info.flag_bits & 1 and info.file_size <= budget)
@@ -131,6 +172,12 @@ def parts(data, choices=False):
             if name == 'docProps/custom.xml':
                 check(root.tag == '{http://schemas.openxmlformats.org/officeDocument/2006/custom-properties}Properties')
             for el in root.iter():
+                if name == MAIL_PART and el.tag == REL+'Relationship':
+                    check(el.getparent() is root, LINK_ERROR)
+                    continue
+                if mail_columns and name == 'xl/worksheets/sheet1.xml' and el.tag == NS+'hyperlink':
+                    check(el.getparent().tag == NS+'hyperlinks', LINK_ERROR)
+                    continue
                 check(el.get('TargetMode') is None and el.tag not in
                       (NS+'f', NS+'definedName', NS+'mergeCell', NS+'hyperlink'),
                       'Formules, liens et fusions interdits.')
@@ -145,9 +192,9 @@ def plain(node):
     return node.findtext(NS+'t') or ''
 
 
-def read_book(data, choices=False):
+def read_book(data, choices=False, mail_columns=()):
     try:
-        files = parts(data, choices)
+        files = parts(data, choices, mail_columns)
         sheets = files['xl/workbook.xml'].findall('.//'+NS+'sheet')
         if choices and len(sheets) == 2:
             check(sheets[1].get('name') == 'Choix' and 'xl/worksheets/sheet2.xml' in files)
@@ -185,6 +232,7 @@ def read_book(data, choices=False):
                 grid[height, j] = text
         check(height >= 3 and width >= (1 if choices else 3) and
               len(grid) == len(sheet.findall('.//'+NS+'c')))
+        check_mail_links(files, sheet, grid, mail_columns)
         return [[grid.get((i, j), '') for j in range(1, width+1)]
                 for i in range(1, height+1)]
     except Invalid:

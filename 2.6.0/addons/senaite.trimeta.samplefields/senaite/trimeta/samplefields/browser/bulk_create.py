@@ -302,7 +302,8 @@ def template(context, key, columns, required):
 
 
 def parse(context, key, columns, required, data):
-    rows = read_book(data, choices=True)
+    mail_columns = {j for j, (name, _) in enumerate(columns, 1) if name == 'EmailAddress'}
+    rows = read_book(data, choices=True, mail_columns=mail_columns)
     labels = [label + (u' *' if name in required else u'') for name, label in columns]
     token, _, nonce = rows[0][0].partition(':')
     source, signed = [], labels
@@ -627,6 +628,11 @@ class CreateBook(BrowserView):
         point = transaction.savepoint(optimistic=True)
         try:
             columns, required = schema(context, key)
+            if request.form.get('task') == 'ranges' and key not in ('samples', 'repetitions'):
+                from .excel_rows import candidates
+                count = sum(1 for item in candidates(context, key))
+                response.setHeader('Content-Type', 'application/json')
+                return json.dumps(dict(count=count, size=MAX_ROWS))
             if request.form.get('task') == 'export':
                 data = template(context, key, columns, required)
                 response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

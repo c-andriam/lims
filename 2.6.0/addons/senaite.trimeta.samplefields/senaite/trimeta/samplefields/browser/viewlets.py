@@ -185,7 +185,7 @@ class ExportNamesViewlet(TrimetaViewletBase):
             return ('<script data-export-context={context} data-export-pdf={pdf} '
                     'src="{portal}/{resources}/export_names.js?v=2"></script>'
                     '<script data-bulk-token={token} data-base={base} data-kinds={kinds} data-target={target} '
-                    'src="{portal}/{resources}/bulk_import.js?v=6"></script>'
+                    'src="{portal}/{resources}/bulk_import.js?v=7"></script>'
                     '<script src="{portal}/{resources}/worksheet_csv_format.js?v=2"></script>').format(
                         kinds=quoteattr(" ".join(kinds)), target=quoteattr(self.context.absolute_url()),
                         token=quoteattr(token), base=quoteattr(self.get_portal_url()),

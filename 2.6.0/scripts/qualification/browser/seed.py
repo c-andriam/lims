@@ -321,6 +321,18 @@ try:
             if kind not in ('samples', 'repetitions'):
                 reopened = load_workbook(BytesIO(bulk.template(container, kind, columns, mandatory)))
                 assert reopened.active.cell(3, reopened.active.max_column).value, 'missing existing row'
+            if kind == 'contacts':
+                sheet = reopened.active
+                pos = next(i for i in range(3, 53) if sheet.cell(i, 2).value == 'Recette')
+                sheet.cell(pos, 3).value = u'contact@example.org'
+                sheet.cell(pos, 3).hyperlink = 'mailto:contact@example.org'
+                buf = BytesIO()
+                reopened.save(buf)
+                nonce, updated = bulk.parse(container, kind, columns, mandatory, buf.getvalue())
+                assert len(updated) == 1
+                bulk.apply(container, request, kind, updated)
+                assert updated[0][1]['_original'][1].getField('EmailAddress').get(
+                    updated[0][1]['_original'][1]) == 'contact@example.org'
             if kind == 'list_clientsfolder':
                 from senaite.core.catalog import CLIENT_CATALOG
                 clients = [o for o in container.objectValues('Client') if o.getClientID() == 'QABULK']
@@ -334,10 +346,22 @@ try:
                 sheet = reopened.active
                 pos = next(i for i in range(3, 53) if sheet.cell(i, 2).value == 'QABULK')
                 sheet.cell(pos, 3).value = u'qa@example.org'
+                sheet.cell(pos, 3).hyperlink = 'mailto:qa@example.org'
                 sheet.cell(pos, 4).value = u'+261 000'
                 buf = BytesIO()
                 reopened.save(buf)
                 args = (container, kind, columns, mandatory, buf.getvalue())
+                for wrong in ('mailto:other@example.org', 'https://example.org/',
+                              'mailto:qa@example.org?subject=test'):
+                    sheet.cell(pos, 3).hyperlink = wrong
+                    bad = BytesIO()
+                    reopened.save(bad)
+                    try:
+                        bulk.parse(container, kind, columns, mandatory, bad.getvalue())
+                    except bulk.Invalid:
+                        pass
+                    else:
+                        raise AssertionError('unsafe link accepted')
                 nonce, updated = bulk.parse(*args)
                 assert len(updated) == 1
                 bulk.apply(container, request, kind, updated)

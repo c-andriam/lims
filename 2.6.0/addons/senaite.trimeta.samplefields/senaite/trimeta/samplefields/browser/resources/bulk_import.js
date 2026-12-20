@@ -51,13 +51,48 @@
     exportBtn.name = "task"; exportBtn.value = "export";
     form.appendChild(exportBtn);
     if (!selected && kind !== "samples" && kind !== "repetitions") {
-      var label = element("label", "ml-2 small", "Page (0 = vierge) ");
-      label.dataset.page = kind;
-      var number = element("input", "ml-1");
-      number.type = "number"; number.min = "0"; number.max = "99999";
-      number.name = "excel_page"; number.value = "1"; number.style.width = "5rem";
-      label.appendChild(number);
-      form.appendChild(label);
+      var range = element("select", "custom-select custom-select-sm mb-2");
+      range.name = "excel_page";
+      range.setAttribute("aria-label", "Contenu du gabarit · " + names[kind]);
+      function resetOptions() {
+        range.options.length = 0;
+        range.add(new Option("Fiches existantes", "1"));
+        range.add(new Option("Gabarit vierge", "0"));
+      }
+      resetOptions();
+      form.insertBefore(range, exportBtn);
+      exportBtn.className = "btn btn-outline-secondary btn-sm btn-block mb-2";
+      form.loadRanges = function () {
+        resetOptions();
+        var data = new FormData();
+        data.set("_authenticator", token);
+        data.set("kind", kind);
+        data.set("task", "ranges");
+        if (kind === "corrective") data.set("audit_id", form.elements.audit_id.value);
+        fetch(form.action, {method: "POST", body: data, credentials: "same-origin"})
+          .then(function (response) {
+            if (!response.ok) throw new Error();
+            return response.json();
+          }).then(function (info) {
+            if (!Number.isInteger(info.count) || !Number.isInteger(info.size) || info.size < 1) return;
+            var choice = range.value;
+            if (info.count === 0) {
+              range.value = "0";
+              range.hidden = true;
+              return;
+            }
+            if (info.count <= info.size) return;
+            range.options.length = 0;
+            for (var start = 0; start < info.count; start += info.size) {
+              range.add(new Option("Fiches " + (start + 1) + " à " + Math.min(start + info.size, info.count),
+                String(start / info.size + 1)));
+            }
+            range.add(new Option("Gabarit vierge", "0"));
+            range.value = choice;
+          }).catch(function () {
+            range.options[0].text = "Premières fiches";
+          });
+      };
     }
     var file = element("input", "my-1 mw-100");
     file.type = "file"; file.name = "workbook"; file.accept = ".xlsx";
@@ -157,11 +192,8 @@
     options.appendChild(report);
     dialog.appendChild(options);
     dialog.appendChild(content);
-    if (kinds.indexOf("journal") >= 0) {
-      var journal = element("a", "d-block mt-3 small", "Journal des opérations");
-      journal.href = script.dataset.base + "/@@trimeta-excel-log";
-      dialog.appendChild(journal);
-    }
+    var direct = types.length === 1 && !panel && types[0] !== "selection" &&
+      types[0] !== "samples" && types[0] !== "repetitions";
     types.forEach(function (kind) { content.appendChild(formFor(kind, table)); });
     if (panel) {
       panel.querySelector("summary").hidden = true;
@@ -169,16 +201,23 @@
       content.appendChild(panel);
       panel.hidden = false;
     }
+    if (direct) {
+      content.querySelector("button[value=export]").textContent = "Gabarit à remplir";
+      content.querySelector("button[value=export]").className = "btn btn-primary btn-block mb-2";
+      content.querySelector("strong").remove();
+      options.firstElementChild.remove();
+      dialog.insertBefore(content, options);
+    }
     var owner = key === "stock" ? bar.closest("#trimeta-stock") : doc.body;
     owner.appendChild(dialog);
     function open(action) {
       var importing = action === "import";
-      title.textContent = importing ? "Importation" : "Exportation";
-      dialog.setAttribute("aria-label", title.textContent);
+      title.textContent = (importing ? "Importation" : "Exportation") + (direct ? " · " + names[key] : "");
+      dialog.setAttribute("aria-label", importing ? "Importation" : "Exportation");
       options.hidden = importing;
-      content.hidden = !importing;
+      content.hidden = !importing && !direct;
       report.disabled = !displayedRows(table, key).length;
-      options.firstElementChild.disabled = !content.querySelector("button[value=export]");
+      if (!direct) options.firstElementChild.disabled = !content.querySelector("button[value=export]");
       dialog.querySelectorAll("form button[value]").forEach(function (btn) {
         btn.hidden = btn.value !== action;
         btn.disabled = btn.hidden;
@@ -189,9 +228,10 @@
         input.disabled = !importing;
         input.value = "";
       });
-      dialog.querySelectorAll("label[data-page]").forEach(function (label) {
-        label.hidden = importing;
-        label.querySelector("input").disabled = importing;
+      dialog.querySelectorAll("select[name=excel_page]").forEach(function (range) {
+        range.hidden = importing;
+        range.disabled = importing;
+        if (!importing) range.form.loadRanges();
       });
       dialog.showModal();
     }

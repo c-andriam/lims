@@ -107,6 +107,16 @@ def check_inventory(page):
         assert export.evaluate("e => e.nextElementSibling.classList.contains('trimeta-import')")
         export.click()
         dialog = page.locator("dialog[open]")
+        assert not dialog.locator('input[name=excel_page]').count()
+        assert "0 = vierge" not in dialog.inner_text()
+        if scope == "list_clientsfolder":
+            picker = dialog.locator("select[name=excel_page]")
+            expect(picker).to_have_value("1")
+            picker.select_option("0")
+            with page.expect_download() as blank:
+                dialog.get_by_text("Gabarit à remplir", exact=True).click()
+            assert blank.value.suggested_filename == "Trimeta-list_clientsfolder.xlsx"
+            picker.select_option("1")
         if scope == "selection":
             with page.expect_download() as event:
                 dialog.get_by_text("Tableau Excel", exact=True).click()

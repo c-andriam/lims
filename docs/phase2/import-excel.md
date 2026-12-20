@@ -26,7 +26,7 @@ Pour les conditions d’analyse complémentaires, les champs personnalisés non 
 
 ## Modifier les fiches existantes
 
-Les gabarits des clients, contacts, séries ouvertes, référentiels pris en charge, stocks, emplacements, audits et actions correctives reprennent les fiches accessibles. La page 1 contient au plus 50 fiches. Le numéro de page dans la fenêtre permet de demander la suite. La page 0 est vierge. Les pages Excel suivent l’ordre interne de la rubrique, indépendamment des filtres du tableau web. Vérifier les références avant diffusion du fichier.
+Les gabarits des clients, contacts, séries ouvertes, référentiels pris en charge, stocks, emplacements, audits et actions correctives reprennent les fiches accessibles. Choisir **Fiches existantes** ou **Gabarit vierge**. Au-delà de 50 fiches, sélectionner la plage souhaitée. Les fiches suivent l’ordre interne de la rubrique, indépendamment des filtres du tableau web. Vérifier les références avant diffusion du fichier.
 
 Pour les clients, le gabarit propose le nom, l’identifiant, l’adresse mail, le téléphone, le fax et le numéro fiscal. Modifier les cellules déverrouillées sur la ligne existante. Effacer la valeur d’un champ facultatif le vide. Les lignes libres servent aux créations. Ne pas déplacer les lignes, modifier leur référence ou trier une colonne isolément. Un changement des valeurs exportées, des droits ou de l’ordre des fiches peut invalider la page. Dans ce cas, réexporter et reporter les modifications.
 
