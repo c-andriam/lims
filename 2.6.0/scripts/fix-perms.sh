@@ -42,6 +42,29 @@ clean_bytecode() {
     fi
 }
 
+# Buildout peut creer egg-info en 0700/0600. Apres chown, le processus
+# SENAITE perd alors la lecture des metadonnees utilisees par pkg_resources.
+# Corriger aussi les installations dont le proprietaire est deja le bon.
+repair_metadata() {
+    addon=senaite.trimeta.samplefields
+    case "${TARGET%/}" in
+        */"$addon"|"$addon") root="${TARGET%/}" ;;
+        *) root="${TARGET%/}/$addon" ;;
+    esac
+    meta="$root/$addon.egg-info"
+    if [ -L "$root" ] || [ -L "$meta" ]; then
+        echo "ERREUR: lien symbolique inattendu dans le chemin des metadonnees." >&2
+        return 1
+    fi
+    [ -d "$meta" ] || return 0
+    if [ -n "$(find "$meta" \( -type l -o \( -type f -links +1 \) \) -print -quit)" ]; then
+        echo "ERREUR: lien inattendu dans les metadonnees Trimeta." >&2
+        return 1
+    fi
+    find "$meta" -type d ! -perm 0755 -exec chmod 0755 {} +
+    find "$meta" -type f ! -perm 0644 -exec chmod 0644 {} +
+}
+
 if [ ! -e "$TARGET" ]; then
     echo "ERREUR: '$TARGET' introuvable." >&2
     echo "Lance ce script depuis le repertoire 2.6.0/." >&2
@@ -57,7 +80,8 @@ clean_bytecode
 FOREIGN="$(find "$TARGET" ! -user "$MY_UID" 2>/dev/null | wc -l | tr -d ' ')"
 
 if [ "$FOREIGN" -eq 0 ]; then
-    say "Droits sur $TARGET: tout appartient a $(id -un), rien a faire."
+    repair_metadata
+    say "Droits sur $TARGET et metadonnees Trimeta verifies."
     exit 0
 fi
 
@@ -84,6 +108,7 @@ if [ "$ENGINE" = "podman" ] || command -v podman >/dev/null 2>&1; then
     if podman unshare chown -R 0:0 "$TARGET" 2>/dev/null; then
         echo "Repare via 'podman unshare' (aucun droit root necessaire)."
         clean_bytecode
+        repair_metadata
         exit 0
     fi
     say "'podman unshare' n'a pas suffi (container en mode root ?)."
@@ -95,6 +120,7 @@ if command -v sudo >/dev/null 2>&1; then
     sudo chown -R "$MY_UID:$MY_GID" "$TARGET"
     echo "Repare via sudo."
     clean_bytecode
+    repair_metadata
     exit 0
 fi
 

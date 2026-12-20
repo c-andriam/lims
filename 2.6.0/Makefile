@@ -70,6 +70,7 @@ ARGS ?=
 test-auto-deploy: ## Teste make avec un moteur simule
 	@python3 scripts/test-auto-deploy.py
 	@python3 scripts/test-recette.py
+	@sh scripts/test-fix-perms.sh
 
 .PHONY: recette
 recette: check-engine ## Controle local des ecrans sans redeploiement
