@@ -123,6 +123,20 @@ def check_inventory(page):
                 dialog.get_by_text("Gabarit à remplir", exact=True).click()
             assert event.value.suggested_filename == "Trimeta-" + scope + ".xlsx"
         page.keyboard.press("Escape")
+    assert page.goto(base + "@@trimeta-inventory?tab=list&search=QA-NO-ARTICLE-EXCEL").status == 200
+    stock = page.locator("#trimeta-stock")
+    stock.locator(".trimeta-export[data-scope=stock]").click()
+    dialog = stock.locator("dialog[open]")
+    dialog.get_by_text("Gabarit à remplir", exact=True).click()
+    assert not dialog.locator("button[name=operation]").count()
+    for kind in ("supply", "equipment"):
+        with page.expect_download() as event:
+            dialog.locator("form[data-kind=" + kind + "] button[value=export]").click()
+        assert event.value.suggested_filename == "Trimeta-" + kind + ".xlsx"
+    page.keyboard.press("Escape")
+    stock.locator(".trimeta-import[data-scope=stock]").click()
+    assert dialog.locator("input[type=file]:visible").count() == 2
+    page.keyboard.press("Escape")
     for folder in ("databoxes", "senaite_storage"):
         response = page.goto(base + folder)
         assert response.status == 200 and urlsplit(page.url).path.rstrip("/") == "/senaite/" + folder, page.url
@@ -188,7 +202,7 @@ def check_inventory(page):
             assert stock.locator("select[name=family]").bounding_box()["width"] == 200
             assert stock.locator(".stock-items thead th").count() == 9
             stock.locator(".trimeta-import[data-scope=stock]").click()
-            assert stock.locator("button[value=import]").is_visible()
+            assert stock.locator("#trimeta-import-stock button[value=import]").is_visible()
             page.keyboard.press("Escape")
             eth = stock.locator(".stock-record").filter(has_text="QA-ETH-001").first
             balance = eth.locator("td.stock-amount strong").inner_text()

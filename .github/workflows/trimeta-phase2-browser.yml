@@ -240,9 +240,10 @@ jobs:
               def stock_form(action="import"):
                   assert page.goto(stock_url + "?tab=list&search=" + code).status == 200
                   stock.locator(".trimeta-" + action + "[data-scope=stock]").click()
-                  form = stock.locator('form[enctype="multipart/form-data"]')
+                  form = stock.locator('#trimeta-import-stock form')
                   if action == "export":
-                      return stock.get_by_text("Gabarit à remplir", exact=True)
+                      stock.get_by_text("Gabarit à remplir", exact=True).click()
+                      return form.locator('button[value=export]')
                   expect(form).to_be_visible()
                   return form
 
@@ -289,6 +290,8 @@ jobs:
                       for info in source.infolist():
                           data = ET.tostring(sheet, encoding="utf-8", xml_declaration=True) if info.filename == sheet_path else source.read(info)
                           target.writestr(info, data)
+                      # LibreOffice Calc adds an empty custom properties part on save.
+                      target.writestr("docProps/custom.xml", b'<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties"/>')
                   return result.getvalue()
 
               def latest_revision():

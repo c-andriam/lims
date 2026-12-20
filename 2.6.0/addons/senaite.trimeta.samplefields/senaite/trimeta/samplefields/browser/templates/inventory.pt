@@ -234,14 +234,16 @@
       </td></tr></tbody>
     </table>
     <p class="alert alert-info" tal:condition="not:view/rows">Aucune fiche pour cette sélection.</p>
-    <details class="mb-3" id="trimeta-import-stock">
+    <details class="mb-3" id="trimeta-import-stock" tal:attributes="data-count view/total">
       <summary>Exporter / Importer les mouvements Excel</summary>
+      <strong class="d-block mb-1">Mouvements</strong>
+      <small tal:condition="python:view.total &gt; 50">Filtrer à 50 articles maximum pour exporter les mouvements.</small>
       <form class="stock-bar mt-2" method="post" enctype="multipart/form-data" tal:attributes="action view/url">
         <tal:auth replace="structure context/@@authenticator/authenticator" />
       <input autocomplete="off" type="hidden" name="proof" tal:attributes="value view/proof" />
         <input autocomplete="off" type="hidden" name="family" tal:attributes="value view/family" />
         <input autocomplete="off" type="hidden" name="search" tal:attributes="value view/search" />
-        <button class="btn btn-sm btn-secondary" name="operation" value="export">Exporter le modèle</button>
+        <button tal:condition="python:0 &lt; view.total &lt;= 50" class="btn btn-sm btn-secondary" name="operation" value="export">Gabarit Excel</button>
         <input autocomplete="off" type="file" name="book" accept=".xlsx" aria-label="Classeur des mouvements" />
         <button class="btn btn-sm btn-primary" name="operation" value="import">Importer</button>
       </form>

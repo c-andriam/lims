@@ -164,6 +164,7 @@
       options.hidden = importing;
       content.hidden = !importing;
       report.disabled = !displayedRows(table, key).length;
+      options.firstElementChild.disabled = !content.querySelector("button[value=export]");
       dialog.querySelectorAll("form button[value]").forEach(function (btn) {
         btn.hidden = btn.value !== action;
         btn.disabled = btn.hidden;
@@ -218,7 +219,18 @@
   function start() {
     ["stock", "samples"].forEach(function (key) {
       var panel = doc.getElementById("trimeta-import-" + key);
-      if (panel) standalone(panel, key, panel, []);
+      if (!panel) return;
+      if (key === "stock") {
+        var creation = ["supply", "equipment"].filter(function (kind) {
+          return kinds.indexOf(kind) >= 0;
+        });
+        if (panel.dataset.count === "0") {
+          panel.hidden = true;
+          if (creation.length) standalone(panel, key, null, creation);
+        } else {
+          standalone(panel, key, panel, creation);
+        }
+      } else standalone(panel, key, panel, []);
     });
     doc.querySelectorAll("[data-trimeta-kind]").forEach(function (node) {
       var kind = node.dataset.trimetaKind;

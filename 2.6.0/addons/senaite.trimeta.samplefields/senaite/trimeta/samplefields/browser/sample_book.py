@@ -16,7 +16,7 @@ MAX_ROWS = 50
 MAX_COLUMNS = 200
 NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 PARTS = frozenset(('[Content_Types].xml', '_rels/.rels', 'docProps/app.xml',
-                   'docProps/core.xml', 'xl/workbook.xml', 'xl/styles.xml',
+                   'docProps/core.xml', 'docProps/custom.xml', 'xl/workbook.xml', 'xl/styles.xml',
                    'xl/sharedStrings.xml', 'xl/theme/theme1.xml',
                    'xl/_rels/workbook.xml.rels', 'xl/worksheets/sheet1.xml'))
 
@@ -126,6 +126,10 @@ def parts(data, choices=False):
             root = etree.fromstring(raw, etree.XMLParser(
                 no_network=True, load_dtd=False, resolve_entities=False))
             check(not root.getroottree().docinfo.doctype)
+            # Calc adds this optional part on XLSX save. Ignore its contents
+            # after the same size, XML and external-link checks as other parts.
+            if name == 'docProps/custom.xml':
+                check(root.tag == '{http://schemas.openxmlformats.org/officeDocument/2006/custom-properties}Properties')
             for el in root.iter():
                 check(el.get('TargetMode') is None and el.tag not in
                       (NS+'f', NS+'definedName', NS+'mergeCell', NS+'hyperlink'),
