@@ -4,6 +4,17 @@
     xmlns:browser="http://namespaces.zope.org/browser"
     i18n_domain="senaite.trimeta.samplefields">
 
+  <subscriber for="Products.CMFCore.interfaces.IContentish zope.lifecycleevent.interfaces.IObjectAddedEvent"
+              handler=".operation_events.added" />
+  <subscriber for="Products.CMFCore.interfaces.IContentish zope.lifecycleevent.interfaces.IObjectModifiedEvent"
+              handler=".operation_events.modified" />
+  <subscriber for="Products.CMFCore.interfaces.IContentish zope.lifecycleevent.interfaces.IObjectRemovedEvent"
+              handler=".operation_events.removed" />
+  <subscriber for="Products.CMFCore.interfaces.IContentish zope.lifecycleevent.interfaces.IObjectMovedEvent"
+              handler=".operation_events.moved" />
+  <subscriber for="Products.CMFCore.interfaces.IContentish Products.DCWorkflow.interfaces.IAfterTransitionEvent"
+              handler=".operation_events.transitioned" />
+
   <browser:page
       for="Products.CMFPlone.interfaces.IPloneSiteRoot"
       name="trimeta-excel-log"

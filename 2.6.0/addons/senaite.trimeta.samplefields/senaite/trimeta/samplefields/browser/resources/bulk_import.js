@@ -158,7 +158,7 @@
     dialog.appendChild(options);
     dialog.appendChild(content);
     if (kinds.indexOf("journal") >= 0) {
-      var journal = element("a", "d-block mt-3 small", "Journal des imports");
+      var journal = element("a", "d-block mt-3 small", "Journal des opérations");
       journal.href = script.dataset.base + "/@@trimeta-excel-log";
       dialog.appendChild(journal);
     }
@@ -235,6 +235,16 @@
     });
   }
   function start() {
+    if (kinds.indexOf("journal") >= 0 && !doc.getElementById("trimeta-operations")) {
+      var nav = doc.querySelector("#portal-breadcrumbs, .breadcrumb, #content-core");
+      if (nav) {
+        var link = element("a", "btn btn-sm btn-outline-secondary ml-auto", "Journal des opérations");
+        link.href = script.dataset.base + "/@@trimeta-excel-log";
+        link.id = "trimeta-journal-link";
+        if (nav.id === "content-core") nav.insertBefore(link, nav.firstChild);
+        else nav.appendChild(link);
+      }
+    }
     ["stock", "samples"].forEach(function (key) {
       var panel = doc.getElementById("trimeta-import-" + key);
       if (!panel) return;

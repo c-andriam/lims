@@ -1,0 +1,78 @@
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:tal="http://xml.zope.org/namespaces/tal"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      metal:use-macro="context/main_template/macros/master">
+<metal:main fill-slot="main">
+<section id="trimeta-operations">
+  <style>
+    #trimeta-operations .filters {display:flex;align-items:end;flex-wrap:wrap;gap:.7rem}
+    #trimeta-operations .filters label {margin:0}
+    #trimeta-operations .filters .search {flex:1 1 18rem}
+    #trimeta-operations .counts {display:flex;flex-wrap:wrap;gap:1.7rem;background:#f5f8fa;border:1px solid #dce4e7;padding:.75rem 1rem}
+    #trimeta-operations .counts b {font-size:1.12rem;margin-right:.35rem}
+    #trimeta-operations td {vertical-align:top;overflow-wrap:anywhere;min-width:7rem}
+    #trimeta-operations summary {cursor:pointer;color:#246883}
+    #trimeta-operations .changes {background:white;min-width:22rem;max-width:48rem}
+    #trimeta-operations .changes td {white-space:pre-wrap}
+    #trimeta-operations .changes td:last-child {background:#edf7f4}
+    #trimeta-operations .reason {border-left:3px solid #bc8336;padding-left:.55rem;margin:.4rem 0}
+  </style>
+  <h1 class="documentFirstHeading">Journal des opérations</h1>
+  <div class="counts my-3">
+    <span><b tal:content="python:view.total-view.removed"></b> Entrées actives</span>
+    <span><b tal:content="view/removed"></b> Entrées archivées</span>
+    <span><b tal:content="view/total"></b> Opérations conservées</span>
+  </div>
+  <form class="filters mb-3" id="operation-filters" method="get" tal:attributes="action view/url">
+    <label class="search">Recherche<input class="form-control form-control-sm" name="q" maxlength="128"
+      placeholder="Auteur, rubrique, référence ou valeur" tal:attributes="value view/query" /></label>
+    <label>Origine<select name="source" class="form-control form-control-sm">
+      <option value="">Toutes</option><option tal:repeat="origin view/sources" tal:content="origin"
+      tal:attributes="selected python:origin==view.source; value origin"></option></select></label>
+    <label>Du<input class="form-control form-control-sm" type="date" name="start" tal:attributes="value view/start" /></label>
+    <label>Au<input class="form-control form-control-sm" type="date" name="end" tal:attributes="value view/end" /></label>
+    <label class="pb-1"><input type="checkbox" name="archives" value="1" tal:attributes="checked view/archives" /> Inclure les archives</label>
+    <button class="btn btn-sm btn-primary">Filtrer</button>
+    <a class="btn btn-sm btn-outline-secondary" tal:attributes="href view/url">Réinitialiser</a>
+  </form>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped">
+      <thead><tr><th>Date et heure UTC</th><th>Auteur</th><th>Rubrique et référence</th>
+        <th>Opération</th><th>Détail</th><th>Archivage</th></tr></thead>
+      <tbody>
+        <tr tal:repeat="r view/rows">
+          <td tal:content="r/stamp"></td><td><strong tal:content="r/actor"></strong>
+          <small class="d-block text-muted" tal:content="r/source"></small></td>
+          <td><strong tal:content="r/kind"></strong><small class="d-block" tal:content="r/target"></small></td>
+          <td><span tal:content="r/action"></span><div class="reason" tal:condition="r/reason"><strong>Motif</strong>
+            <div tal:content="r/reason"></div></div></td>
+          <td><details tal:condition="r/changes"><summary>Voir les valeurs</summary>
+            <table class="changes table table-sm mt-2"><thead><tr><th>Champ</th><th>Avant</th><th>Après</th></tr></thead>
+              <tbody><tr tal:repeat="change r/changes"><th tal:content="change/label"></th>
+              <td tal:content="change/old"></td><td tal:content="change/new"></td></tr></tbody></table>
+            </details></td>
+          <td><span class="badge badge-secondary" tal:condition="r/archived">Archivée</span>
+            <details tal:condition="r/removable"><summary>Archiver la trace</summary>
+              <form method="post" class="mt-2" tal:attributes="action view/url">
+                <tal:auth replace="structure context/@@authenticator/authenticator" />
+                <input type="hidden" name="entry" tal:attributes="value r/key" />
+                <label>Motif obligatoire<textarea class="form-control form-control-sm" required="required"
+                maxlength="512" name="reason"></textarea></label>
+                <button class="btn btn-sm btn-outline-danger">Confirmer l’archivage</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="alert alert-info" tal:condition="not:view/rows">Aucune opération pour cette sélection.</p>
+  <div class="d-flex justify-content-end align-items-center">
+    <button class="btn btn-sm btn-outline-secondary" form="operation-filters" name="page"
+     tal:condition="python:view.page &gt; 1" tal:attributes="value python:view.page-1">Précédent</button>
+    <span class="mx-2" tal:content="string:Page ${view/page}"></span>
+    <button class="btn btn-sm btn-outline-secondary" form="operation-filters" name="page"
+     tal:condition="view/more" tal:attributes="value python:view.page+1">Suivant</button>
+  </div>
+</section>
+</metal:main>
+</html>

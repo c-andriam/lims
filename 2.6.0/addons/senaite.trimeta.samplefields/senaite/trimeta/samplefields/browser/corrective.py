@@ -76,6 +76,12 @@ class CorrectiveView(BrowserView):
                                dict((key, form.get(key, "")) for key in corrective.FIELDS)),
                               to_text(getSecurityManager().getUser().getId()),
                               datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"))
+                from .excel_log import record
+                change = store["journal"][row["revision"]]
+                label = {"create": u"Création", "update": u"Modification", "close": u"Clôture",
+                         "verify": u"Vérification"}.get(form.get("operation"), u"Modification")
+                record("corrective", row["id"], label, change["before"], change["after"],
+                       form.get("reason", ""), u"SENAITE")
                 annotations[STORE] = store
             except Exception as exc:
                 try:

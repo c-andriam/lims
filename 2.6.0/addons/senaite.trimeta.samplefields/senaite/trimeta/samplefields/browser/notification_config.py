@@ -100,11 +100,15 @@ class NotificationConfigView(BrowserView):
             point = transaction.savepoint(optimistic=True)
             try:
                 form = request.form
+                previous = dict(store["config"])
                 notification_config.update(
                     store, number(form.get("revision"), 0, 99999999),
                     parse(form), to_text(getSecurityManager().getUser().getId()),
                     datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"),
                     form.get("reason"))
+                from .excel_log import record
+                record(u'Notifications', u'Configuration', u'Modification', previous,
+                       store["config"], form.get("reason", ""), u"SENAITE")
                 annotations[STORE] = store
             except Exception as exc:
                 try:

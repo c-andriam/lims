@@ -126,6 +126,10 @@ class ReagentLinksView(BrowserView):
                                          form.get('reason', ''), actor, now)
         else:
             raise inv.Refused('Opération inconnue.')
+        from .excel_log import record
+        record(u'Réactifs', api.get_uid(self.context),
+               u'Association' if form.get('operation') == 'link' else u'Révocation',
+               {}, history[-1], form.get('reason', ''), u'SENAITE')
         setattr(aq_base(self.context), ATTRIBUTE, history)
         IStatusMessage(self.request).addStatusMessage(
             'Association historisée. Aucun mouvement de stock.', type='info')

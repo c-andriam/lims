@@ -296,8 +296,10 @@ class Inventory(BrowserView):
                 last = post_entry(self.store, action, payload, actor, self.manager, self.now)
                 if operation == 'import':
                     log_change('stock', last['identifier'], last['action'], last['before'], last['after'])
+                elif operation != 'remove':
+                    log_change('stock', last['identifier'], last['action'], last['before'], last['after'], source=u'SENAITE')
                 if operation == 'remove':
-                    log_change('places', last['identifier'], u'Archivage', last['before'], {}, reason)
+                    log_change('places', last['identifier'], u'Archivage', last['before'], {}, reason, u'SENAITE')
             except inv.Refused as exc:
                 if operation == 'import':
                     raise inv.Refused('Mouvement %d. %s' % (index, exc.args[0]))

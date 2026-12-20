@@ -530,10 +530,35 @@ jobs:
                   assert tab.locator("#trimeta-stock").count() == 0
                   assert response.status in (401, 403) or "insufficient-privileges" in tab.url or "login_form" in tab.url, (response.status, tab.url)
 
+              # Exercise the portal journal with the disposable local manager.
+              journal_url = base + "@@trimeta-excel-log"
+              supervisor = browser.new_context(locale="fr-FR", viewport={"width": 1440, "height": 940},
+                  http_credentials={"username": "admin", "password": (qa / "private/access").read_text().strip()})
+              try:
+                  logpage = supervisor.new_page()
+                  logpage.set_default_timeout(15000)
+                  assert logpage.goto(journal_url).status == 200
+                  logbook = logpage.locator("#trimeta-operations")
+                  expect(logbook).to_be_visible()
+                  logbook.locator("input[name=q]").fill(code)
+                  logbook.get_by_role("button", name="Filtrer").click()
+                  expect(logbook.locator("tbody tr").first).to_be_visible()
+                  remove = logbook.get_by_text("Archiver la trace", exact=True).first
+                  remove.click()
+                  form = remove.locator("..").locator("form")
+                  form.locator("textarea").fill("QA journal archive")
+                  form.locator("button").click()
+                  expect(logbook.get_by_text("QA journal archive", exact=True).first).to_be_visible()
+                  logbook.locator("input[name=archives]").check()
+                  logbook.get_by_role("button", name="Filtrer").click()
+                  expect(logbook.get_by_text("Archivée", exact=True).first).to_be_visible()
+              finally:
+                  supervisor.close()
               # Direct URL access must not reveal stock evidence to excluded roles.
               for index, role_name in ((1, "verifier"), (3, "publisher"), (4, "client")):
                   session, tab = login_role(index, role_name)
                   try:
+                      denied(tab, journal_url)
                       denied(tab, links_url)
                       assert tab.locator("#trimeta-reagent-links").count() == 0
                   finally:

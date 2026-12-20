@@ -105,6 +105,12 @@ class AuditView(BrowserView):
                 else:
                     row = persist(store, form.get("operation"), form.get("id", ""),
                                   expected, payload, actor, now)
+                from .excel_log import record
+                change = store["journal"][row["revision"]]
+                label = {"create": u"Création", "update": u"Modification", "close": u"Clôture",
+                         "verify": u"Vérification"}.get(form.get("operation"), u"Modification")
+                record("audit", row["id"], label, change["before"], change["after"],
+                       form.get("reason", ""), u"SENAITE")
                 IAnnotations(self.context)[STORE] = store
             except Exception as exc:
                 try:

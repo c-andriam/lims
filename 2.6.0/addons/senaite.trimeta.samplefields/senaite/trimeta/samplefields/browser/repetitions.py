@@ -143,6 +143,8 @@ class RepetitionsView(BrowserView):
                 if not KEYWORD.match(field.get("keyword", ""))
             ]
 
+            previous = {f["keyword"]: f.get("value", "") for f in self.context.getInterimFields()
+                        if KEYWORD.match(f.get("keyword", ""))}
             self.context.setCalculation(calculation)
             self.context.setInterimFields(others + fields)
             self.context.setDetectionLimitOperand("")
@@ -157,6 +159,9 @@ class RepetitionsView(BrowserView):
             self.context.reindexObject()
 
             notify(ObjectModifiedEvent(self.context))
+            from .excel_log import record
+            record("repetitions", api.get_uid(self.context), u"Modification", previous,
+                   {f["keyword"]: f.get("value", "") for f in fields}, source=u"SENAITE")
 
             if collect_calculation(
                 self.context.getCalculation()
