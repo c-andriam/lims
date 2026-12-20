@@ -257,7 +257,8 @@ try:
     sample_input = dict(reception, Client=api.get_uid(cl), Contact=api.get_uid(person),
                         SampleType=api.get_uid(typ), Analyses=api.get_uid(svc),
                         DateSampled='2026-12-14 09:00', DateReceived='2026-12-14 10:00',
-                        SampleCode='QA-NEW-RECEPTION')
+                        SampleCode='QA-NEW-RECEPTION', ClientAssignedSampleCode='CLI-TEST',
+                        Aroma=u'Vanillé', AnalysisPreparer=api.get_uid(contact))
     tests = [(site.batches, 'batches', dict(title='QA serie', BatchDate='2026-12-14')),
              (site.clients, 'list_clientsfolder', dict(Name='QA test', ClientID='QABULK')),
              (cl, 'contacts', dict(Firstname='QA', Surname='Recette')),
@@ -270,7 +271,7 @@ try:
     setup_folders = {api.get_portal_type(o): o for o in site.setup.objectValues()}
     tests.extend([
         (setup_folders['SampleTypes'], 'reference',
-         dict(title='QA Excel type', prefix='QAXL', min_volume='10 g',
+         dict(title=u'QA Excel variété', prefix='QAXL', min_volume='10 g',
               retention_period='1440', hazardous='Non')),
         (setup_folders['SamplePoints'], 'reference',
          dict(title='QA Excel point', sample_types=api.get_uid(typ),
@@ -317,9 +318,14 @@ try:
             bulk.apply(container, request, kind, parsed)
             if kind == 'samples':
                 assert len(cl.objectIds('AnalysisRequest')) == 3
+                created = [o for o in cl.objectValues('AnalysisRequest')
+                           if o.getField('SampleCode').get(o) == 'QA-NEW-RECEPTION'][0]
+                assert created.getField('ClientAssignedSampleCode').get(created) == 'CLI-TEST'
+                assert bulk.to_text(created.getField('Aroma').get(created)) == u'Vanillé'
+                assert api.get_uid(contact) in created.getField('AnalysisPreparer').getRaw(created)
             if kind == 'reference':
                 typename = bulk.REFERENCES[api.get_portal_type(container)]
-                assert any(o.Title() == inputs['title'] for o in container.objectValues(typename))
+                assert any(bulk.to_text(o.Title()) == inputs['title'] for o in container.objectValues(typename))
             if kind == 'batches':
                 assert any(o.Title() == 'QA serie' for o in container.objectValues('Batch'))
         except Exception as error:

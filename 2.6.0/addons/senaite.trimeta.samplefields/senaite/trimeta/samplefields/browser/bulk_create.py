@@ -19,7 +19,7 @@ from senaite.core.permissions import AddBatch, AddClient, AddAnalysisRequest
 from zope.annotation.interfaces import IAnnotations
 
 from .. import inventory as inv
-from ..compat import to_text
+from ..compat import string_types, to_text
 from . import audit as audits, corrective as actions
 from .inventory import access, fresh, post_entry, STORE
 from .sample_book import check, Invalid, MAX_BYTES, MAX_ROWS, read_book, write_book
@@ -80,7 +80,16 @@ SAMPLE = [('Client', u'Client'), ('Contact', u'Contact'), ('SampleType', u'Type'
           ('EntryVoucher', u'Bon d’entrée'), ('AnalysisSheetNumber', u'Fiche d’analyse'),
           ('DateReceived', u'Réception (AAAA-MM-JJ HH:MM)'),
           ('ClientSampleID', u'Lot client'), ('ClientOrderNumber', u'Commande client')]
-REFS = dict(BatchLabels='BatchLabel', Client='Client', Contact='Contact', SampleType='SampleType',
+OPTIONAL_SAMPLE = [
+    ('ClientAssignedSampleCode', u'Code échantillon du client'),
+    ('SamplePoint', u'Point de prélèvement'),
+    ('AnalysisStart', u'Début analyse (AAAA-MM-JJ HH:MM)'),
+    ('AnalysisEnd', u'Fin analyse (AAAA-MM-JJ HH:MM)'),
+    ('AnalysisPreparer', u'Préparateurs (;)'), ('PodLength', u'Longueur de gousse (cm)'),
+    ('AromaDevelopment', u'Développement aromatique'), ('Aroma', u'Arôme'),
+    ('Color', u'Couleur'), ('Texture', u'Texture')]
+MULTI_REFS = ('Analyses', 'AnalysisPreparer')
+REFS = dict(SamplePoint='SamplePoint', AnalysisPreparer='LabContact', BatchLabels='BatchLabel', Client='Client', Contact='Contact', SampleType='SampleType',
             Receptionist='LabContact', Analyses='AnalysisService')
 
 
@@ -155,8 +164,13 @@ def schema(context, key):
             required.add('Analyses')
         else:
             required.discard('Analyses')
-        check(required.issubset(dict(SAMPLE)), u'Champs spécifiques : utiliser la réception manuelle.')
-        return SAMPLE, required
+        sample = view.get_ar()
+        optional_names = dict(OPTIONAL_SAMPLE)
+        editable = {field.getName() for field in view.get_fields_with_visibility('edit')
+                    if field.getName() in optional_names and field.checkPermission('edit', sample)}
+        columns = SAMPLE + [(name, label) for name, label in OPTIONAL_SAMPLE if name in editable]
+        check(required.issubset(dict(columns)), u'Champs spécifiques : utiliser la réception manuelle.')
+        return columns, required
     cols, size = SCHEMAS[key]
     if key == 'batches' and api.get_portal_type(context) == 'BatchFolder':
         cols = cols + [('Client', u'Client')]
@@ -251,7 +265,7 @@ def template(context, key, columns, required):
         if values:
             lists[j] = values
             if (key in STOCK and (name in inv.DEFAULTS or name == 'category') or
-                    name in ('BatchLabels', 'Analyses', 'sample_types')):
+                    name in MULTI_REFS + ('BatchLabels', 'sample_types')):
                 extensible.add(j)
     return write_book([header, labels] + [[''] * len(labels) for _ in range(MAX_ROWS)],
                       [mask]*MAX_ROWS, required=[blue]*MAX_ROWS, choices=lists, extensible=extensible)
@@ -320,10 +334,25 @@ def create_samples(context, request, records):
         if (not manager.checkPermission(AddAnalysisRequest, client) or
                 (api.get_portal_type(context) == 'Client' and api.get_uid(context) != api.get_uid(client))):
             raise Unauthorized('Sample creation denied')
+        if row.get('AnalysisEnd'):
+            check(row.get('AnalysisStart') and row['AnalysisStart'] <= row['AnalysisEnd'],
+                  u'Ligne %d : vérifier le début et la fin de l’analyse.' % line)
+        for name in ('AnalysisStart', 'AnalysisEnd'):
+            if name in row:
+                try:
+                    stamp = datetime.datetime.strptime(row[name], '%Y-%m-%d %H:%M')
+                    check(stamp.strftime('%Y-%m-%d %H:%M') == row[name])
+                except ValueError:
+                    raise Invalid(u'Ligne %d : date d’analyse invalide.' % line)
+        if row.get('SamplePoint'):
+            point = reference(row['SamplePoint'], 'SamplePoint')
+            admitted = point.getRawSampleTypes()
+            check(not admitted or api.get_uid(reference(row['SampleType'], 'SampleType')) in admitted,
+                  u'Ligne %d : point incompatible avec le type d’échantillon.' % line)
         for name in REFS:
             if name not in row:
                 continue
-            values = row[name].split(';') if name == 'Analyses' else [row[name]]
+            values = row[name].split(';') if name in MULTI_REFS else [row[name]]
             objects = [reference(v.strip(), name) for v in values]
             uids = [api.get_uid(o) for o in objects]
             check(len(set(uids)) == len(uids))
@@ -333,7 +362,7 @@ def create_samples(context, request, records):
                 for service in objects:
                     check(not getattr(service, 'getServiceConditions', lambda: [])(),
                           u'Conditions complémentaires : utiliser la réception manuelle.')
-            row[name] = uids if name == 'Analyses' else uids[0]
+            row[name] = uids if name in MULTI_REFS else uids[0]
         planned.append(row)
     view = Submit(context, request)
     result = view.ajax_submit()
@@ -363,7 +392,7 @@ def setup_values(context, typename, row):
     for name in SETUP_LINKS:
         if name in row:
             values = row[name].split(';') if name == 'sample_types' else [row[name]]
-            links = [to_text(api.get_uid(reference(v.strip(), name, SETUP_LINKS))) for v in values]
+            links = [str(api.get_uid(reference(v.strip(), name, SETUP_LINKS))) for v in values]
             check(len(set(links)) == len(links), u'Référence en double.')
             row[name] = links
 
@@ -413,6 +442,7 @@ def apply(context, request, key, records):
                 continue
             if key == 'reference':
                 typename = REFERENCES[api.get_portal_type(context)]
+                row = {name: to_text(value) for name, value in row.items()}
                 check(not any(to_text(o.Title()).strip().lower() == row['title'].lower()
                               for o in context.objectValues(typename)), u'Nom déjà utilisé.')
                 setup_values(context, typename, row)
@@ -427,7 +457,7 @@ def apply(context, request, key, records):
                 for name in row:
                     if name in SETUP_LINKS:
                         stored = schema_type[name].get_raw(obj)
-                        if isinstance(stored, (str, type(u''))):
+                        if isinstance(stored, string_types):
                             stored = [stored]
                         check(set(stored or []) == set(row[name]), u'Lien non enregistré.')
                     elif name in ('prefix', 'min_volume', 'hazardous', 'composite',
