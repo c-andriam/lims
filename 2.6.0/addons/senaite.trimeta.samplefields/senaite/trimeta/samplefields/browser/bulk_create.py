@@ -37,8 +37,12 @@ REFERENCES = {
     'SamplingDeviations': 'SamplingDeviation', 'SampleMatrices': 'SampleMatrix',
     'AttachmentTypes': 'AttachmentType', 'ContainerTypes': 'ContainerType',
     'Manufacturers': 'Manufacturer', 'SubGroups': 'SubGroup',
-    'StorageLocations': 'StorageLocation',
+    'StorageLocations': 'StorageLocation', 'SampleTypes': 'SampleType',
+    'SamplePoints': 'SamplePoint', 'AnalysisCategories': 'AnalysisCategory',
 }
+SETUP_LINKS = dict(sample_matrix='SampleMatrix', container_type='ContainerType',
+                   department='Department', sample_types='SampleType')
+YES_NO = {u'Non': False, u'Oui': True}
 STOCK = ('supply', 'equipment', 'places')
 COMMON = [('code', u'Code'), ('name', u'Désignation'), ('category', u'Type'),
           ('condition', u'État'), ('place', u'Emplacement'), ('unit', u'Unité'),
@@ -121,6 +125,19 @@ def schema(context, key):
         cols = [('title', u'Nom')]
         if typename != 'BatchLabel':
             cols.append(('description', u'Description'))
+        if typename == 'SampleType':
+            cols.extend([('prefix', u'Préfixe'), ('min_volume', u'Volume minimum avec unité'),
+                         ('retention_period', u'Conservation (minutes)'),
+                         ('hazardous', u'Dangereux'), ('sample_matrix', u'Matrice'),
+                         ('container_type', u'Type de contenant')])
+            return cols, {'title', 'prefix', 'min_volume', 'retention_period', 'hazardous'}
+        if typename == 'SamplePoint':
+            cols.extend([('elevation', u'Altitude'), ('sampling_frequency', u'Fréquence (minutes)'),
+                         ('sample_types', u'Types d’échantillon (;)'), ('composite', u'Composite')])
+        if typename == 'AnalysisCategory':
+            cols.extend([('department', u'Département'), ('comments', u'Commentaires'),
+                         ('sort_key', u'Ordre de tri')])
+            return cols, {'title', 'department'}
         if typename == 'SubGroup':
             cols.append(('sort_key', u'Ordre de tri'))
         if typename == 'StorageLocation':
@@ -147,9 +164,13 @@ def schema(context, key):
 
 
 def options(context, key, name):
-    if key == 'samples':
-        if name not in REFS:
-            return []
+    if key == 'reference':
+        if name in ('hazardous', 'composite'):
+            return sorted(YES_NO)
+        if name in SETUP_LINKS:
+            from .sample_excel import reference_options
+            return reference_options(SETUP_LINKS[name], context)
+        return []
     if key in STOCK:
         store = IAnnotations(context).get(STORE) or fresh()
         group = key if name == 'category' else name
@@ -170,11 +191,11 @@ def options(context, key, name):
     return reference_options(REFS[name], context)
 
 
-def reference(text, name):
+def reference(text, name, mapping=REFS):
     uid = text.rsplit('[', 1)[-1].rstrip(']')
     check(re.match(r'^[a-fA-F0-9]{32}\Z', uid), u'Référence incorrecte : ' + name)
     obj = api.get_object_by_uid(str(uid), None)
-    check(obj is not None and api.get_portal_type(obj) == REFS[name] and
+    check(obj is not None and api.get_portal_type(obj) == mapping[name] and
           getSecurityManager().checkPermission('View', obj) and api.is_active(obj),
           u'Référence indisponible : ' + name)
     check(text == uid or text == u'%s [%s]' % (to_text(api.get_title(obj)).replace(';', ','), uid),
@@ -230,7 +251,7 @@ def template(context, key, columns, required):
         if values:
             lists[j] = values
             if (key in STOCK and (name in inv.DEFAULTS or name == 'category') or
-                    name in ('BatchLabels', 'Analyses')):
+                    name in ('BatchLabels', 'Analyses', 'sample_types')):
                 extensible.add(j)
     return write_book([header, labels] + [[''] * len(labels) for _ in range(MAX_ROWS)],
                       [mask]*MAX_ROWS, required=[blue]*MAX_ROWS, choices=lists, extensible=extensible)
@@ -327,6 +348,26 @@ def create_samples(context, request, records):
     check(result.get('created') == len(records), u'Confirmation manuelle requise.')
 
 
+def setup_values(context, typename, row):
+    if typename == 'SampleType':
+        check(not any(to_text(obj.getPrefix()).strip().lower() == row['prefix'].lower()
+                      for obj in context.objectValues(typename)), u'Préfixe déjà utilisé.')
+    for name in ('hazardous', 'composite'):
+        if name in row:
+            check(row[name] in YES_NO, u'Choisir Oui ou Non.')
+            row[name] = YES_NO[row[name]]
+    for name in ('retention_period', 'sampling_frequency'):
+        if name in row:
+            check(re.match(r'^[0-9]{1,9}\Z', row[name]), u'Durée en minutes entières attendue.')
+            row[name] = datetime.timedelta(minutes=int(row[name]))
+    for name in SETUP_LINKS:
+        if name in row:
+            values = row[name].split(';') if name == 'sample_types' else [row[name]]
+            links = [to_text(api.get_uid(reference(v.strip(), name, SETUP_LINKS))) for v in values]
+            check(len(set(links)) == len(links), u'Référence en double.')
+            row[name] = links
+
+
 def apply(context, request, key, records):
     if key == 'repetitions':
         from .repetitions import RepetitionsView, revision
@@ -374,6 +415,7 @@ def apply(context, request, key, records):
                 typename = REFERENCES[api.get_portal_type(context)]
                 check(not any(to_text(o.Title()).strip().lower() == row['title'].lower()
                               for o in context.objectValues(typename)), u'Nom déjà utilisé.')
+                setup_values(context, typename, row)
                 if 'sort_key' in row:
                     check(re.match(r'^-?[0-9]{1,8}([.,][0-9]{1,5})?$', row['sort_key']))
                     row['sort_key'] = float(row['sort_key'].replace(',', '.'))
@@ -382,6 +424,15 @@ def apply(context, request, key, records):
                     schema_type[name].bind(context).validate(value)
                 obj = api.create(context, typename, **row)
                 check(to_text(obj.Title()) == row['title'])
+                for name in row:
+                    if name in SETUP_LINKS:
+                        stored = schema_type[name].get_raw(obj)
+                        if isinstance(stored, (str, type(u''))):
+                            stored = [stored]
+                        check(set(stored or []) == set(row[name]), u'Lien non enregistré.')
+                    elif name in ('prefix', 'min_volume', 'hazardous', 'composite',
+                                  'retention_period', 'sampling_frequency'):
+                        check(schema_type[name].get(obj) == row[name], u'Valeur non enregistrée.')
                 continue
             target = context
             if 'Client' in row:

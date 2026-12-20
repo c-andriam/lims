@@ -267,9 +267,27 @@ try:
              (site, 'corrective', dict(title='QA test', responsible='QA', start='2026-12-12',
                                        due='2026-12-20', progress='0')),
              (site, 'samples', sample_input)]
+    setup_folders = {api.get_portal_type(o): o for o in site.setup.objectValues()}
+    tests.extend([
+        (setup_folders['SampleTypes'], 'reference',
+         dict(title='QA Excel type', prefix='QAXL', min_volume='10 g',
+              retention_period='1440', hazardous='Non')),
+        (setup_folders['SamplePoints'], 'reference',
+         dict(title='QA Excel point', sample_types=api.get_uid(typ),
+              sampling_frequency='120', composite='Oui')),
+        (setup_folders['AnalysisCategories'], 'reference',
+         dict(title='QA Excel category', department=api.get_uid(department), sort_key='2'))])
     for container, kind, inputs in tests:
         checkpoint = transaction.savepoint(optimistic=True)
         try:
+            if kind == 'reference':
+                newSecurityManager(None, user.__of__(app.acl_users))
+                if api.get_portal_type(container) == 'SampleTypes':
+                    for field, folder in [('sample_matrix', 'SampleMatrices'), ('container_type', 'ContainerTypes')]:
+                        link = api.create(setup_folders[folder], bulk.REFERENCES[folder],
+                                          title=u'QA Excel ' + folder)
+                        link.reindexObject()
+                        inputs[field] = api.get_uid(link)
             request.form['audit_id'] = first['id']
             assert kind in bulk.available(container), kind
             columns, mandatory = bulk.schema(container, kind)
@@ -281,7 +299,8 @@ try:
                 assert (cell.fill.fgColor.rgb == 'FF9DC3E6') == (fieldname in mandatory)
                 if fieldname in inputs:
                     value = inputs[fieldname]
-                    if kind == 'samples' and fieldname in bulk.REFS:
+                    if (kind == 'samples' and fieldname in bulk.REFS or
+                            kind == 'reference' and fieldname in bulk.SETUP_LINKS):
                         matches = [item.value for items in workbook['Choix'].rows for item in items
                                    if item.value and item.value.endswith('[' + value + ']')]
                         assert matches, fieldname
@@ -298,11 +317,14 @@ try:
             bulk.apply(container, request, kind, parsed)
             if kind == 'samples':
                 assert len(cl.objectIds('AnalysisRequest')) == 3
+            if kind == 'reference':
+                typename = bulk.REFERENCES[api.get_portal_type(container)]
+                assert any(o.Title() == inputs['title'] for o in container.objectValues(typename))
             if kind == 'batches':
                 assert any(o.Title() == 'QA serie' for o in container.objectValues('Batch'))
         except Exception as error:
             traceback.print_exc()
-            failures.append('%s=%s' % (kind, repr(error)[:165]))
+            failures.append('%s=%s' % (api.get_portal_type(container) if kind == 'reference' else kind, repr(error)[:165]))
         finally:
             request.form.pop('audit_id', None)
             checkpoint.rollback()
