@@ -210,6 +210,14 @@
       layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
       />
 
+  <browser:page
+      for="*"
+      name="multi_results"
+      class=".multi_results.TrimetaMultiResults"
+      permission="zope2.View"
+      layer="senaite.trimeta.samplefields.interfaces.ISenaiteTrimetaLayer"
+      />
+
   <!-- C11 : memes noms, interfaces et permissions que senaite.core 2.6.0.
        Seule la couche Trimeta change; les vues natives restent intactes. -->
   <browser:page

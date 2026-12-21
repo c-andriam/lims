@@ -32,6 +32,58 @@ class TestSampleResultPrecision(unittest.TestCase):
         table.dmk = mark
         return table
 
+    def test_multi_results_preserves_submitted_value_and_visibility(self):
+        from senaite.trimeta.samplefields.browser import multi_results as multi
+        view = multi.TrimetaMultiResults.__new__(multi.TrimetaMultiResults)
+        view.request = None
+        view.contentFilter = {"UID": ["analysis"]}
+        view.columns = {"Pos": "native"}
+        rows = [{"Result": "1.75", "formatted_result": "2"},
+                {"Result": "2", "formatted_result": "2"},
+                {"Result": ""}]
+
+        def items(table):
+            self.assertEqual(table.contentFilter, {"UID": ["analysis"],
+                                                   "getAncestorsUIDs": ["sample"]})
+            table.columns = {"Pos": "other", "R1": "interim"}
+            table.dmk = ","
+            for row in rows:
+                table._folder_item_result(row["Result"], row)
+            return rows
+
+        def get_object(table, raw):
+            self.assertTrue(raw)
+            return Analysis(raw)
+
+        class StubAPI(object):
+            @staticmethod
+            def get_uid(sample):
+                return "sample"
+
+        class StubAnalyses(multi.TrimetaMultiAnalyses):
+            def __init__(self, sample, request):
+                self.request = request
+
+            folderitems = items
+
+        self.addCleanup(setattr, multi, "api", multi.api)
+        self.addCleanup(setattr, multi, "TrimetaMultiAnalyses", multi.TrimetaMultiAnalyses)
+        multi.api = StubAPI
+        multi.TrimetaMultiAnalyses = StubAnalyses
+        StubAnalyses.get_object = get_object
+        native = multi.AnalysesView
+        if "_folder_item_result" in vars(native):
+            self.addCleanup(setattr, native, "_folder_item_result", vars(native)["_folder_item_result"])
+        else:
+            self.addCleanup(delattr, native, "_folder_item_result")
+        native._folder_item_result = lambda *args: None
+        result = view.get_sample_folderitems(object())
+        self.assertEqual(result, [{"Result": "1.75", "formatted_result": "1,75"},
+                                  {"Result": "2", "formatted_result": "2,00"},
+                                  {"Result": ""}])
+        self.assertEqual(view.contentFilter, {"UID": ["analysis"]})
+        self.assertEqual(view.columns, {"Pos": "native", "R1": "interim"})
+
     def test_actual_regression_and_raw_value_unchanged(self):
         for value, rounded in (("1.1", "1.10"), ("0.3", "0.30"),
                                ("0.09", "0.09"), ("0.0266666666667", "0.03"),

@@ -167,6 +167,9 @@ def install_stubs():
     make_module("bika.lims.interfaces", IAnalysisRequest=Interface, IAnalysis=Interface,
                 IInstrument=Interface, IInstrumentCalibration=Interface)
     make_module("bika.lims.browser")
+    make_module("bika.lims.browser.analyses", AnalysesView=type("AnalysesView", (object,), {}))
+    make_module("senaite.core.browser.samples.multi_results_transposed",
+                MultiResultsTransposedView=type("MultiResultsTransposedView", (object,), {}))
     make_module("bika.lims.browser.analysisrequest")
     make_module("bika.lims.browser.analysisrequest.tables",
                 LabAnalysesTable=type("LabAnalysesTable", (object,), {}),
