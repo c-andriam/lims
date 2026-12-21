@@ -33,6 +33,9 @@
     #trimeta-operations .changes td {white-space:pre-wrap}
     #trimeta-operations .changes td:last-child {background:#edf7f4}
     #trimeta-operations .reason {border-left:3px solid #bc8336;padding-left:.55rem;margin:.4rem 0}
+    #trimeta-operations .certificate{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.8rem;margin:.25rem 0 1rem}
+    #trimeta-operations .certificate dt{color:#52636d;font-size:.85rem;font-weight:normal}
+    #trimeta-operations .certificate dd{font-weight:600;margin:0}
   </style>
   <h1 class="documentFirstHeading">Journal des opérations</h1>
   <div class="counts my-3">
@@ -71,12 +74,17 @@
     </div>
     <details class="trace"><summary>Voir les détails</summary>
       <div class="panel">
+        <dl class="certificate" tal:condition="r/certificate">
+          <div tal:repeat="field r/certificate">
+            <dt tal:content="field/label"></dt><dd tal:content="field/value"></dd>
+          </div>
+        </dl>
         <div class="table-responsive" tal:condition="r/changes">
           <table class="changes table table-sm"><thead><tr><th>Champ</th><th>Avant</th><th>Après</th></tr></thead>
           <tbody><tr tal:repeat="change r/changes"><th tal:content="change/label"></th>
             <td tal:content="change/old"></td><td tal:content="change/new"></td></tr></tbody></table>
         </div>
-        <p tal:condition="not:r/changes">Aucun changement de champ métier détaillé dans cette trace.</p>
+        <p tal:condition="python:not r['changes'] and not r['certificate']">Aucun changement de champ métier détaillé dans cette trace.</p>
         <details><summary>Données techniques</summary>
           <div>Horodatage UTC · <span tal:content="r/utc"></span> · Compte <strong tal:content="r/login"></strong></div>
           <div>Objet · <span tal:content="r/raw_kind"></span> · <span tal:content="r/target"></span></div>

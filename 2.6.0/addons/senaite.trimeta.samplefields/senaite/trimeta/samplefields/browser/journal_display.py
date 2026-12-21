@@ -86,6 +86,19 @@ def changes(before, after, labels):
     return result
 
 
+def certificate_details(item, ref, actor):
+    """Describe generation only. Publication and delivery are separate events."""
+    if item['kind'] != 'ARReport' or item['action'] != 'Création':
+        return []
+    edition = ref.get('edition') or ''
+    language = {'EN': 'Anglais', 'FR': 'Français'}.get(edition.partition('-')[0])
+    pairs = [('Référence du rapport', ref.get('code')),
+             ('Échantillon', ref.get('ref')), ('Client', ref.get('client')),
+             ('Édition', edition), ('Langue', language),
+             ('Généré par', actor), ('Génération (UTC+3)', local_date(item['date']))]
+    return [dict(label=label, value=value or '—') for label, value in pairs]
+
+
 def summary(rows, edition):
     if edition:
         return edition + (' · Français' if edition.startswith('FR-') else ' · Anglais')

@@ -82,6 +82,27 @@ class TestJournal(unittest.TestCase):
             self.assertEqual(row['operation_id'], '')
         self.assertEqual(item, original)
 
+    def test_certificate_details_are_specific_to_generation(self):
+        self.add()
+        self.report._trimeta_generation = ('fr', 1)
+        row, = self.rows()
+        info = dict((f['label'], f['value']) for f in row['certificate'])
+        self.assertEqual(info, {'Référence du rapport': 'QA26-2612-001',
+            'Échantillon': 'TVG-0001', 'Client': 'Recette Alpha', 'Édition': 'FR-1',
+            'Langue': 'Français', 'Généré par': 'Fara Publication Labo',
+            'Génération (UTC+3)': '21/12/2026 11:14:35'})
+        self.assertEqual(display.certificate_details(
+            dict(kind='ARReport', action='Modification'), {}, 'fara'), [])
+        self.assertEqual(display.certificate_details(
+            dict(kind='AnalysisRequest', action='Création'), {}, 'fara'), [])
+
+    def test_missing_report_does_not_infer_language_or_edition(self):
+        self.add()
+        self.api.get_object_by_uid.return_value = None
+        row, = self.rows()
+        info = dict((f['label'], f['value']) for f in row['certificate'])
+        self.assertEqual((info['Langue'], info['Édition']), ('—', '—'))
+
     def test_filter_uses_local_day(self):
         self.add('2026-12-31T20:59:59.999')
         self.add('2026-12-31T21:00:00.011')

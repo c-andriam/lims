@@ -199,6 +199,7 @@ class Journal(BrowserView):
             self.rows.append(dict(ref, key=key, stamp=display.local_date(item['date']),
                 utc=item['date'], actor=actor, login=item['actor'], kind=kind, target=item['target'],
                 source=origin, action=action, raw_action=item['action'], raw_kind=item['kind'],
+                certificate=display.certificate_details(item, ref, actor),
                 reason=item['reason'], changes=delta, summary=summary, operation_id=operation_id,
                 before=json.dumps(json.loads(item['before']), ensure_ascii=False, indent=2, sort_keys=True),
                 after=json.dumps(json.loads(item['after']), ensure_ascii=False, indent=2, sort_keys=True),
