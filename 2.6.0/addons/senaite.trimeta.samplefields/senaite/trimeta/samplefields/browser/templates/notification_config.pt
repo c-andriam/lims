@@ -53,11 +53,14 @@
   <h2 class="mt-4">Historique des paramètres</h2>
   <p tal:condition="not:view/history">Aucune modification enregistrée.</p>
   <details class="mb-2" tal:repeat="e view/history">
-    <summary>Révision <span tal:content="e/number"></span> · <span tal:content="e/date"></span> UTC · <span tal:content="e/actor"></span></summary>
+    <summary class="p-2 bg-light" style="cursor:pointer;border-left:3px solid #39819c">
+        <strong tal:content="python:'Modification des paramètres'"></strong> · Révision <span tal:content="e/number"></span>
+        · <span tal:content="python:view.display.date(e['date'])"></span> (UTC+3) · <span tal:content="python:view.display.person(e['actor'])"></span> · Voir les détails</summary>
+      <small class="text-muted">Compte · <span tal:content="e/actor"></span> · UTC · <span tal:content="e/date"></span></small>
     <p tal:content="e/reason"></p>
     <div class="table-responsive"><table class="table table-sm">
       <thead><tr><th>Paramètre</th><th>Avant</th><th>Après</th></tr></thead>
-      <tbody><tr tal:repeat="f view/fields">
+      <tbody><tr tal:repeat="f view/fields" tal:attributes="class python:'table-info' if (e['before'] or {}).get(f[0]) != e['after'].get(f[0]) else None">
         <th tal:content="python:f[1]"></th>
         <td tal:content="python:e['before'][f[0]]"></td><td tal:content="python:e['after'][f[0]]"></td>
       </tr></tbody>

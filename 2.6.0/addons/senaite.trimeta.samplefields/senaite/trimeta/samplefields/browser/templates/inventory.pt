@@ -129,7 +129,7 @@
   <form autocomplete="off" method="get" class="stock-bar stock-filters" tal:condition="python:tab in ('list','journal')">
     <input autocomplete="off" type="hidden" name="tab" tal:attributes="value tab" />
     <input autocomplete="off" name="search" class="form-control form-control-sm" maxlength="100" aria-label="Recherche"
-           tal:attributes="value view/search; placeholder python:'Code ou emplacement' if tab=='journal' else 'Rechercher un article'" />
+           tal:attributes="value view/search; placeholder python:'Article, lieu, utilisateur ou opération' if tab=='journal' else 'Rechercher un article'" />
     <select name="family" class="form-control form-control-sm" aria-label="Famille" tal:condition="python:tab=='list'">
       <option value="">Toutes les familles</option>
       <option value="supply" tal:attributes="selected python:view.family=='supply'">Consommables</option>
@@ -383,12 +383,12 @@
     <p tal:condition="view/instrument_uid" class="mb-2">Mouvements depuis le rattachement : <strong tal:content="view/instrument_title"></strong></p>
     <p tal:condition="view/exact" class="mb-2">Historique de l’article <strong tal:content="view/search"></strong></p>
     <table class="table table-sm stock-list stock-log">
-      <thead><tr><th>N°</th><th>Date et heure (UTC)</th><th>Utilisateur</th><th>Article ou lieu</th>
+      <thead><tr><th>N°</th><th>Date et heure (UTC+3)</th><th>Utilisateur</th><th>Article ou lieu</th>
         <th>Opération</th><th class="stock-amount">Avant</th><th class="stock-amount">Après</th><th class="stock-amount">Variation</th><th>Détails</th></tr></thead>
       <tbody class="stock-record" tal:repeat="e view/history"><tr>
         <td data-label="N°" tal:content="e/number"></td>
-        <td data-label="Date et heure (UTC)" tal:content="e/display_date"></td>
-        <td data-label="Utilisateur" tal:content="e/actor"></td>
+        <td data-label="Date et heure (UTC+3)" tal:content="python:view.display.date(e['date'])"></td>
+        <td data-label="Utilisateur" tal:content="python:view.display.person(e['actor'])"></td>
         <td data-label="Article ou lieu"><strong tal:content="e/identifier"></strong>
           <div class="text-muted" tal:content="e/article"></div></td>
         <td data-label="Opération" tal:content="e/action"></td>
@@ -399,6 +399,7 @@
           tal:attributes="aria-controls string:stock-event-${e/number}; aria-label string:Détails de l’opération ${e/number}">Détails</button></td>
       </tr>
       <tr class="stock-panel" tal:attributes="id string:stock-event-${e/number}"><td colspan="9">
+        <small class="text-muted">Compte · <span tal:content="e/actor"></span> · UTC · <span tal:content="e/date"></span></small>
         <div class="stock-bar mb-1" tal:condition="e/raw">
           <strong>Quantité saisie</strong> <span tal:content="e/raw"></span> <span tal:content="e/unit"></span>
           <strong class="ml-2">Quantité retenue</strong> <span tal:content="e/retained"></span>

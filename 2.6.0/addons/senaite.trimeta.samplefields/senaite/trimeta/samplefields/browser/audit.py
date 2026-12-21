@@ -74,6 +74,8 @@ class AuditView(BrowserView):
     template = ViewPageTemplateFile(str("templates/audit.pt"))
 
     def __call__(self):
+        from .journal_display import Display
+        self.display = Display()
         role = access(self.context)
         if not role:
             raise Unauthorized("Audit access denied")

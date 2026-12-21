@@ -194,6 +194,8 @@ class Inventory(BrowserView):
     template = ViewPageTemplateFile(str('templates/inventory.pt'))
 
     def __call__(self):
+        from .journal_display import Display
+        self.display = Display()
         role = access(self.context, allow_summary=True)
         if not role:
             raise Unauthorized('Inventory access denied')
@@ -497,9 +499,13 @@ class Inventory(BrowserView):
                     keys = [n for n in reversed(journal.keys())
                             if (journal[n]['after'] or {}).get('code') == code]
                 else:
-                    term = inv.key(self.search)
+                    from .journal_display import normalized
+                    term = normalized(self.search)
                     keys = [n for n in reversed(journal.keys())
-                            if term in inv.key(journal[n]['identifier'])]
+                            if any(term in normalized(value) for value in (
+                                journal[n]['identifier'], journal[n]['action'],
+                                journal[n]['actor'], (journal[n]['after'] or {}).get('name', ''),
+                                self.display.person(journal[n]['actor'])))]
                 self.total = len(keys)
                 indices = keys[start:start+50]
             else:

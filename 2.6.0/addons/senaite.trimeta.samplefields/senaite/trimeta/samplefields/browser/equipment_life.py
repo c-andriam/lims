@@ -66,6 +66,8 @@ class EquipmentLifeView(BikaListingView):
             "path": {"query": api.get_path(context), "depth": 1},
             "sort_on": "created", "sort_order": "descending",
         }
+        from .journal_display import Display
+        self.display = Display()
         self.form_id = "trimeta_equipment_life"
         self.title = _(u"Fiche de vie - interventions")
         self.context_actions = {}
@@ -76,7 +78,7 @@ class EquipmentLifeView(BikaListingView):
         self.columns = {
             "Title": {"title": _(u"Intervention"), "index": "sortable_title"},
             "TrimetaLifeType": {"title": _(u"Type"), "sortable": False},
-            "TrimetaLifeCreated": {"title": _(u"Enregistrement"), "index": "created"},
+            "TrimetaLifeCreated": {"title": _(u"Enregistrement (UTC+3)"), "index": "created"},
             "TrimetaLifeStart": {"title": _(u"Date / d\u00e9but"), "sortable": False},
             "TrimetaLifeEnd": {"title": _(u"Fin / validit\u00e9"), "sortable": False},
         }
@@ -103,7 +105,7 @@ class EquipmentLifeView(BikaListingView):
         start, end = intervention_dates(obj)
         item["replace"]["Title"] = get_link(item.get("url"), value=item.get("Title"))
         item["TrimetaLifeType"] = label
-        item["TrimetaLifeCreated"] = self.ulocalized_time(obj.created(), long_format=1)
+        item["TrimetaLifeCreated"] = self.display.date(utc(obj.created()))
         item["TrimetaLifeStart"] = self.ulocalized_time(start, long_format=1) if start else ""
         item["TrimetaLifeEnd"] = self.ulocalized_time(end, long_format=1) if end else ""
         return item
@@ -158,6 +160,8 @@ class EquipmentTimelineView(BrowserView):
                       reverse=True)
 
     def __call__(self):
+        from .journal_display import Display
+        self.display = Display()
         rows = self.collect()
         self.request.response.setHeader("Cache-Control", "private, no-store")
         try:

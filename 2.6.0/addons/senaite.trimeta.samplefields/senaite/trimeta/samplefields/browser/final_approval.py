@@ -57,4 +57,9 @@ class FinalApprovalView(BrowserView):
                 raise Unauthorized("Metadata review denied; reload and verify the reason")
         else:
             approve(self.context, snapshot, coa_metadata_digest=metadata, **facts)
+        from .excel_log import record
+        record("AnalysisRequest", snapshot[0],
+               u"Réexamen du certificat" if review else u"Approbation finale",
+               {}, {"revision": snapshot[1], "approval": u"Approuvée"},
+               request.form.get("reason", "") if review else "", source=u"SENAITE")
         return request.response.redirect(self.context.absolute_url(), status=303)

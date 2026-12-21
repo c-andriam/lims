@@ -52,9 +52,9 @@
     <h2>Historique des associations</h2>
     <div class="table-responsive">
       <table class="table table-sm">
-        <thead><tr><th>Révision</th><th>Date UTC</th><th>Utilisateur</th><th>Opération</th><th>Détail</th></tr></thead>
+        <thead><tr><th>Révision</th><th>Date (UTC+3)</th><th>Utilisateur</th><th>Opération</th><th>Détail</th></tr></thead>
         <tbody><tr tal:repeat="r view/entries">
-          <td tal:content="r/number"></td><td tal:content="r/timestamp"></td><td tal:content="r/actor"></td>
+          <td tal:content="r/number"></td><td><span tal:content="python:view.display.date(r['timestamp'])"></span><details><summary>Détails</summary><small class="text-muted">Compte · <span tal:content="r/actor"></span> · UTC · <span tal:content="r/timestamp"></span></small></details></td><td><span tal:content="python:view.display.person(r['actor'])"></span></td>
           <td tal:content="python:'Association' if r['action'] == 'link' else 'Annulation'"></td>
           <td>
             <tal:link condition="python:r['action'] == 'link'">

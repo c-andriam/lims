@@ -3,6 +3,8 @@
 import datetime
 import json
 import uuid
+import transaction
+from . import journal_display as display
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 
 from AccessControl import getSecurityManager, Unauthorized
@@ -32,9 +34,12 @@ def record(kind, target, action, before, after, reason=u'', source=u'Excel'):
     actor = to_text(getSecurityManager().getUser().getId())
     def dump(value):
         return json.dumps(value, ensure_ascii=True, default=to_text, sort_keys=True)
+    tx = transaction.get()
+    if not hasattr(tx, '_trimeta_operation_id'):
+        tx._trimeta_operation_id = uuid.uuid4().hex
     annotations[LOG][key] = dict(actor=actor, date=stamp, kind=kind, target=to_text(target),
                                  action=action, before=dump(before), after=dump(after),
-                                 reason=reason, source=source)
+                                 reason=reason, source=source, operation_id=tx._trimeta_operation_id)
     return key
 
 
@@ -56,7 +61,11 @@ def withdraw(key, reason):
 
 
 
-KINDS = {'stock': u'Stock', 'supply': u'Consommables', 'equipment': u'Matériel',
+KINDS = {'ARReport': u'Certificats', 'LabContact': u'Contacts du laboratoire',
+         'LabContacts': u'Contacts du laboratoire', 'InstrumentMaintenanceTask': u'Interventions',
+         'SampleType': u'Types d’échantillons', 'AnalysisService': u'Services d’analyse',
+         'AnalysisProfile': u'Profils d’analyse', 'SamplePoint': u'Points de prélèvement',
+         'stock': u'Stock', 'supply': u'Consommables', 'equipment': u'Matériel',
          'places': u'Emplacements', 'audit': u'Audits', 'corrective': u'Actions correctives',
          'list_clientsfolder': u'Clients', 'Client': u'Clients', 'Contact': u'Contacts',
          'contacts': u'Contacts', 'AnalysisRequest': u'Échantillons', 'samples': u'Échantillons',
@@ -73,14 +82,39 @@ FIELDS = {'Name': u'Nom', 'ClientID': u'Identifiant client', 'EmailAddress': u'A
           'Result': u'Résultat', 'SampleCode': u'Code échantillon', 'category': u'Catégorie'}
 
 
-def details(item):
-    def fields(key):
-        data = json.loads(item[key])
-        return data if isinstance(data, dict) else {u'Valeur': data}
-    before, after = fields('before'), fields('after')
-    return [dict(label=FIELDS.get(k, k), old=to_text(before.get(k)) or u'—',
-                 new=to_text(after.get(k)) or u'—') for k in sorted(set(before) | set(after))
-            if before.get(k) != after.get(k)]
+FIELDS.update({
+    'Unit': u'Unité', 'Designation': u'Désignation', 'CodeArticle': u'Code article',
+    'ClientSampleID': u'Identifiant client', 'ClientAssignedSampleCode': u'Code échantillon client',
+    'SampleCondition': u'Condition de l’échantillon', 'PackagingCondition': u'État de l’emballage',
+    'Aroma': u'Arôme', 'Color': u'Couleur', 'Texture': u'Texture', 'Origin': u'Provenance',
+    'AnalysisSheetNumber': u'Fiche d’analyse', 'AnalysisRemarkType': u'Type d’analyse',
+    'AnalysisRemarkDetail': u'Détail de l’analyse', 'NokRemarks': u'Actions correctives',
+    'ExtractionDate': u'Début d’extraction', 'ExtractionEndDate': u'Fin d’extraction',
+    'C4C5AssayDate': u'Dosage C4 ou C5', 'C4C5Conformity': u'Conformité C4 ou C5',
+    'HPLCGeneralCheck': u'Allure générale HPLC', 'HPLCBlankCheck': u'Blanc HPLC',
+    'ColumnSerialNumber': u'N° de série de la colonne', 'LampSerialNumber': u'N° de série de la lampe',
+    'FinalValidator': u'Validation finale', 'TechnicalValidator': u'Validation technique',
+    'TransmissionMode': u'Mode de transmission', 'TransmittedReportVersion': u'Version transmise',
+    'revision': u'Révision', 'approval': u'Approbation', 'code': u'Code', 'lot': u'Lot',
+    'minimum': u'Seuil', 'initial': u'Stock initial', 'used': u'Consommation',
+    'received': u'Entrées', 'retired': u'Rebut', 'adjusted': u'Écart', 'updated_by': u'Modifié par',
+    'updated_at': u'Modification (UTC)', 'created_at': u'Création (UTC)', 'created_by': u'Créé par'})
+for prefix, name in [('Extraction', u'Extraction'), ('FiltrationDilution', u'Filtration et dilution'),
+                     ('HPLC', u'HPLC'), ('Moisture', u'Humidité'), ('WaterActivity', u'Activité de l’eau'),
+                     ('Transmission', u'Transmission'), ('Ethanol', u'Éthanol'), ('Acetonitrile', u'Acétonitrile'),
+                     ('Isopropanol', u'Isopropanol'), ('HPLCWater', u'Eau HPLC'), ('Balance', u'Balance'),
+                     ('AWMeter', u'AW-mètre'), ('DesiccatorTemp', u'Température des dessiccateurs'),
+                     ('DesiccatorWeight', u'Poids des dessiccateurs'), ('Smartcal', u'Smartcal'),
+                     ('Pipettes', u'Pipettes'), ('ExtractorTemp', u'Température des extracteurs')]:
+    for suffix, label in [('Operator', u'opérateur'), ('Date', u'date'), ('Count', u'nombre'),
+                          ('Lot', u'lot'), ('ManufactureDate', u'fabrication'), ('ExpiryDate', u'péremption'),
+                          ('CheckDate', u'vérification'), ('Conformity', u'conformité')]:
+        FIELDS.setdefault(prefix + suffix, name + u' · ' + label)
+
+
+def fields(item, key):
+    data = json.loads(item[key])
+    return data if isinstance(data, dict) else {u'Valeur': data}
 
 
 class Journal(BrowserView):
@@ -118,31 +152,57 @@ class Journal(BrowserView):
         offset = (self.page-1)*30
         self.rows = []
         self.more = False
+        self.technical = req.form.get('technical') == '1' or self.archives
+        projection = display.Display()
+        portal = to_text(api.get_portal().absolute_url())
+        query = display.normalized(self.query)
         for key in reversed(log.keys()):
             if not self.archives and key in removed:
                 continue
-            if self.end and key[:10] > self.end:
+            day = display.local_iso(key[:19])[:10]
+            if self.end and day > self.end:
                 continue
-            if self.start and key[:10] < self.start:
+            if self.start and day < self.start:
                 break
             item = log[key]
             origin = item.get('source', u'Excel')
             if self.source and self.source != origin:
                 continue
             kind = KINDS.get(item['kind'], item['kind'])
-            if self.query and self.query.lower() not in u' '.join(
-                    [to_text(x) for x in (kind, item['actor'], item['target'], item['action'],
-                                          item['reason'], json.loads(item['before']), json.loads(item['after']))]).lower():
+            before, after = fields(item, 'before'), fields(item, 'after')
+            delta = display.changes(before, after, FIELDS)
+            technical = (not delta and item['action'] == u'Modification'
+                         and not item['reason'] and origin == u'SENAITE')
+            if technical and not self.technical:
                 continue
+            if not query and offset:
+                offset -= 1
+                continue
+            ref = projection.reference(item, after or before, portal)
+            actor = projection.person(item['actor'])
+            action = display.operation(item, ref['edition'])
+            summary = display.summary(delta, ref['edition'])
+            operation_id = item.get('operation_id', '')
+            if query:
+                values = list(ref.values()) + [kind, item["kind"], actor, action, summary, key, operation_id,
+                           item['actor'], item['target'], item['action'], item['reason'],
+                           json.dumps([before, after], ensure_ascii=False)]
+                values.extend(row['label'] for row in delta)
+                if query not in display.normalized(u' '.join(map(to_text, values))):
+                    continue
             if offset:
                 offset -= 1
                 continue
             if len(self.rows) == 30:
                 self.more = True
                 break
-            stamp = item['date']
-            self.rows.append(dict(key=key, stamp=stamp[8:10]+'/'+stamp[5:7]+'/'+stamp[:4]+' '+stamp[11:19],
-                                  actor=item['actor'], kind=kind, target=item['target'], source=origin,
-                                  action=item['action'], reason=item['reason'], changes=details(item),
-                                  archived=key in removed, removable=key not in removed and item['kind'] != 'journal' and item['action'] not in (u'Archivage', u'Suppression')))
+            self.rows.append(dict(ref, key=key, stamp=display.local_date(item['date']),
+                utc=item['date'], actor=actor, login=item['actor'], kind=kind, target=item['target'],
+                source=origin, action=action, raw_action=item['action'], raw_kind=item['kind'],
+                reason=item['reason'], changes=delta, summary=summary, operation_id=operation_id,
+                before=json.dumps(json.loads(item['before']), ensure_ascii=False, indent=2, sort_keys=True),
+                after=json.dumps(json.loads(item['after']), ensure_ascii=False, indent=2, sort_keys=True),
+                archived=key in removed,
+                removable=key not in removed and item['kind'] != 'journal'
+                and item['action'] not in (u'Archivage', u'Suppression')))
         return self.template()

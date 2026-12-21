@@ -39,7 +39,7 @@
     </tal:f></dl>
     <div tal:condition="python:item.get('verification')" tal:define="v python:item.get('verification')">
       <h3>Vérification d'efficacité</h3>
-      <p><span tal:content="v/outcome"></span> — <span tal:content="v/actor"></span> — <span tal:content="v/date"></span></p>
+      <p><span tal:content="python:view.display.state(v['outcome'])"></span> — <span tal:content="python:view.display.person(v['actor'])"></span> — <span tal:content="python:view.display.date(v['date'])"></span> (UTC+3)</p>
       <p style="white-space:pre-wrap" tal:content="v/reason"></p>
     </div>
     <form tal:condition="view/can_verify" method="post" tal:attributes="action view/url" class="mb-3">
@@ -56,12 +56,15 @@
     </form>
     <h3>Historique</h3>
     <details tal:repeat="e view/history" class="mb-2">
-      <summary>Révision <span tal:content="e/number"></span> · <span tal:content="e/actor"></span> · <span tal:content="e/date"></span> UTC</summary>
+      <summary class="p-2 bg-light" style="cursor:pointer;border-left:3px solid #39819c">
+        <strong tal:content="python:('Vérification' if e['after'].get('verification') else ('Mise à jour' if e['before'] else 'Création'))"></strong> · Révision <span tal:content="e/number"></span>
+        · <span tal:content="python:view.display.date(e['date'])"></span> (UTC+3) · <span tal:content="python:view.display.person(e['actor'])"></span> · Voir les détails</summary>
+      <small class="text-muted">Compte · <span tal:content="e/actor"></span> · UTC · <span tal:content="e/date"></span></small>
       <table class="table table-sm"><thead><tr><th>Champ</th><th>Avant</th><th>Après</th></tr></thead>
-      <tbody><tr tal:repeat="f view/fields"><th tal:content="python:f[1]"></th>
+      <tbody><tr tal:repeat="f view/fields" tal:attributes="class python:'table-info' if (e['before'] or {}).get(f[0]) != e['after'].get(f[0]) else None"><th tal:content="python:f[1]"></th>
         <td style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:(e['before'] or {}).get(f[0],'—')"></td>
         <td style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:e['after'][f[0]]"></td></tr></tbody></table>
-      <p tal:condition="python:e['after'].get('verification')" tal:define="v python:e['after'].get('verification')">Décision : <span tal:content="v/outcome"></span> — <span tal:content="v/reason"></span></p>
+      <p tal:condition="python:e['after'].get('verification')" tal:define="v python:e['after'].get('verification')">Décision : <span tal:content="python:view.display.state(v['outcome'])"></span> — <span tal:content="v/reason"></span></p>
     </details>
   </tal:detail>
   <form method="post" tal:condition="python:mode in ('create','edit')" tal:attributes="action view/url" class="mt-3">

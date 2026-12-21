@@ -63,6 +63,8 @@ class ReagentLinksView(BrowserView):
             json.dumps(payload, ensure_ascii=True).encode('ascii')).hexdigest()
 
     def __call__(self):
+        from .journal_display import Display
+        self.display = Display()
         sample = self.context
         request = self.request
         if not visible(sample):

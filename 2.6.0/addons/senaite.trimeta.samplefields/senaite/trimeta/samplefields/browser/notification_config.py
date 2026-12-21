@@ -85,6 +85,8 @@ class NotificationConfigView(BrowserView):
     template = ViewPageTemplateFile(str("templates/notification_config.pt"))
 
     def __call__(self):
+        from .journal_display import Display
+        self.display = Display()
         if access(self.context) != "manage":
             raise Unauthorized("Notification configuration denied")
         request = self.request

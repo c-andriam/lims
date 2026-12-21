@@ -32,10 +32,10 @@
         <dd class="col-sm-9" style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:item[f[0]] or '—'"></dd>
       </tal:f>
     </dl>
-    <p>Dernière modification (UTC) : <span tal:content="item/updated_at"></span>
-      — <span tal:content="item/updated_by"></span></p>
+    <p>Dernière modification (UTC+3) · <span tal:content="python:view.display.date(item['updated_at'])"></span>
+      — <span tal:content="python:view.display.person(item['updated_by'])"></span></p>
     <div tal:condition="python:item.get('closure')" tal:define="c python:item.get('closure')">
-      <h3>Audit clôturé</h3><p><span tal:content="c/actor"></span> — <span tal:content="c/date"></span> UTC</p>
+      <h3>Audit clôturé</h3><p><span tal:content="python:view.display.person(c['actor'])"></span> — <span tal:content="python:view.display.date(c['date'])"></span> (UTC+3)</p>
       <p style="white-space:pre-wrap" tal:content="c/reason"></p>
     </div>
     <form tal:condition="python:view.manager and not item.get('closure')" method="post" tal:attributes="action view/url" class="mb-3">
@@ -49,10 +49,13 @@
     </form>
     <h3>Historique des versions</h3>
     <details class="mb-2" tal:repeat="e view/history">
-      <summary>Révision <span tal:content="e/number"></span> · <span tal:content="e/date"></span> · <span tal:content="e/actor"></span></summary>
+      <summary class="p-2 bg-light" style="cursor:pointer;border-left:3px solid #39819c">
+        <strong tal:content="python:('Clôture' if e['after'].get('closure') else ('Mise à jour' if e['before'] else 'Création'))"></strong> · Révision <span tal:content="e/number"></span>
+        · <span tal:content="python:view.display.date(e['date'])"></span> (UTC+3) · <span tal:content="python:view.display.person(e['actor'])"></span> · Voir les détails</summary>
+      <small class="text-muted">Compte · <span tal:content="e/actor"></span> · UTC · <span tal:content="e/date"></span></small>
       <table class="table table-sm">
         <thead><tr><th>Champ</th><th>Avant</th><th>Après</th></tr></thead>
-        <tbody><tr tal:repeat="f view/fields">
+        <tbody><tr tal:repeat="f view/fields" tal:attributes="class python:'table-info' if (e['before'] or {}).get(f[0]) != e['after'].get(f[0]) else None">
           <th tal:content="python:f[1]"></th>
           <td style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:(e['before'] or {}).get(f[0],'—')"></td>
           <td style="white-space:pre-wrap;overflow-wrap:anywhere" tal:content="python:e['after'][f[0]]"></td>
