@@ -617,3 +617,24 @@ msgstr "Description"
 
 msgid "title_worksheettemplate_description"
 msgstr "Description"
+
+msgid "Edit Multiple Analyses Results"
+msgstr "Résultats de plusieurs analyses"
+
+msgid "Switch to transposed view"
+msgstr "Passer à la vue transposée"
+
+msgid "Switch to classic view"
+msgstr "Passer à la vue classique"
+
+msgid "Done"
+msgstr "Terminé"
+
+msgid "Multi Results"
+msgstr "Résultats multiples"
+
+msgid "Your permissions do not allow this table in classic view."
+msgstr "Vos droits ne permettent pas d’ouvrir ce tableau en vue classique."
+
+msgid "Open this sample in transposed view"
+msgstr "Consulter cet échantillon en vue transposée"

@@ -168,6 +168,8 @@ def install_stubs():
                 IInstrument=Interface, IInstrumentCalibration=Interface)
     make_module("bika.lims.browser")
     make_module("bika.lims.browser.analyses", AnalysesView=type("AnalysesView", (object,), {}))
+    make_module("senaite.core.browser.samples.multi_results_classic",
+                MultiResultsClassicView=type("MultiResultsClassicView", (object,), {}))
     make_module("senaite.core.browser.samples.multi_results_transposed",
                 MultiResultsTransposedView=type("MultiResultsTransposedView", (object,), {}))
     make_module("bika.lims.browser.analysisrequest")
@@ -187,6 +189,7 @@ def install_stubs():
 
     senaite.core = make_module("senaite.core")
     senaite.core.__path__ = []
+    make_module("senaite.core.permissions", ManageAnalysisRequests="manage", ViewResults="results")
     make_module("senaite.core.api")
     make_module("senaite.core.api.catalog",
                 get_catalog=lambda name: None,

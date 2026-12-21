@@ -16,6 +16,9 @@ class TestSampleResultPrecisionWiring(TrimetaTestCase):
         alsoProvides(self.request, ISenaiteTrimetaLayer)
         view = api.get_view("multi_results", context=self.portal.samples, request=self.request)
         self.assertIsInstance(view, TrimetaMultiResults)
+        from senaite.trimeta.samplefields.browser.multi_results import TrimetaMultiResultsClassic
+        classic = api.get_view("multi_results_classic", context=self.portal.samples, request=self.request)
+        self.assertIsInstance(classic, TrimetaMultiResultsClassic)
 
     def test_sample_viewlet_resolves_trimeta_tables(self):
         sample = SampleFactory(self.portal, self.request).create()

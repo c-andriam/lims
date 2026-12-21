@@ -32,6 +32,49 @@ class TestSampleResultPrecision(unittest.TestCase):
         table.dmk = mark
         return table
 
+    def test_classic_permissions_before_mounting_ajax(self):
+        from senaite.trimeta.samplefields.browser import multi_results as multi
+        from senaite.core.permissions import ViewResults, ManageAnalysisRequests
+
+        class Classic(multi.TrimetaMultiResultsClassic):
+            def permitted(self, sample, permission):
+                return permission in self.allowed
+
+            def label(self, text):
+                return text
+
+        class Sample(object):
+            uid = "a" * 32
+
+            def absolute_url(self):
+                return u"https://example.org/samples"
+
+        class StubAPI(object):
+            get_uid = staticmethod(lambda obj: obj.uid)
+            is_uid = staticmethod(lambda uid: uid == "a" * 32)
+
+        self.addCleanup(setattr, multi, "api", multi.api)
+        multi.api = StubAPI
+        view = Classic.__new__(Classic)
+        sample = view.context = Sample()
+        view.allowed = [ViewResults]
+        self.assertEqual(view.contents_table(sample, "lab"), "")
+        view.allowed = ["View"]
+        self.assertNotIn("href", view.contents_table(sample, "lab"))
+        view.allowed.append(ViewResults)
+        for poc in ("field", "lab"):
+            html = view.contents_table(sample, poc)
+            self.assertIn("/multi_results?uids=" + sample.uid, html)
+            self.assertNotIn("table_", html)
+        base = multi.MultiResultsClassicView
+        if "contents_table" in vars(base):
+            self.addCleanup(setattr, base, "contents_table", vars(base)["contents_table"])
+        else:
+            self.addCleanup(delattr, base, "contents_table")
+        base.contents_table = lambda obj, context, poc: "native-" + poc
+        view.allowed.append(ManageAnalysisRequests)
+        self.assertEqual(view.contents_table(sample, "lab"), "native-lab")
+
     def test_multi_results_preserves_submitted_value_and_visibility(self):
         from senaite.trimeta.samplefields.browser import multi_results as multi
         view = multi.TrimetaMultiResults.__new__(multi.TrimetaMultiResults)
